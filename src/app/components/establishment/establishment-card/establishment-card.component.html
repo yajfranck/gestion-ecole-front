@@ -1,10 +1,15 @@
-<article class="flex h-full flex-col rounded-xl border bg-white p-5 shadow-sm" [class.border-[#e6d3ad]]="needsLicense()" [class.border-[#e1e7e0]]="!needsLicense()" [attr.aria-label]="'Établissement ' + establishment().name">
+<article class="flex h-full flex-col rounded-xl border bg-white p-5 shadow-sm" [class.border-warning-line]="needsLicense()" [class.border-line]="!needsLicense()" [attr.aria-label]="'Établissement ' + establishment().name">
   <header class="flex items-start justify-between gap-3">
     <div class="min-w-0">
-      <h3 class="truncate text-base font-semibold text-[#26372d]" [title]="establishment().name">{{ establishment().name }}</h3>
-      <p class="mt-0.5 text-sm text-[#69756d]">Code : <span class="font-medium text-[#26372d]">{{ establishment().code }}</span></p>
+      <h3 class="truncate text-base font-semibold text-ink" [title]="establishment().name">{{ establishment().name }}</h3>
+      <p class="mt-0.5 text-sm text-ink-4">Code : <span class="font-medium text-ink">{{ establishment().code }}</span></p>
+      @if (establishment().types?.length) {
+        <p class="mt-0.5 text-sm text-ink-4" data-testid="establishment-types">{{ formatTypes(establishment().types) }}</p>
+      } @else {
+        <p class="mt-1.5"><span class="inline-flex rounded-full border border-warning-line bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning" data-testid="establishment-types-missing">Cycles à renseigner</span></p>
+      }
     </div>
-    <span class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold" [class]="establishment().enabled ? 'bg-[#e8f3ec] text-[#244a37]' : 'bg-[#f1f4f0] text-[#69756d]'">
+    <span class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold" [class]="establishment().enabled ? 'bg-success-soft text-brand-700' : 'bg-canvas text-ink-4'">
       {{ establishment().enabled ? 'Actif' : 'Inactif' }}
     </span>
   </header>
@@ -14,17 +19,17 @@
       @if (licenseLoading()) { Vérification de la licence… } @else { {{ statusView().label }} }
     </span>
     @if (summary(); as license) {
-      @if (license.offerName) { <p class="text-[#69756d]">Offre : <span class="text-[#26372d]">{{ license.offerName }}</span></p> }
+      @if (license.offerName) { <p class="text-ink-4">Offre : <span class="text-ink">{{ license.offerName }}</span></p> }
       @if (license.status === 'UPCOMING' && license.validFrom) {
-        <p class="text-[#69756d]">Début : <span class="text-[#26372d]">{{ license.validFrom | date: 'dd/MM/yyyy' }}</span></p>
+        <p class="text-ink-4">Début : <span class="text-ink">{{ license.validFrom | date: 'dd/MM/yyyy' }}</span></p>
       }
       @if (license.status !== 'NONE') {
-        <p class="text-[#69756d]">Expiration : <span class="text-[#26372d]" data-testid="license-expiry">{{ license.validUntil ? (license.validUntil | date: 'dd/MM/yyyy') : 'Sans échéance' }}</span></p>
+        <p class="text-ink-4">Expiration : <span class="text-ink" data-testid="license-expiry">{{ license.validUntil ? (license.validUntil | date: 'dd/MM/yyyy') : 'Sans échéance' }}</span></p>
       }
     }
   </div>
 
-  <div class="mt-4 flex flex-wrap gap-2 border-t border-[#e1e7e0] pt-4">
+  <div class="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
     @if (canRegisterLicense()) {
       <button class="btn btn-primary size-11! shrink-0 p-0!" type="button" aria-haspopup="dialog" aria-label="Enregistrer la licence" title="Enregistrer la licence" (click)="register($event)">
         <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="5" /><path d="m11.5 11.5 9-9M16 7l3 3m-1-5 3 3" /></svg>
@@ -51,10 +56,10 @@
   </div>
 
   <details class="mt-3 text-sm">
-    <summary class="cursor-pointer font-medium text-[#47745d]">Voir les détails</summary>
-    <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[#69756d]">
-      <dt>Créé le</dt><dd class="text-[#26372d]">{{ establishment().createdAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
-      <dt>Modifié le</dt><dd class="text-[#26372d]">{{ establishment().updatedAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
+    <summary class="cursor-pointer font-medium text-brand-500">Voir les détails</summary>
+    <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-ink-4">
+      <dt>Créé le</dt><dd class="text-ink">{{ establishment().createdAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
+      <dt>Modifié le</dt><dd class="text-ink">{{ establishment().updatedAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
     </dl>
   </details>
 </article>

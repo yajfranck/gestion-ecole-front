@@ -6,6 +6,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { environment } from '../../../../environments/environment';
 import { providePermissionFixture } from '../../../testing/permission-fixture';
 import { StudentListComponent } from './student-list.component';
+import { flushStudentsPage } from '../../../testing/page-fixture';
 
 describe('StudentListComponent', () => {
   const base = `${environment.apiUrl}/establishments/school-1/students`;
@@ -18,7 +19,7 @@ describe('StudentListComponent', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
   function create(students = [student]) {
     const fixture = TestBed.createComponent(StudentListComponent); fixture.detectChanges();
-    TestBed.inject(HttpTestingController).expectOne(base).flush(students); fixture.detectChanges(); return fixture;
+    flushStudentsPage(TestBed.inject(HttpTestingController), base, students); fixture.detectChanges(); return fixture;
   }
 
   it('réserve le menu à la consultation même avec tous les droits de mutation', () => {

@@ -14,7 +14,7 @@
         }
         <app-form-rows [headings]="['Code *', 'Nom de la salle *', 'Capacité maximale *']" layout="triple">
           @for (row of rows; track row.key; let index = $index) {
-            @if (index > 0) { <div class="col-span-full h-px bg-[#edf0ec]" aria-hidden="true"></div> }
+            @if (index > 0) { <div class="col-span-full h-px bg-line-soft" aria-hidden="true"></div> }
             <div class="contents" role="group" [attr.aria-label]="'Salle ' + (index + 1)">
               <label class="form-field"><span class="sr-only">Code de la salle {{ index + 1 }}</span><input class="form-control font-mono uppercase" [name]="'roomCode-' + row.key" [(ngModel)]="row.code" required maxlength="40" placeholder="Ex. A" autocomplete="off" [readOnly]="!!row.saved && !can('update')"></label>
               <label class="form-field"><span class="sr-only">Nom de la salle {{ index + 1 }}</span><input class="form-control" [name]="'roomName-' + row.key" [(ngModel)]="row.name" required maxlength="100" placeholder="Ex. Sixième A" [readOnly]="!!row.saved && !can('update')"></label>
@@ -25,8 +25,8 @@
         </app-form-rows>
       </fieldset>
       @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
-      <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-[#e1e7e0] pt-4">
-        <p class="text-xs text-[#78837b]">* Champs obligatoires</p>
+      <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+        <p class="text-xs text-ink-4">* Champs obligatoires</p>
         <div class="flex gap-2"><button class="btn btn-secondary" type="button" (click)="canceled.emit()" [disabled]="saving()">Fermer</button>@if (can('create') || can('update')) { <button class="btn btn-primary" type="submit" [disabled]="saving() || !hasChanges()">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button> }</div>
       </footer>
     </form>

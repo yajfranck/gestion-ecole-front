@@ -124,4 +124,14 @@ describe('TuitionService', () => {
     expect(receiptRequest.request.method).toBe('GET');
     receiptRequest.flush({});
   });
+  it('récupère le PDF dans le contexte annuel, avec l’authentification HTTP habituelle', () => {
+    const pdf = new Blob(['%PDF-1.7'], { type: 'application/pdf' });
+    service.downloadReceipt('school-1', 'year-1', 'payment-1').subscribe(blob => expect(blob).toBe(pdf));
+    const call = http.expectOne(`${apiUrl}/establishments/school-1/school-years/year-1/payments/payment-1/receipt/pdf`);
+    expect(call.request.method).toBe('GET');
+    expect(call.request.responseType).toBe('blob');
+    expect(call.request.url).not.toContain('token');
+    call.flush(pdf);
+  });
+
 });

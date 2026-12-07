@@ -1,0 +1,35 @@
+- generic [ref=e33]:
+  - complementary [ref=e34]:
+    - link "GE Gestion École" [ref=e35] [cursor=pointer]:
+      - /url: /establishments
+      - generic [ref=e36]: GE
+      - generic [ref=e37]: Gestion École
+    - navigation "Navigation principale" [ref=e39]:
+      - region "Navigation générale" [ref=e40]:
+        - paragraph [ref=e41]: Espace de travail
+        - link "Établissements" [ref=e42] [cursor=pointer]:
+          - /url: /establishments
+      - region "Plateforme" [ref=e46]:
+        - link "Catalogue des permissions" [ref=e47] [cursor=pointer]:
+          - /url: /platform/permissions
+      - region "Compte" [ref=e48]:
+        - paragraph [ref=e49]: Compte
+        - link "Mot de passe" [ref=e50] [cursor=pointer]:
+          - /url: /account/password
+  - generic [ref=e51]:
+    - banner [ref=e52]:
+      - button "Se déconnecter" [ref=e54]:
+        - generic [ref=e57]: Déconnexion
+    - main [ref=e58]:
+      - generic [ref=e60]:
+        - generic [ref=e61]:
+          - generic [ref=e62]:
+            - heading "Portail des établissements" [level=1] [ref=e63]
+            - paragraph [ref=e64]: Gérez vos établissements scolaires depuis un espace centralisé
+          - button "Créer un établissement" [ref=e65]
+        - region "Aucun établissement" [ref=e66]:
+          - generic [ref=e67]:
+            - generic [aria-hidden] [ref=e68]: ⌂
+            - heading "Aucun établissement pour le moment" [level=2] [ref=e69]
+            - paragraph [ref=e70]: Créez votre premier établissement pour commencer.
+            - button "Créer mon premier établissement" [ref=e71]

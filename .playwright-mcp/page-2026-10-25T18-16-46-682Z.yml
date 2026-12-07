@@ -1,0 +1,82 @@
+- generic [ref=e33]:
+  - complementary [ref=e34]:
+    - link "GE Gestion École École Primaire Les Bâtisseurs de Kisangani 2026-2027" [ref=e102] [cursor=pointer]:
+      - /url: /establishments
+      - generic [ref=e36]: GE
+      - generic [ref=e37]:
+        - generic [ref=e38]: Gestion École
+        - generic "École Primaire Les Bâtisseurs de Kisangani" [ref=e103]
+        - generic [ref=e104]: 2026-2027
+    - navigation "Navigation principale" [ref=e39]:
+      - region "Navigation générale" [ref=e40]:
+        - paragraph [ref=e41]: Espace de travail
+        - link "Établissements" [ref=e42] [cursor=pointer]:
+          - /url: /establishments
+      - region "Établissement" [ref=e105]:
+        - paragraph [ref=e106]: Établissement
+        - link "Configuration" [ref=e107] [cursor=pointer]:
+          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869
+      - region "Plateforme" [ref=e46]:
+        - link "Catalogue des permissions" [ref=e47] [cursor=pointer]:
+          - /url: /platform/permissions
+      - region "Compte" [ref=e48]:
+        - paragraph [ref=e49]: Compte
+        - link "Mon profil" [ref=e50] [cursor=pointer]:
+          - /url: /account/profile
+        - link "Mot de passe" [ref=e51] [cursor=pointer]:
+          - /url: /account/password
+  - generic [ref=e52]:
+    - banner [ref=e53]:
+      - navigation "Navigation de l’établissement" [ref=e110]:
+        - button "Navigation" [expanded] [active] [ref=e111]
+        - generic [ref=e164]:
+          - group "Administration" [ref=e165]:
+            - button "Administration" [ref=e166]
+          - group "Référentiels et dossiers" [ref=e170]:
+            - button "Référentiels et dossiers" [ref=e171]
+          - group "Année scolaire" [ref=e175]:
+            - button "Année scolaire" [ref=e176]
+      - button "Se déconnecter" [ref=e55]:
+        - generic [ref=e58]: Déconnexion
+    - main [ref=e59]:
+      - generic [ref=e116]:
+        - navigation "Fil d’Ariane" [ref=e117]:
+          - link "Établissements" [ref=e118] [cursor=pointer]:
+            - /url: /establishments
+          - text: /École Primaire Les Bâtisseurs de Kisangani
+        - heading "École Primaire Les Bâtisseurs de Kisangani" [level=1] [ref=e119]
+        - generic [ref=e121]:
+          - region [ref=e122]:
+            - heading "Informations de l’établissement" [level=2] [ref=e124]
+            - generic [ref=e125]:
+              - generic [ref=e126]:
+                - term [ref=e127]: Nom
+                - definition [ref=e128]: École Primaire Les Bâtisseurs de Kisangani
+              - generic [ref=e129]:
+                - term [ref=e130]: Code
+                - definition [ref=e131]: KIS-001
+              - generic [ref=e132]:
+                - term [ref=e133]: État
+                - definition [ref=e134]: Actif
+            - button "Modifier" [ref=e136]
+          - region [ref=e137]:
+            - generic [ref=e139]:
+              - heading "Années scolaires" [level=2] [ref=e140]
+              - paragraph [ref=e141]: Sélectionnez l’année de travail pour accéder aux classes, inscriptions, calendrier et finances.
+            - table [ref=e143]:
+              - caption [ref=e144]: Années scolaires de l’établissement
+              - rowgroup [ref=e145]:
+                - row [ref=e146]:
+                  - columnheader "Année" [ref=e147]
+                  - columnheader "Début" [ref=e148]
+                  - columnheader "Fin" [ref=e149]
+                  - columnheader "Actions" [ref=e150]
+              - rowgroup [ref=e151]:
+                - row [ref=e152]:
+                  - cell "2026-2027 Sélectionnée" [ref=e153]
+                  - cell "2026-10-02" [ref=e154]
+                  - cell "2027-05-14" [ref=e155]
+                  - cell [ref=e156]:
+                    - button "Actions de l’année 2026-2027" [ref=e158]: Actions
+            - generic "Créer une année scolaire" [ref=e161]:
+              - button "Créer une année scolaire" [ref=e163]

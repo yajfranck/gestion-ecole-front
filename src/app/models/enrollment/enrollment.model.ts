@@ -1,3 +1,4 @@
+import type { EnrollmentFinancialSelection } from '../payment-schedule/payment-schedule.model';
 export interface Enrollment {
   id: string;
   establishmentId: string;
@@ -8,6 +9,10 @@ export interface Enrollment {
   advanceAccepted: boolean;
   paymentDecisionBy: string | null;
   createdAt: string;
+  status?: 'ACTIVE' | 'CANCELLED';
+  cancelledAt?: string | null;
+  cancelledBy?: string | null;
+  cancellationReason?: string | null;
 }
 
 export interface EnrollmentPaymentRequest {
@@ -23,6 +28,7 @@ export interface CreateEnrollmentRequest {
   classroomId?: string;
   acceptAdvance?: boolean;
   payments?: EnrollmentPaymentRequest[];
+  financialSelections?: readonly EnrollmentFinancialSelection[];
 }
 
 export interface EnrollmentPayment extends Omit<EnrollmentPaymentRequest, 'reference'> {

@@ -1,0 +1,3 @@
+[     174ms] [LOG] Angular is running in development mode. @ http://localhost:4200/@fs/Users/franckyaj/developpement/saas/schoool/gestion_ecole_front/.angular/cache/20.3.40/gestion_ecole_front/vite/deps/chunk-YCPYSKLY.js?v=dd315aac:12038
+[  104169ms] [ERROR] Failed to load resource: the server responded with a status of 500 () @ http://localhost:8080/api/v1/establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/students/48d60d39-3521-4f89-8c1b-af0e0cde0b9f/guardians:0
+[  143984ms] [ERROR] Failed to load resource: the server responded with a status of 500 () @ http://localhost:8080/api/v1/establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/students/48d60d39-3521-4f89-8c1b-af0e0cde0b9f/guardians:0

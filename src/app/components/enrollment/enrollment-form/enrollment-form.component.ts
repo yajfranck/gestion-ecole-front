@@ -1,3 +1,5 @@
+import { EnrollmentPaymentOptionsComponent, type EnrollmentFinanceState } from '../enrollment-payment-options/enrollment-payment-options.component';
+import type { EnrollmentFinancialSelection } from '../../../models/payment-schedule/payment-schedule.model';
 import { EnrollmentSelectionDraft } from '../../../models/enrollment/enrollment-draft.model';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
@@ -20,9 +22,9 @@ import { PendingChangesService } from '../../../shared/pending-changes.service';
 import { apiError } from '../../../shared/api-error';
 import { EnrollmentContextService } from '../../../service/enrollment-context-service/enrollment-context.service';
 
-interface FeeLine { fee: TuitionFee; balance: number; previouslyPaid: number; amount: number | null; method: string; reference: string }
+interface FeeLine { fee: TuitionFee; balance: number; previouslyPaid: number; amount: number | null; method: string; reference: string; minimum?: number; configured?: boolean }
 
-@Component({ selector: 'app-enrollment-form', imports: [PermissionDirective, FormsModule, CurrencyPipe], templateUrl: './enrollment-form.component.html', styleUrl: './enrollment-form.component.css' })
+@Component({ selector: 'app-enrollment-form', imports: [PermissionDirective, FormsModule, CurrencyPipe, EnrollmentPaymentOptionsComponent], templateUrl: './enrollment-form.component.html', styleUrl: './enrollment-form.component.css' })
 export class EnrollmentFormComponent implements OnDestroy {
   readonly busyChange = output<boolean>();
   private readonly reportBusy = effect(() => this.busyChange.emit(this.saving()));
@@ -60,6 +62,31 @@ export class EnrollmentFormComponent implements OnDestroy {
   protected schoolClassId = '';
   protected classroomId = '';
   protected acceptAdvance = false;
+  protected readonly financialSelections = signal<readonly EnrollmentFinancialSelection[]>([]);
+  protected readonly financeState = signal<EnrollmentFinanceState>({ready:false,preview:null});
+  protected readonly hasLegacyFees = computed(() => this.lines().some(line => !line.configured));
+  protected readonly canChoosePlans = computed(() => this.access.hasPermission('can_payment_schedule_read', this.establishmentId()));
+  private readonly financeVersions = new Map<string,string>();
+  protected financeChanged(state: EnrollmentFinanceState): void {
+    this.financeState.set(state);
+    if (state.error) this.error.set(null);
+    if (!state.ready || !state.preview) return;
+    this.lines.update(lines => lines.map(line => {
+      const preview = state.preview?.fees.find(fee => fee.fee.id === line.fee.id);
+      const calculation = preview?.calculation;
+      if (!calculation) return line;
+      const selection = this.financialSelections().find(item => item.feeId === line.fee.id);
+      const configured = !!preview?.selectedPlanId || !!selection?.discountAmount || !!selection?.overrideMinimum;
+      const balance = Math.max(0, calculation.net - line.previouslyPaid);
+      const minimum = Math.max(0, (selection?.overrideMinimum ? 0 : calculation.requiredAtEnrollment) - line.previouslyPaid);
+      const version = JSON.stringify([preview?.selectedPlanId, calculation.net, minimum]);
+      const first = !this.financeVersions.has(line.fee.id);
+      const restored = first && this.initialSelection()?.financialSelections?.some(item => item.feeId === line.fee.id);
+      const changed = !restored && this.financeVersions.get(line.fee.id) !== version;
+      this.financeVersions.set(line.fee.id, version);
+      return {...line,balance,minimum,configured,amount: configured && changed ? (minimum || null) : line.amount};
+    }));
+  }
   private revision = 0;
   private roomsRevision = 0;
 
@@ -77,6 +104,7 @@ export class EnrollmentFormComponent implements OnDestroy {
         this.studentId = students.some((student) => student.id === studentId && student.enabled) && !enrollments.some((item) => item.studentId === studentId) ? studentId : '';
         this.schoolClassId = classes.some((item) => item.id === classId && item.enabled) ? classId : '';
         this.selectionChanged(true);
+        this.financialSelections.set(selection?.financialSelections ?? []);
       });
     });
   }
@@ -84,7 +112,7 @@ export class EnrollmentFormComponent implements OnDestroy {
   snapshot(): EnrollmentSelectionDraft {
     const initial = this.initialSelection();
     const restoring = (this.loading() || this.loadingRooms()) && initial?.schoolClassId === this.schoolClassId && initial.phase > 1;
-    return { schoolClassId: this.schoolClassId, classroomId: this.classroomId || (restoring ? initial.classroomId : ''), phase: restoring ? initial.phase : this.step(), acceptAdvance: restoring ? initial.acceptAdvance : this.acceptAdvance,
+    return { ...(this.financialSelections().length ? {financialSelections:this.financialSelections()} : {}), schoolClassId: this.schoolClassId, classroomId: this.classroomId || (restoring ? initial.classroomId : ''), phase: restoring ? initial.phase : this.step(), acceptAdvance: restoring ? initial.acceptAdvance : this.acceptAdvance,
       payments: restoring && !this.lines().length ? initial.payments : this.lines().map(line => ({ feeId: line.fee.id, amount: line.amount, method: line.method, reference: line.reference })) };
   }
 
@@ -95,7 +123,10 @@ export class EnrollmentFormComponent implements OnDestroy {
     else this.confirm();
   }
 
-  canContinue(): boolean { return !this.saving() && !this.loading() && !this.loadingRooms(); }
+  canContinue(): boolean {
+    return !this.saving() && !this.loading() && !this.loadingRooms()
+      && !(this.step() === 2 && this.canChoosePlans() && this.lines().length && !this.financeState().ready);
+  }
 
   previous(): boolean {
     if (this.step() <= 1) return false;
@@ -112,6 +143,7 @@ export class EnrollmentFormComponent implements OnDestroy {
 
   protected selectionChanged(classChanged = false): void {
     this.revision++;
+    this.financialSelections.set([]); this.financeState.set({ready:false,preview:null}); this.financeVersions.clear();
     this.step.set(1); this.lines.set([]); this.error.set(null); this.unpaidFeeIds.set([]); this.acceptAdvance = false; this.loading.set(false);
     if (classChanged) { this.classroomId = ''; this.rooms.set([]); this.loadRooms(); }
   }
@@ -140,7 +172,7 @@ export class EnrollmentFormComponent implements OnDestroy {
   protected prepare(preservePayments = true, refresh = false): void {
     if (this.loading() || this.saving() || this.loadingRooms()) return;
     if (!this.students().some((student) => student.id === this.studentId && student.enabled && student.establishmentId === this.establishmentId()) || this.hasEnrollment(this.studentId) ||
-        !this.classes().some((item) => item.id === this.schoolClassId && item.enabled && item.establishmentId === this.establishmentId() && item.academicYearId === this.academicYearId()) ||
+        !this.classes().some((item) => item.id === this.schoolClassId && item.enabled && item.establishmentId === this.establishmentId()) ||
         !this.rooms().some((room) => room.id === this.classroomId)) { this.error.set('Choisissez un élève non inscrit, une classe et une salle active de cette classe.'); return; }
     const selectedRoom = this.rooms().find((room) => room.id === this.classroomId);
     if (selectedRoom && this.roomOccupancy(selectedRoom.id) >= selectedRoom.maxStudents) {
@@ -172,7 +204,7 @@ export class EnrollmentFormComponent implements OnDestroy {
         if (version !== this.revision) return;
         this.methods.set(methods);
         this.lines.set(fees.map((fee) => {
-          const charge = charges.find((item) => item.feeId === fee.id && item.studentId === this.studentId && item.academicYearId === this.academicYearId() && item.establishmentId === this.establishmentId());
+          const charge = charges.find((item) => item.feeId === fee.id && item.studentId === this.studentId && item.establishmentId === this.establishmentId());
           const balance = Math.max(0, charge?.balance ?? fee.amount);
           const saved = previous.get(fee.id);
           return { fee, balance, previouslyPaid: charge?.totalPaid ?? 0, amount: balance === 0 ? null : saved ? saved.amount : balance, method: saved?.method ?? methods[0]?.code ?? '', reference: saved?.reference ?? '' };
@@ -197,6 +229,15 @@ export class EnrollmentFormComponent implements OnDestroy {
 
   protected validPayments(): boolean {
     const lines = this.lines();
+    if (this.canChoosePlans() && lines.length && !this.financeState().ready) {
+      this.error.set(this.financeState().error ? null : this.financeState().loading
+        ? 'Le calcul du règlement est en cours. Attendez son résultat avant de continuer.'
+        : 'Choisissez un règlement pour les frais qui le demandent avant de continuer.');
+      return false;
+    }
+    if (lines.some(line => line.configured && Math.round(Number(line.amount) * 100) < Math.round((line.minimum ?? 0) * 100))) {
+      this.error.set('Le versement doit couvrir le minimum exigé par chaque modalité.'); return false;
+    }
     for (const line of lines) {
       const amount = Number(line.amount);
       if (!Number.isFinite(amount) || amount < 0 || amount > line.balance || (amount > 0 && (!/^\d{1,10}(?:\.\d{1,2})?$/.test(String(amount)) || !this.methods().some((method) => method.code === line.method))) || line.reference.trim().length > 120) {
@@ -206,7 +247,7 @@ export class EnrollmentFormComponent implements OnDestroy {
     const payments = this.payments();
     if (payments.length > 100) { this.error.set('Une inscription accepte au maximum 100 versements.'); return false; }
     if (payments.length && !this.canPay()) { this.error.set('Votre compte doit disposer de la permission d’encaisser les paiements pour valider cette inscription.'); return false; }
-    const unpaid = lines.filter((line) => Math.round(Number(line.amount) * 100) < Math.round(line.balance * 100));
+    const unpaid = lines.filter((line) => !line.configured && Math.round(Number(line.amount) * 100) < Math.round(line.balance * 100));
     if ((!this.acceptAdvance && unpaid.length) || (this.acceptAdvance && unpaid.length && !payments.length && !lines.some((line) => line.previouslyPaid > 0))) {
       this.error.set('Réglez tous les soldes ou acceptez explicitement une avance avec au moins un versement positif.'); return false;
     }
@@ -218,7 +259,7 @@ export class EnrollmentFormComponent implements OnDestroy {
     if (this.step() !== 3 || this.saving() || this.loading() || !this.validPayments()) return;
     this.saving.set(true); this.pending.saving.set(true); this.error.set(null); this.unpaidFeeIds.set([]);
     this.api.createEnrollment(this.establishmentId(), this.academicYearId(), { studentId: this.studentId, schoolClassId: this.schoolClassId,
-      classroomId: this.classroomId, acceptAdvance: this.acceptAdvance, payments: this.payments() }).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => { this.saving.set(false); this.pending.saving.set(false); })).subscribe({
+      classroomId: this.classroomId, acceptAdvance: this.acceptAdvance, payments: this.payments(), ...(this.financialSelections().length ? {financialSelections:this.financialSelections()} : {}) }).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => { this.saving.set(false); this.pending.saving.set(false); })).subscribe({
       next: (enrollment) => { this.pending.dirty.set(false); this.pending.saving.set(false); this.saving.set(false); this.studentId = ''; this.schoolClassId = ''; this.classroomId = ''; this.rooms.set([]); this.lines.set([]); this.step.set(1); this.created.emit(enrollment); },
       error: (error: unknown) => {
         this.saving.set(false);
@@ -234,7 +275,7 @@ export class EnrollmentFormComponent implements OnDestroy {
   }
 
   protected studentName(): string { const student = this.students().find((item) => item.id === this.studentId); return student ? `${student.firstName} ${student.lastName}` : ''; }
-  protected roomOccupancy(roomId: string): number { return this.enrollments().filter((enrollment) => enrollment.classroomId === roomId).length; }
+  protected roomOccupancy(roomId: string): number { return this.enrollments().filter((enrollment) => enrollment.classroomId === roomId && enrollment.status !== 'CANCELLED').length; }
   protected roomFull(room: Classroom): boolean { return this.roomOccupancy(room.id) >= room.maxStudents; }
   protected methodName(code: string): string { return this.methods().find((method) => method.code === code)?.name ?? code; }
   protected className(): string { return this.classes().find((item) => item.id === this.schoolClassId)?.name ?? ''; }

@@ -1,0 +1,8 @@
+@if (allowed()) {
+  <span class="inline-flex flex-col items-start gap-1">
+    <button class="btn btn-secondary" type="button" [disabled]="loading()" [attr.aria-busy]="loading()" [attr.aria-label]="'Télécharger le reçu PDF ' + (receiptNumber() || paymentId())" (click)="download()">
+      {{ loading() ? 'Téléchargement…' : 'Télécharger le reçu PDF' }}
+    </button>
+    @if (error()) { <span class="form-field-error" role="alert">{{ error() }}</span> }
+  </span>
+}

@@ -23,7 +23,6 @@ export const timetableClass: SchoolClass = {
   classroomCount: 1, totalCapacity: 40, enrolledStudentCount: 0,
   id: 'class',
   establishmentId: 'school',
-  academicYearId: 'year',
   code: '6',
   name: 'Sixième',
   enabled: true,

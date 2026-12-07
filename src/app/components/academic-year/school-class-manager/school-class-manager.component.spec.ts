@@ -25,8 +25,8 @@ describe('SchoolClassManagerComponent', () => {
     fixture.componentRef.setInput('academicYearId', 'year-1');
     fixture.detectChanges();
 
-    http.expectOne(`${base}/school-years/year-1/classes`).flush([
-      { id: 'c-1', establishmentId: 'school-1', academicYearId: 'year-1', code: 'P1-A', name: 'Primary 1 A', enabled: true }
+    http.expectOne(`${base}/classes?academicYearId=year-1`).flush([
+      { id: 'c-1', establishmentId: 'school-1', code: 'P1-A', name: 'Primary 1 A', enabled: true }
     ]);
     fixture.detectChanges();
 
@@ -46,7 +46,7 @@ describe('SchoolClassManagerComponent', () => {
     TestBed.overrideProvider(WorkspaceAccessService, { useValue: { hasPermission: (_permission: string, establishmentId: string) => establishmentId === 'school-1' } });
     const http = TestBed.inject(HttpTestingController); const fixture = TestBed.createComponent(SchoolClassManagerComponent);
     fixture.componentRef.setInput('establishmentId', 'school-1'); fixture.componentRef.setInput('academicYearId', 'year-1'); fixture.detectChanges();
-    http.expectOne(`${base}/school-years/year-1/classes`).flush([{ id: 'class', establishmentId: 'school-1', academicYearId: 'year-1', code: '6A', name: 'Sixième A', enabled: true }]); fixture.detectChanges();
+    http.expectOne(`${base}/classes?academicYearId=year-1`).flush([{ id: 'class', establishmentId: 'school-1', code: '6A', name: 'Sixième A', enabled: true }]); fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const actions = root.querySelector('tbody tr td:last-child > div')!;
     expect(actions.querySelectorAll(':scope > button').length).toBe(0);
@@ -71,7 +71,7 @@ describe('SchoolClassManagerComponent', () => {
     TestBed.overrideProvider(WorkspaceAccessService, { useValue: { hasPermission: (permission: string, establishmentId: string) => establishmentId === 'school-1' && permission === 'can_school_class_read' } });
     const http = TestBed.inject(HttpTestingController); const fixture = TestBed.createComponent(SchoolClassManagerComponent);
     fixture.componentRef.setInput('establishmentId', 'school-1'); fixture.componentRef.setInput('academicYearId', 'year-1'); fixture.detectChanges();
-    http.expectOne(`${base}/school-years/year-1/classes`).flush([{ id: 'class', establishmentId: 'school-1', academicYearId: 'year-1', code: '6A', name: 'Sixième A', enabled: true }]); fixture.detectChanges();
+    http.expectOne(`${base}/classes?academicYearId=year-1`).flush([{ id: 'class', establishmentId: 'school-1', code: '6A', name: 'Sixième A', enabled: true }]); fixture.detectChanges();
     const menu = fixture.nativeElement.querySelector('app-table-actions [popover]') as HTMLElement;
     expect([...menu.querySelectorAll('button')].map(button => button.textContent?.trim())).toEqual(['Salles']);
     expect(fixture.nativeElement.querySelector('button[aria-label="Gérer la classe Sixième A"]')).toBeNull(); http.verify();
@@ -83,9 +83,9 @@ describe('SchoolClassManagerComponent', () => {
     fixture.componentRef.setInput('establishmentId', 'school-1');
     fixture.componentRef.setInput('academicYearId', 'year-1');
     fixture.detectChanges();
-    http.expectOne(`${base}/school-years/year-1/classes`).flush([
-      { id: 'c-1', establishmentId: 'school-1', academicYearId: 'year-1', code: 'T-S', name: 'Terminale S', series: 'Scientifique', enabled: true },
-      { id: 'c-2', establishmentId: 'school-1', academicYearId: 'year-1', code: 'T-L', name: 'Terminale L', series: 'Littéraire', enabled: true }
+    http.expectOne(`${base}/classes?academicYearId=year-1`).flush([
+      { id: 'c-1', establishmentId: 'school-1', code: 'T-S', name: 'Terminale S', series: 'Scientifique', enabled: true },
+      { id: 'c-2', establishmentId: 'school-1', code: 'T-L', name: 'Terminale L', series: 'Littéraire', enabled: true }
     ]);
 
     fixture.componentInstance['selectedSeries'].set('Littéraire');
@@ -119,7 +119,7 @@ describe('SchoolClassManagerComponent', () => {
     fixture.componentRef.setInput('establishmentId', 'school-1');
     fixture.componentRef.setInput('academicYearId', 'year-1');
     fixture.detectChanges();
-    const url = `${base}/school-years/year-1/classes`;
+    const url = `${base}/classes?academicYearId=year-1`;
     http.expectOne(url).flush([]);
     const component = fixture.componentInstance;
     component['openCreate']();
@@ -129,7 +129,7 @@ describe('SchoolClassManagerComponent', () => {
     expect(element.querySelector('#new-class-code')).not.toBeNull();
     expect(element.querySelector('#new-classroom-code')).toBeNull();
 
-    component['onCreated']([{ classroomCount: 0, totalCapacity: 0, enrolledStudentCount: 0, id: 'class', establishmentId: 'school-1', academicYearId: 'year-1', code: 'T-S', name: 'Terminale', enabled: true }]);
+    component['onCreated']([{ classroomCount: 0, totalCapacity: 0, enrolledStudentCount: 0, id: 'class', establishmentId: 'school-1', code: 'T-S', name: 'Terminale', enabled: true }]);
     http.expectOne(url).flush([]);
     expect(component['createOpen']()).toBeFalse();
     expect(component['successMessage']()).toContain('Ajoutez ses salles');
@@ -142,8 +142,8 @@ describe('SchoolClassManagerComponent', () => {
     fixture.componentRef.setInput('establishmentId', 'school-1');
     fixture.componentRef.setInput('academicYearId', 'year-1');
     fixture.detectChanges();
-    const url = `${base}/school-years/year-1/classes`;
-    const schoolClass = { id: 'class', establishmentId: 'school-1', academicYearId: 'year-1', code: 'T-S', name: 'Terminale', series: 'Scientifique', enabled: true };
+    const url = `${base}/classes?academicYearId=year-1`;
+    const schoolClass = { id: 'class', establishmentId: 'school-1', code: 'T-S', name: 'Terminale', series: 'Scientifique', enabled: true };
     http.expectOne(url).flush([schoolClass]);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
@@ -158,7 +158,7 @@ describe('SchoolClassManagerComponent', () => {
     fields[2].dispatchEvent(new Event('input', { bubbles: true }));
     await fixture.whenStable();
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    const update = http.expectOne(`${url}/class`);
+    const update = http.expectOne(`${base}/classes/class`);
     expect(update.request.method).toBe('PATCH');
     expect(update.request.body).toEqual({ code: 'T-S', name: 'Terminale', series: '' });
     update.flush({});
@@ -169,8 +169,8 @@ describe('SchoolClassManagerComponent', () => {
   it('ouvre les matières et leur formulaire dans une modale dédiée sans charger les salles', async () => {
     const http = TestBed.inject(HttpTestingController); const fixture = TestBed.createComponent(SchoolClassManagerComponent);
     fixture.componentRef.setInput('establishmentId', 'school-1'); fixture.componentRef.setInput('academicYearId', 'year-1'); fixture.detectChanges();
-    const schoolClass = { id: 'class', establishmentId: 'school-1', academicYearId: 'year-1', name: 'Sixième', code: '6', enabled: true };
-    http.expectOne(`${base}/school-years/year-1/classes`).flush([schoolClass]); fixture.detectChanges();
+    const schoolClass = { id: 'class', establishmentId: 'school-1', name: 'Sixième', code: '6', enabled: true };
+    http.expectOne(`${base}/classes?academicYearId=year-1`).flush([schoolClass]); fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const menuTrigger = root.querySelector<HTMLButtonElement>('app-table-actions > button')!; menuTrigger.click(); fixture.detectChanges();
     root.querySelector<HTMLButtonElement>('button[aria-label="Matières de Sixième"]')!.click(); fixture.detectChanges();
@@ -192,7 +192,7 @@ describe('SchoolClassManagerComponent', () => {
   it('ouvre les salles dans une seule modale avec un formulaire prérempli pour la modification', async () => {
     const http = TestBed.inject(HttpTestingController); const fixture = TestBed.createComponent(SchoolClassManagerComponent);
     fixture.componentRef.setInput('establishmentId', 'school-1'); fixture.componentRef.setInput('academicYearId', 'year-1'); fixture.detectChanges();
-    http.expectOne(`${base}/school-years/year-1/classes`).flush([{ id: 'class', establishmentId: 'school-1', academicYearId: 'year-1', name: 'Sixième', code: '6', enabled: true }]); fixture.detectChanges();
+    http.expectOne(`${base}/classes?academicYearId=year-1`).flush([{ id: 'class', establishmentId: 'school-1', name: 'Sixième', code: '6', enabled: true }]); fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     root.querySelector<HTMLButtonElement>('app-table-actions > button')!.click(); fixture.detectChanges();
     root.querySelector<HTMLButtonElement>('button[aria-label="Salles de Sixième"]')!.click(); fixture.detectChanges();
@@ -223,8 +223,8 @@ describe('SchoolClassManagerComponent', () => {
     it('affiche les trois indicateurs de la liste avec un seul appel, sans charger les salles ni les inscriptions', () => {
       const fixture = setup(); const http = TestBed.inject(HttpTestingController);
       const annual = `${base}/school-years/year-1`;
-      const classes = ['a', 'b', 'c'].map((id, index) => ({ id, establishmentId: 'school-1', academicYearId: 'year-1', code: id.toUpperCase(), name: `Classe ${id}`, enabled: true, classroomCount: index === 2 ? 0 : 1, totalCapacity: index === 0 ? 10 : index === 1 ? 1 : 0, enrolledStudentCount: index === 0 ? 9 : index === 1 ? 1 : 0 }));
-      http.expectOne(`${annual}/classes`).flush(classes); fixture.detectChanges();
+      const classes = ['a', 'b', 'c'].map((id, index) => ({ id, establishmentId: 'school-1', code: id.toUpperCase(), name: `Classe ${id}`, enabled: true, classroomCount: index === 2 ? 0 : 1, totalCapacity: index === 0 ? 10 : index === 1 ? 1 : 0, enrolledStudentCount: index === 0 ? 9 : index === 1 ? 1 : 0 }));
+      http.expectOne(`${base}/classes?academicYearId=year-1`).flush(classes); fixture.detectChanges();
       const root = fixture.nativeElement as HTMLElement;
       expect([...root.querySelectorAll('thead th')].map(th => th.textContent?.trim())).toEqual(['Classe', 'Code', 'Série', 'Élèves inscrits', 'Salles actives', 'Places restantes', 'Actions']);
       const rows = root.querySelectorAll('tbody > tr'); expect(rows[0].querySelectorAll('td').length).toBe(6);
@@ -240,8 +240,8 @@ describe('SchoolClassManagerComponent', () => {
     });
 
     it('actualise la liste et ses indicateurs avec un seul nouvel appel', () => {
-      const fixture = setup(); const http = TestBed.inject(HttpTestingController); const url = `${base}/school-years/year-1/classes`;
-      const schoolClass = { id: 'a', establishmentId: 'school-1', academicYearId: 'year-1', code: 'A', name: 'Classe A', enabled: true, classroomCount: 1, totalCapacity: 40, enrolledStudentCount: 10 };
+      const fixture = setup(); const http = TestBed.inject(HttpTestingController); const url = `${base}/classes?academicYearId=year-1`;
+      const schoolClass = { id: 'a', establishmentId: 'school-1', code: 'A', name: 'Classe A', enabled: true, classroomCount: 1, totalCapacity: 40, enrolledStudentCount: 10 };
       http.expectOne(url).flush([schoolClass]); fixture.detectChanges();
       const root = fixture.nativeElement as HTMLElement;
       [...root.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === 'Actualiser les indicateurs')!.click();
@@ -254,20 +254,20 @@ describe('SchoolClassManagerComponent', () => {
     it('affiche les compteurs avec la seule permission de consultation des classes', () => {
       TestBed.overrideProvider(WorkspaceAccessService, { useValue: { hasPermission: (permission: string, establishmentId: string) => establishmentId === 'school-1' && permission === 'can_school_class_read' } });
       const fixture = setup(); const http = TestBed.inject(HttpTestingController);
-      http.expectOne(`${base}/school-years/year-1/classes`).flush([{ id: 'a', establishmentId: 'school-1', academicYearId: 'year-1', code: 'A', name: 'Classe A', enabled: true, classroomCount: 1, totalCapacity: 40, enrolledStudentCount: 10 }]); fixture.detectChanges();
+      http.expectOne(`${base}/classes?academicYearId=year-1`).flush([{ id: 'a', establishmentId: 'school-1', code: 'A', name: 'Classe A', enabled: true, classroomCount: 1, totalCapacity: 40, enrolledStudentCount: 10 }]); fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('[data-label="Élèves inscrits"]').textContent.trim()).toBe('10');
       expect(fixture.nativeElement.querySelector('[data-label="Places restantes"]').textContent.trim()).toMatch(/^30/); http.expectNone(() => true); http.verify();
     });
 
     it('ne déclenche aucun appel de repli si un compteur manque dans la réponse', () => {
       const fixture = setup(); const http = TestBed.inject(HttpTestingController);
-      http.expectOne(`${base}/school-years/year-1/classes`).flush([{ id: 'a', establishmentId: 'school-1', academicYearId: 'year-1', code: 'A', name: 'Classe A', enabled: true, classroomCount: 1, totalCapacity: 40 }]); fixture.detectChanges();
+      http.expectOne(`${base}/classes?academicYearId=year-1`).flush([{ id: 'a', establishmentId: 'school-1', code: 'A', name: 'Classe A', enabled: true, classroomCount: 1, totalCapacity: 40 }]); fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('[data-label="Élèves inscrits"]').textContent.trim()).toBe('—');
       expect(fixture.nativeElement.querySelector('[data-label="Places restantes"]').textContent.trim()).toMatch(/^—/); http.expectNone(() => true); http.verify();
     });
 
     it('propose une reprise si la lecture de la liste échoue', () => {
-      const fixture = setup(); const http = TestBed.inject(HttpTestingController); const url = `${base}/school-years/year-1/classes`;
+      const fixture = setup(); const http = TestBed.inject(HttpTestingController); const url = `${base}/classes?academicYearId=year-1`;
       http.expectOne(url).flush({}, { status: 500, statusText: 'Error' }); fixture.detectChanges();
       const root = fixture.nativeElement as HTMLElement; expect(root.querySelector('[role="alert"]')).not.toBeNull();
       [...root.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === 'Réessayer')!.click();

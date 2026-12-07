@@ -5,14 +5,14 @@
 .toast-region { max-height: calc(100dvh - 2rem); overflow-y: auto; }
 .toast-region::backdrop { background: transparent; pointer-events: none; }
 .toast-card { animation: toast-appear 160ms ease-out; }
-.toast-success { @apply border-[#bdd6c5]; }
-.toast-success .toast-icon { @apply bg-[#eef7f0] text-[#28563b]; }
-.toast-error { @apply border-[#e8c4b6]; }
-.toast-error .toast-icon { @apply bg-[#fff4ef] text-[#8a3e2d]; }
-.toast-info { @apply border-[#ccdce7]; }
-.toast-info .toast-icon { @apply bg-[#eef4f8] text-[#3b657e]; }
-.toast-warning { @apply border-[#e5d5b5]; }
-.toast-warning .toast-icon { @apply bg-[#f7f1e6] text-[#8a672f]; }
+.toast-success { @apply border-success-line; }
+.toast-success .toast-icon { @apply bg-success-soft text-success; }
+.toast-error { @apply border-danger-line; }
+.toast-error .toast-icon { @apply bg-danger-soft text-danger; }
+.toast-info { @apply border-info-line; }
+.toast-info .toast-icon { @apply bg-info-soft text-info; }
+.toast-warning { @apply border-warning-line; }
+.toast-warning .toast-icon { @apply bg-warning-soft text-warning; }
 
 @keyframes toast-appear {
   from { opacity: 0; transform: translateY(-0.5rem); }

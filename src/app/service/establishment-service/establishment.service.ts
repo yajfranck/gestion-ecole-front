@@ -5,7 +5,8 @@ import { environment } from '../../../environments/environment';
 import {
   Establishment,
   EstablishmentOnboardingResponse,
-  OnboardEstablishmentRequest
+  OnboardEstablishmentRequest,
+  UpdateEstablishmentRequest
 } from '../../models/establishment/establishment.model';
 
 @Injectable({ providedIn: 'root' })
@@ -17,7 +18,7 @@ export class EstablishmentService {
     return this.http.get<Establishment[]>(`${this.apiUrl}/establishments`);
   }
 
-  update(establishmentId: string, request: Partial<Pick<Establishment, 'code' | 'name'>>): Observable<Establishment> {
+  update(establishmentId: string, request: UpdateEstablishmentRequest): Observable<Establishment> {
     return this.http.patch<Establishment>(`${this.apiUrl}/establishments/${establishmentId}`, request);
   }
 

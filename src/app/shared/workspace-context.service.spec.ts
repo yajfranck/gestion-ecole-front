@@ -8,10 +8,10 @@ describe('WorkspaceContextService', () => {
   let service: WorkspaceContextService;
 
   const northSchool: Establishment = {
-    id: 'school-1', code: 'NORTH', name: 'École du Nord', enabled: true, createdAt: '', updatedAt: ''
+    id: 'school-1', code: 'NORTH', name: 'École du Nord', types: ['PRIMAIRE'], subsystems: ['FRANCOPHONE'], enabled: true, createdAt: '', updatedAt: ''
   };
   const southSchool: Establishment = {
-    id: 'school-2', code: 'SOUTH', name: 'École du Sud', enabled: true, createdAt: '', updatedAt: ''
+    id: 'school-2', code: 'SOUTH', name: 'École du Sud', types: ['PRIMAIRE'], subsystems: ['FRANCOPHONE'], enabled: true, createdAt: '', updatedAt: ''
   };
   const schoolYear: AcademicYear = {
     id: 'year-1', establishmentId: 'school-1', name: '2026-2027',

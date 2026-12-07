@@ -29,7 +29,6 @@ export class SchoolClassFormComponent {
   private nextRowId = 1;
 
   readonly establishmentId = input.required<string>();
-  readonly academicYearId = input.required<string>();
   readonly saved = output<SchoolClass[]>();
   readonly cancelled = output<void>();
   readonly busyChange = output<boolean>();
@@ -71,8 +70,8 @@ export class SchoolClassFormComponent {
     }
 
     const request = classes.length === 1
-      ? this.api.createClass(this.establishmentId(), this.academicYearId(), classes[0]).pipe(map((item) => [item]))
-      : this.api.createClasses(this.establishmentId(), this.academicYearId(), { classes });
+      ? this.api.createClass(this.establishmentId(), classes[0]).pipe(map((item) => [item]))
+      : this.api.createClasses(this.establishmentId(), { classes });
     this.saving.set(true);
     this.busyChange.emit(true);
     this.error.set(null);

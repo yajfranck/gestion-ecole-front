@@ -7,7 +7,7 @@ import { providePermissionFixture } from '../../../testing/permission-fixture';
 import { SchoolClassFormComponent } from './school-class-form.component';
 
 describe('SchoolClassFormComponent', () => {
-  const url = `${environment.apiUrl}/establishments/school-1/school-years/year-1/classes`;
+  const url = `${environment.apiUrl}/establishments/school-1/classes`;
 
   beforeEach(() => TestBed.configureTestingModule({
     imports: [SchoolClassFormComponent],
@@ -19,7 +19,6 @@ describe('SchoolClassFormComponent', () => {
   function setup(establishmentId = 'school-1') {
     const fixture = TestBed.createComponent(SchoolClassFormComponent);
     fixture.componentRef.setInput('establishmentId', establishmentId);
-    fixture.componentRef.setInput('academicYearId', 'year-1');
     fixture.detectChanges();
     return fixture;
   }

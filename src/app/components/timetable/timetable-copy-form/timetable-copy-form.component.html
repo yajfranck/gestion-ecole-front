@@ -55,26 +55,26 @@
   }
   <fieldset class="form-field-wide grid min-w-0 gap-3 border-0 p-0" [disabled]="saving()">
     <legend class="form-label mb-3">Options de copie</legend>
-    <label class="flex items-start gap-2 text-sm text-[#35473b]"
+    <label class="flex items-start gap-2 text-sm text-ink-2"
       ><input
-        class="mt-1 accent-[#244a37]"
+        class="mt-1 accent-brand-700"
         type="checkbox"
         name="copyTeachers"
         [(ngModel)]="copyTeachers"
       /><span>Conserver les enseignants du planning source</span></label
     >
-    <label class="flex items-start gap-2 text-sm text-[#35473b]"
+    <label class="flex items-start gap-2 text-sm text-ink-2"
       ><input
-        class="mt-1 accent-[#244a37]"
+        class="mt-1 accent-brand-700"
         type="checkbox"
         name="copyRoomCodes"
         [(ngModel)]="copyRoomCodes"
       /><span>Conserver les locaux physiques du planning source</span></label
     >
     @if (canReplace()) {
-      <label class="flex items-start gap-2 text-sm text-[#8a3e2d]"
+      <label class="flex items-start gap-2 text-sm text-danger"
         ><input
-          class="mt-1 accent-[#244a37]"
+          class="mt-1 accent-brand-700"
           type="checkbox"
           name="replaceExisting"
           [(ngModel)]="replaceExisting"

@@ -1,21 +1,21 @@
-<div class="min-h-screen bg-[#f5f7f4] text-[#1d2b24] lg:flex">
-  <aside class="app-sidebar flex flex-col bg-[#1d4634] text-white lg:fixed lg:inset-y-0 lg:left-0 lg:w-[248px]">
-    <a class="brand flex w-fit items-center gap-3 px-5 py-5 text-white no-underline lg:px-6 lg:py-7" routerLink="/establishments">
-      <span class="brand-mark grid size-10 shrink-0 place-items-center rounded-xl bg-[#f0bd73] text-xs font-bold text-[#19352a]">GE</span>
-      <span class="flex min-w-0 flex-col">
-        <span class="text-sm font-semibold tracking-[0.01em]">Gestion École</span>
-        @if (workspace(); as current) {
-          <span class="mt-1 max-w-44 truncate text-xs font-medium text-white/75" [title]="current.establishmentName">{{ current.establishmentName }}</span>
-          <span class="mt-0.5 max-w-44 truncate text-[11px] text-[#f0bd73]">{{ current.academicYearName || 'Aucune année courante' }}</span>
-        }
-      </span>
+<div class="min-h-screen bg-canvas text-ink lg:flex">
+  <aside class="app-sidebar flex flex-col bg-brand-900 text-white lg:fixed lg:inset-y-0 lg:left-0 lg:w-[248px]">
+    <a class="brand flex w-fit items-center gap-3 px-5 pb-4 pt-5 text-white no-underline lg:px-6 lg:pb-5 lg:pt-6" routerLink="/establishments">
+      <span class="brand-mark grid size-9 shrink-0 place-items-center rounded-lg bg-chalk text-xs font-bold text-brand-900">GE</span>
+      <span class="text-sm font-semibold">Gestion École</span>
     </a>
+    @if (workspace(); as current) {
+      <div class="workspace-context mx-4 mb-4 rounded-lg px-3 py-2.5 lg:mx-3">
+        <p class="truncate text-sm font-medium text-white" [title]="current.establishmentName">{{ current.establishmentName }}</p>
+        <p class="mt-0.5 truncate text-xs text-chalk">{{ current.academicYearName || 'Aucune année courante' }}</p>
+      </div>
+    }
 
-    <nav class="app-nav flex gap-4 overflow-x-auto px-4 pb-5 lg:flex-col lg:gap-2 lg:overflow-y-auto lg:overflow-x-hidden lg:px-3 lg:pb-4" aria-label="Navigation principale">
+    <nav class="app-nav flex gap-4 overflow-x-auto px-4 pb-5 lg:flex-col lg:gap-5 lg:overflow-y-auto lg:overflow-x-hidden lg:px-3 lg:pb-4" aria-label="Navigation principale">
       <section class="nav-section shrink-0" aria-label="Navigation générale">
-        <p class="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.17em] text-white/50">Espace de travail</p>
+        <p class="nav-label">Espace de travail</p>
       <a
- *appPermission="features.establishments; global: true"        class="nav-link inline-flex w-full shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-white/75 transition hover:bg-white/10 hover:text-white"
+ *appPermission="features.establishments; global: true"        class="nav-link"
         routerLink="/establishments"
         routerLinkActive="is-active"
         [routerLinkActiveOptions]="{ exact: true }"
@@ -30,27 +30,27 @@
 
       @if (workspace(); as current) {
         <section class="nav-section shrink-0" aria-label="Établissement">
-          <p class="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.17em] text-white/50">Établissement</p>
-          <a *appPermission="features.settings" class="nav-link inline-flex w-full items-center rounded-lg px-3 py-2.5 text-sm text-white/75 transition hover:bg-white/10 hover:text-white" [routerLink]="['/establishments', current.establishmentId]" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Configuration</a>
+          <p class="nav-label">Établissement</p>
+          <a *appPermission="features.settings" class="nav-link" [routerLink]="['/establishments', current.establishmentId]" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Configuration</a>
 
         </section>
       }
 
       <section class="nav-section shrink-0" aria-label="Plateforme">
-        <a *appPermission="features.platformRoles; global: true; platform: true" class="nav-link inline-flex w-full rounded-lg px-3 py-2.5 text-sm text-white/75 hover:bg-white/10" routerLink="/platform/roles" routerLinkActive="is-active">Rôles plateforme</a>
-        <a *appPermission="'can_permission_read'; global: true" class="nav-link inline-flex w-full rounded-lg px-3 py-2.5 text-sm text-white/75 hover:bg-white/10" routerLink="/platform/permissions" routerLinkActive="is-active">Catalogue des permissions</a>
+        <a *appPermission="features.platformRoles; global: true; platform: true" class="nav-link" routerLink="/platform/roles" routerLinkActive="is-active">Rôles plateforme</a>
+        <a *appPermission="'can_permission_read'; global: true" class="nav-link" routerLink="/platform/permissions" routerLinkActive="is-active">Catalogue des permissions</a>
       </section>
       <section class="nav-section shrink-0" aria-label="Compte">
-        <p class="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.17em] text-white/50">Compte</p>
-        <a *appPermission="'can_employee_read_self'; global: true" class="nav-link inline-flex w-full items-center rounded-lg px-3 py-2.5 text-sm text-white/75 transition hover:bg-white/10 hover:text-white" routerLink="/account/profile" routerLinkActive="is-active" ariaCurrentWhenActive="page">Mon profil</a>
-        <a *appPermission="'can_guardian_read_children'; global: true" class="nav-link inline-flex w-full items-center rounded-lg px-3 py-2.5 text-sm text-white/75 transition hover:bg-white/10 hover:text-white" routerLink="/parent/children" routerLinkActive="is-active" ariaCurrentWhenActive="page">Mes enfants</a>
-        <a *appPermission="features.password; global: true" class="nav-link inline-flex w-full items-center rounded-lg px-3 py-2.5 text-sm text-white/75 transition hover:bg-white/10 hover:text-white" routerLink="/account/password" routerLinkActive="is-active" ariaCurrentWhenActive="page">Mot de passe</a>
+        <p class="nav-label">Compte</p>
+        <a *appPermission="'can_employee_read_self'; global: true" class="nav-link" routerLink="/account/profile" routerLinkActive="is-active" ariaCurrentWhenActive="page">Mon profil</a>
+        <a *appPermission="'can_guardian_read_children'; global: true" class="nav-link" routerLink="/parent/children" routerLinkActive="is-active" ariaCurrentWhenActive="page">Mes enfants</a>
+        <a *appPermission="features.password; global: true" class="nav-link" routerLink="/account/password" routerLinkActive="is-active" ariaCurrentWhenActive="page">Mot de passe</a>
       </section>
     </nav>
   </aside>
 
   <div class="min-w-0 flex-1 lg:ml-[248px]">
-    <header class="relative z-40 flex min-h-[68px] items-center justify-between gap-3 border-b border-[#e3e8e2] bg-white px-5 sm:px-8 lg:px-10">
+    <header class="relative z-40 flex min-h-16 items-center justify-between gap-3 border-b border-line bg-surface px-5 sm:px-8 lg:px-10">
       <div class="min-w-0 flex-1">
         @if (workspace(); as current) {
           <app-establishment-nav [establishmentId]="current.establishmentId" />
@@ -58,7 +58,7 @@
       </div>
       <div class="flex shrink-0 items-center">
         <button
-          class="logout-button inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#dfe5de] px-3 text-sm font-semibold text-[#35473b] transition hover:border-[#b8c8bb] hover:bg-[#f5f8f4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#47745d]"
+          class="logout-button btn btn-secondary min-h-10 px-3"
           type="button"
           (click)="logout()"
           aria-label="Se déconnecter"
@@ -72,7 +72,7 @@
       </div>
     </header>
 
-    <main class="mx-auto w-full max-w-[1440px] px-5 py-4 sm:px-8 sm:py-5 lg:px-10">
+    <main class="mx-auto w-full max-w-[1440px] px-5 py-5 sm:px-8 sm:py-6 lg:px-10">
       @if (licenseAccess.notice()) { <p class="form-error mb-4" role="alert">{{ licenseAccess.notice() }}</p> }
       @if (access.notice()) {
         <div class="form-error mb-4 flex items-center justify-between gap-3" role="alert">

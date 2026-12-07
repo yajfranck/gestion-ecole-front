@@ -136,6 +136,13 @@ export class TuitionService {
     );
   }
 
+  downloadReceipt(establishmentId: string, academicYearId: string, paymentId: string): Observable<Blob> {
+    return this.http.get(
+      `${this.apiUrl}/establishments/${encodeURIComponent(establishmentId)}/school-years/${encodeURIComponent(academicYearId)}/payments/${encodeURIComponent(paymentId)}/receipt/pdf`,
+      { responseType: 'blob' }
+    );
+  }
+
   getReceipt(establishmentId: string, academicYearId: string, paymentId: string): Observable<PaymentReceipt> {
     return this.http.get<PaymentReceipt>(
       `${this.apiUrl}/establishments/${establishmentId}/school-years/${academicYearId}/payments/${paymentId}/receipt`

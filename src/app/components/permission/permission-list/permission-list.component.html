@@ -12,20 +12,20 @@
   } @else if (permissions().length === 0) {
     <section class="section"><p class="state-empty">Aucune permission disponible.</p></section>
   } @else {
-    <div class="table-wrap rounded-xl border border-[#e1e7e0] bg-white">
+    <div class="table-wrap rounded-xl border border-line bg-white">
       <table class="min-w-full text-left text-sm">
-        <thead class="bg-[#f8faf7] text-xs uppercase tracking-wide text-[#78847b]"><tr><th class="px-5 py-3 font-semibold">Permission</th><th class="px-5 py-3 font-semibold">Description</th><th class="px-5 py-3 font-semibold">Rôles</th></tr></thead>
-        <tbody class="divide-y divide-[#edf0ec]">
+        <thead class="table-head"><tr><th class="px-5 py-3 font-semibold">Permission</th><th class="px-5 py-3 font-semibold">Description</th><th class="px-5 py-3 font-semibold">Rôles</th></tr></thead>
+        <tbody class="divide-y divide-line-soft">
           @for (permission of permissions(); track permission.code) {
             <tr>
-              <td class="whitespace-nowrap px-5 py-3 font-mono text-xs text-[#47745d]">{{ permission.code }}</td>
-              <td class="min-w-56 px-5 py-3 text-[#536258]">{{ descriptionFor(permission) }}</td>
-              <td class="px-5 py-3 text-[#69756d]">{{ rolesFor(permission.code).join(', ') || 'Aucun rôle' }}</td>
+              <td class="whitespace-nowrap px-5 py-3 font-mono text-xs text-brand-500">{{ permission.code }}</td>
+              <td class="min-w-56 px-5 py-3 text-ink-3">{{ descriptionFor(permission) }}</td>
+              <td class="px-5 py-3 text-ink-4">{{ rolesFor(permission.code).join(', ') || 'Aucun rôle' }}</td>
             </tr>
           }
         </tbody>
       </table>
     </div>
-    <p class="text-xs leading-5 text-[#78837b]">Le contrat API permet de consulter ce catalogue, mais pas de modifier directement l’affectation des permissions aux rôles.</p>
+    <p class="text-xs leading-5 text-ink-4">Le contrat API permet de consulter ce catalogue, mais pas de modifier directement l’affectation des permissions aux rôles.</p>
   }
 </section>

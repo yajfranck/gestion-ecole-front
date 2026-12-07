@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { environment } from '../../environments/environment';
 import { WorkspaceAccessService } from './workspace-access.service';
-import { permissionInterceptor } from './permission.interceptor';
+import { permissionInterceptor, requestPermissions } from './permission.interceptor';
 
 describe('permissionInterceptor', () => {
   let http: HttpTestingController;
@@ -74,7 +74,7 @@ describe('permissionInterceptor', () => {
   });
 
   it('protège la création par lot avec la permission de création des classes', () => {
-    const url = `${environment.apiUrl}/establishments/school-1/school-years/year-1/classes/bulk`;
+    const url = `${environment.apiUrl}/establishments/school-1/classes/bulk`;
     let received: unknown;
     client.post(url, { classes: [] }).subscribe({ error: (error) => received = error });
     expect(received instanceof HttpErrorResponse && received.status).toBe(403);
@@ -93,5 +93,26 @@ describe('permissionInterceptor', () => {
 
     expect(received instanceof HttpErrorResponse && received.status).toBe(403);
     expect(notice()).toContain('Accès refusé');
+  });
+});
+
+
+describe('Permissions financières conditionnelles', () => {
+  it('protège les règles intégrées au frais et conserve la création historique', () => {
+    const path = '/establishments/school/school-years/year/tuition-fees';
+    expect(requestPermissions('POST', path, { paymentTerms: { mode: 'FULL', chargeMode: 'ANNUAL' } }))
+      .toEqual(['can_tuition_create', 'can_payment_plan_create']);
+    expect(requestPermissions('POST', path, {})).toEqual(['can_tuition_create']);
+    expect(requestPermissions('POST', path, { paymentTerms: null })).toEqual(['can_tuition_create']);
+  });
+  it('exige une autorité de dérogation pour une réduction à l’inscription', () => {
+    expect(requestPermissions('POST', '/establishments/school/school-years/year/enrollments', {financialSelections:[{feeId:'fee',discountAmount:25,reason:'Bourse'}]}))
+      .toEqual(['can_enrollment_create','can_payment_schedule_override']);
+  });
+  it('protège les affectations manuelles et les annulations d’inscription', () => {
+    expect(requestPermissions('POST','/establishments/school/school-years/year/students/student/payment-batches',{allocations:[{installmentId:'item',amount:25}]}))
+      .toEqual(['can_payment_record','can_payment_allocate']);
+    expect(requestPermissions('POST','/establishments/school/school-years/year/enrollments/enrollment/cancellation',{}))
+      .toEqual(['can_enrollment_cancel','can_payment_schedule_override']);
   });
 });

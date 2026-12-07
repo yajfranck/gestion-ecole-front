@@ -17,56 +17,56 @@
   } @else if (errorMessage()) {
     <section class="section"><div class="state-error" role="alert"><p>{{ errorMessage() }}</p><button class="state-retry" type="button" (click)="load()">Réessayer</button></div></section>
   } @else {
-    <div class="table-wrap rounded-xl border border-[#e1e7e0] bg-white">
+    <div class="table-wrap rounded-xl border border-line bg-white">
       <table class="min-w-[42rem] w-full text-left text-sm">
         <caption class="sr-only">Rôles et permissions associées</caption>
-        <thead class="bg-[#f8faf7] text-xs uppercase tracking-wide text-[#78847b]"><tr><th class="px-4 py-3 font-semibold sm:px-5">Rôle</th><th class="px-4 py-3 font-semibold sm:px-5">Permissions</th><th class="px-4 py-3 font-semibold sm:px-5">État</th><th class="px-4 py-3 text-right font-semibold sm:px-5">Actions</th></tr></thead>
-        <tbody class="divide-y divide-[#edf0ec]">
+        <thead class="table-head"><tr><th class="px-4 py-3 font-semibold sm:px-5">Rôle</th><th class="px-4 py-3 font-semibold sm:px-5">Permissions</th><th class="px-4 py-3 font-semibold sm:px-5">État</th><th class="px-4 py-3 text-right font-semibold sm:px-5">Actions</th></tr></thead>
+        <tbody class="divide-y divide-line-soft">
           @for (role of roles(); track role.code) {
             <tr class="align-top">
               <td class="min-w-52 px-4 py-3 sm:px-5">
-                <p class="font-semibold text-[#35473b]">{{ role.name }}</p>
-                <p class="mt-0.5 font-mono text-xs text-[#78837b]">{{ role.code }}</p>
-                @if (role.description) { <p class="mt-1 max-w-sm text-xs leading-5 text-[#69756d]">{{ role.description }}</p> }
+                <p class="font-semibold text-ink-2">{{ role.name }}</p>
+                <p class="mt-0.5 font-mono text-xs text-ink-4">{{ role.code }}</p>
+                @if (role.description) { <p class="mt-1 max-w-sm text-xs leading-5 text-ink-4">{{ role.description }}</p> }
               </td>
               <td class="px-4 py-3 sm:px-5">
                 @if (role.permissions.length) {
                   <details class="max-w-sm">
-                    <summary class="cursor-pointer text-sm font-medium text-[#47745d]">{{ role.permissions.length }} permission{{ role.permissions.length === 1 ? '' : 's' }}</summary>
-                    <ul class="mt-2 divide-y divide-[#edf0ec]">
+                    <summary class="cursor-pointer text-sm font-medium text-brand-500">{{ role.permissions.length }} permission{{ role.permissions.length === 1 ? '' : 's' }}</summary>
+                    <ul class="mt-2 divide-y divide-line-soft">
                       @for (permission of role.permissions; track permission.code) {
-                        <li class="py-2 text-xs leading-5 text-[#69756d]"><span class="font-mono text-[#47745d]">{{ permission.code }}</span> · {{ permissionDescription(permission) }}</li>
+                        <li class="py-2 text-xs leading-5 text-ink-4"><span class="font-mono text-brand-500">{{ permission.code }}</span> · {{ permissionDescription(permission) }}</li>
                       }
                     </ul>
                   </details>
                 } @else {
-                  <span class="text-xs text-[#78837b]">Aucune</span>
+                  <span class="text-xs text-ink-4">Aucune</span>
                 }
               </td>
               <td class="whitespace-nowrap px-4 py-3 sm:px-5">
                 @if (role.enabled) {
-                  <span class="rounded-full bg-[#eef7f0] px-2.5 py-1 text-xs font-medium text-[#28563b]">Actif</span>
+                  <span class="rounded-full bg-success-soft px-2.5 py-1 text-xs font-medium text-success">Actif</span>
                 } @else {
-                  <span class="rounded-full bg-[#f3f4f2] px-2.5 py-1 text-xs font-medium text-[#69756d]">Désactivé</span>
+                  <span class="rounded-full bg-canvas px-2.5 py-1 text-xs font-medium text-ink-4">Désactivé</span>
                 }
               </td>
               <td class="px-4 py-3 text-right sm:px-5">
                 @if (role.editable) {
                   <app-table-actions [label]="'Actions du rôle ' + role.name"><button *appPermission="{all: [global ? 'can_platform_role_update' : 'can_role_update', 'can_permission_read']}; global: global; platform: global" type="button" (click)="startEditing(role)" appTableAction="edit">Modifier</button></app-table-actions>
                 } @else {
-                  <span class="text-xs text-[#78837b]">Rôle système</span>
+                  <span class="text-xs text-ink-4">Rôle système</span>
                 }
               </td>
             </tr>
             @if (editingCode() === role.code) {
-              <tr><td class="bg-[#f8faf7] p-4 sm:p-5" colspan="4"><app-form-modal #editRoleModal title="Créer ou modifier un rôle" [showTrigger]="false" [open]="true" (closed)="cancelForm()"><ng-template><app-role-form [global]="global" [role]="role" [establishmentId]="establishmentId()" (saved)="onRoleSaved(); editRoleModal.complete()" (cancelled)="cancelForm()" (busyChange)="editRoleModal.working.set($event)" /></ng-template></app-form-modal></td></tr>
+              <tr><td class="bg-subtle p-4 sm:p-5" colspan="4"><app-form-modal #editRoleModal title="Créer ou modifier un rôle" [showTrigger]="false" [open]="true" (closed)="cancelForm()"><ng-template><app-role-form [global]="global" [role]="role" [establishmentId]="establishmentId()" (saved)="onRoleSaved(); editRoleModal.complete()" (cancelled)="cancelForm()" (busyChange)="editRoleModal.working.set($event)" /></ng-template></app-form-modal></td></tr>
             }
           } @empty {
-            <tr><td class="px-5 py-4 text-sm text-[#69756d]" colspan="4">Aucun rôle disponible dans le catalogue.</td></tr>
+            <tr><td class="px-5 py-4 text-sm text-ink-4" colspan="4">Aucun rôle disponible dans le catalogue.</td></tr>
           }
         </tbody>
       </table>
     </div>
-    <p class="text-xs leading-5 text-[#78837b]">L’API contrôle les rôles autorisés pour chaque compte et chaque opération.</p>
+    <p class="text-xs leading-5 text-ink-4">L’API contrôle les rôles autorisés pour chaque compte et chaque opération.</p>
   }
 </section>

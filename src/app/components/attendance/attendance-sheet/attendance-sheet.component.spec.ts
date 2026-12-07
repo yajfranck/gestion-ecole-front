@@ -43,7 +43,7 @@ describe('AttendanceSheetComponent', () => {
     const fixture = TestBed.createComponent(AttendanceSheetComponent);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
-    http.expectOne(`${base}/classes`).flush([{ id: 'class-1', establishmentId: 'school-1', academicYearId: 'year-1', name: 'Classe A', enabled: true }]);
+    http.expectOne(`${environment.apiUrl}/establishments/school-1/classes?academicYearId=year-1`).flush([{ id: 'class-1', establishmentId: 'school-1', name: 'Classe A', enabled: true }]);
     fixture.detectChanges();
     const component = fixture.componentInstance;
     component['date'].set('2026-10-16');

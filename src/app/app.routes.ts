@@ -20,11 +20,9 @@ import { AcceptInvitationComponent } from './components/auth/accept-invitation/a
 import { EstablishmentSettingsComponent } from './components/establishment/establishment-settings/establishment-settings.component';
 import { EstablishmentReferentialsComponent } from './components/establishment/establishment-referentials/establishment-referentials.component';
 import { StudentListComponent } from './components/student/student-list/student-list.component';
-import { EnrollmentWorkspaceComponent } from './components/enrollment/enrollment-workspace/enrollment-workspace.component';
 import { AcademicYearClassesComponent } from './components/academic-year/academic-year-classes/academic-year-classes.component';
 import { AcademicYearCalendarComponent } from './components/academic-year/academic-year-calendar/academic-year-calendar.component';
 import { EmployeeDetailComponent } from './components/employee/employee-detail/employee-detail.component';
-import { GuardianChildrenComponent } from './components/guardian/guardian-children/guardian-children.component';
 import { AttendanceSheetComponent } from './components/attendance/attendance-sheet/attendance-sheet.component';
 import { AttendanceHistoryComponent } from './components/attendance/attendance-history/attendance-history.component';
 import { pendingChangesGuard } from './shared/pending-changes.service';
@@ -48,7 +46,7 @@ export const routes: Routes = [
 			{ path: 'dashboard', redirectTo: 'establishments', pathMatch: 'full' },
 			{ path: 'account/password', component: ChangePasswordComponent, data: { permissionRule: features.password } },
 			{ path: 'account/profile', component: EmployeeDetailComponent, data: { self: true, permissions: ['can_employee_read_self'] } },
-			{ path: 'parent/children', component: GuardianChildrenComponent, data: { permissions: ['can_guardian_read_children'] } },
+			{ path: 'parent/children', loadComponent: () => import('./components/guardian/guardian-children/guardian-children.component').then(module => module.GuardianChildrenComponent), data: { permissions: ['can_guardian_read_children'] } },
 			{ path: 'parent/children/:studentId', component: GuardianChildDetailComponent, data: { permissions: ['can_guardian_read_children'] } },
 			{ path: 'parent/children/:studentId/school-years/:academicYearId/learning', loadComponent: () => import('./components/learning/learning-workspace/learning-workspace.component').then(module => module.LearningWorkspaceComponent), data: { permissions: ['can_guardian_read_children'] }, canDeactivate: [pendingChangesGuard] },
 			{ path: 'establishments', component: EstablishmentsComponent, data: { permissionRule: features.establishments } },
@@ -89,7 +87,7 @@ export const routes: Routes = [
 														{ path: 'classes', component: AcademicYearClassesComponent, data: { permissionRule: features.classes } },
 														{ path: 'attendance', component: AttendanceSheetComponent, data: { permissionRule: features.attendance }, canDeactivate: [pendingChangesGuard], runGuardsAndResolvers: 'always' },
 														{ path: 'attendance/history/:studentId', component: AttendanceHistoryComponent, data: { permissions: ['can_attendance_read'] } },
-							{ path: 'enrollments', component: EnrollmentWorkspaceComponent, data: { permissionRule: features.enrollments }, canDeactivate: [pendingChangesGuard], runGuardsAndResolvers: 'always' },
+							{ path: 'enrollments', loadComponent: () => import('./components/enrollment/enrollment-workspace/enrollment-workspace.component').then(module => module.EnrollmentWorkspaceComponent), data: { permissionRule: features.enrollments }, canDeactivate: [pendingChangesGuard], runGuardsAndResolvers: 'always' },
 							{ path: 'calendar', component: AcademicYearCalendarComponent, data: { permissionRule: features.calendar } },
 							{ path: 'finance', loadComponent: () => import('./components/academic-year/academic-year-finance/academic-year-finance.component').then(module => module.AcademicYearFinanceComponent), data: { permissionRule: features.finance } },
 							{ path: '', redirectTo: 'classes', pathMatch: 'full' }

@@ -10,6 +10,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { environment } from '../../../../environments/environment';
 import { EnrollmentWorkspaceComponent } from './enrollment-workspace.component';
 import { ENROLLMENT_DRAFT_OWNER, ENROLLMENT_DRAFT_STORAGE, EnrollmentDraftService } from '../../../service/enrollment-draft-service/enrollment-draft.service';
+import { flushStudentsPage } from '../../../testing/page-fixture';
 
 describe('EnrollmentWorkspaceComponent', () => {
   const base = `${environment.apiUrl}/establishments/school-1`;
@@ -26,8 +27,8 @@ describe('EnrollmentWorkspaceComponent', () => {
   }));
 
   function flushAll(http: HttpTestingController, enrollments: unknown[] = []): void {
-    http.expectOne(`${base}/students`).flush([{ id: 'st-1', establishmentId: 'school-1', studentNumber: 'STU-1', firstName: 'Ada', lastName: 'Lovelace', enabled: true }]);
-    http.expectOne(`${base}/school-years/year-1/classes`).flush([{ id: 'c-1', establishmentId: 'school-1', academicYearId: 'year-1', code: 'P1-A', name: 'Primary 1 A', enabled: true }]);
+    flushStudentsPage(http, `${base}/students`, [{ id: 'st-1', establishmentId: 'school-1', studentNumber: 'STU-1', firstName: 'Ada', lastName: 'Lovelace', enabled: true }]);
+    http.expectOne(`${base}/classes?academicYearId=year-1`).flush([{ id: 'c-1', establishmentId: 'school-1', academicYearId: 'year-1', code: 'P1-A', name: 'Primary 1 A', enabled: true }]);
     http.expectOne(`${base}/school-years/year-1/enrollments`).flush(enrollments);
     if (enrollments.length) http.expectOne(`${base}/school-years/year-1/classes/c-1/classrooms`).flush([{ id: 'room', establishmentId: 'school-1', academicYearId: 'year-1', schoolClassId: 'c-1', code: 'A', name: 'Salle A', maxStudents: 40, enabled: true }]);
   }
@@ -134,7 +135,7 @@ describe('EnrollmentWorkspaceComponent', () => {
     const old = http.match(() => true); expect(old.length).toBe(3);
     params.next(convertToParamMap({ establishmentId: 'school-1', academicYearId: 'year-2' })); fixture.detectChanges();
     expect(old.every((request) => request.cancelled)).toBeTrue();
-    http.expectOne(`${base}/students`).flush([]); http.expectOne(`${base}/school-years/year-2/classes`).flush([]); http.expectOne(`${base}/school-years/year-2/enrollments`).flush([]); fixture.detectChanges();
+    flushStudentsPage(http, `${base}/students`, []); http.expectOne(`${base}/classes?academicYearId=year-2`).flush([]); http.expectOne(`${base}/school-years/year-2/enrollments`).flush([]); fixture.detectChanges();
     expect(fixture.componentInstance['academicYearId']()).toBe('year-2'); expect(fixture.componentInstance['enrollments']()).toEqual([]); http.verify();
   });
 
@@ -204,7 +205,7 @@ describe('EnrollmentWorkspaceComponent', () => {
     TestBed.overrideProvider(WorkspaceAccessService, { useValue: withPermissionChecks({ authorities: signal(['can_student_read', 'can_student_create', 'can_school_class_read']) }) });
     const store = draftStore(); const draft = store.create('school-1', 'year-1'); draft.identity.firstName = 'Maya'; store.save(draft);
     const http = TestBed.inject(HttpTestingController); const fixture = TestBed.createComponent(EnrollmentWorkspaceComponent); fixture.detectChanges();
-    http.expectOne(`${base}/students`).flush([]); http.expectOne(`${base}/school-years/year-1/classes`).flush([]); fixture.detectChanges();
+    flushStudentsPage(http, `${base}/students`, []); http.expectOne(`${base}/classes?academicYearId=year-1`).flush([]); fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(1);
     expect(fixture.nativeElement.querySelector('tbody').textContent).toContain('En cours');
     expect(fixture.nativeElement.textContent).toContain('Votre compte ne permet pas de consulter les inscriptions terminées');

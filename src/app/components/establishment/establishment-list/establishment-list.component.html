@@ -1,8 +1,8 @@
 <section class="page">
   @if (registrationMode) {
     <div class="mx-auto w-full min-w-0 max-w-2xl">
-      <nav class="mb-5 text-sm text-[#758178]" aria-label="Fil d’Ariane">
-        <a class="text-[#47745d] hover:text-[#244a37]" routerLink="/establishments">Établissements</a>
+      <nav class="mb-5 text-sm text-ink-4" aria-label="Fil d’Ariane">
+        <a class="text-brand-500 hover:text-brand-700" routerLink="/establishments">Établissements</a>
         <span class="px-2" aria-hidden="true">/</span>
         <span>Enregistrement de la licence</span>
       </nav>
@@ -47,7 +47,7 @@
 
 
   @if (pendingLicenseEstablishments().length > 0 && !creationOpen()) {
-    <aside class="flex flex-col gap-3 rounded-lg border border-[#e6d3ad] bg-[#fbf6ea] px-4 py-3 text-sm text-[#6b5122] sm:flex-row sm:items-center sm:justify-between" role="status">
+    <aside class="flex flex-col gap-3 rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning sm:flex-row sm:items-center sm:justify-between" role="status">
       <p>
         {{ pendingLicenseEstablishments().length }} établissement{{ pendingLicenseEstablishments().length > 1 ? 's sont' : ' est' }} en attente de licence :
         <strong>{{ pendingLicenseEstablishments()[0].name }}</strong>{{ pendingLicenseEstablishments().length > 1 ? ' et ' + (pendingLicenseEstablishments().length - 1) + ' autre(s)' : '' }}.
@@ -58,7 +58,7 @@
   }
 
   @if (deactivateError()) {
-    <p class="rounded-lg border border-[#e8c4b6] bg-[#fff4ef] px-4 py-3 text-sm text-[#8a3e2d]" role="alert">{{ deactivateError() }}</p>
+    <p class="rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">{{ deactivateError() }}</p>
   }
 
   @if (!access.has('can_establishment_read')) {
@@ -67,7 +67,7 @@
     <section aria-label="Chargement des établissements" aria-live="polite">
       <p class="sr-only">Chargement des établissements…</p>
       <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
-        @for (placeholder of [1, 2, 3]; track placeholder) { <div class="h-56 animate-pulse rounded-xl border border-[#e1e7e0] bg-[#f4f7f3]"></div> }
+        @for (placeholder of [1, 2, 3]; track placeholder) { <div class="h-56 animate-pulse rounded-xl border border-line bg-canvas"></div> }
       </div>
     </section>
   } @else if (errorMessage()) {
@@ -75,21 +75,21 @@
   } @else if (establishments().length === 0) {
     <section class="section overflow-hidden" aria-label="Aucun établissement">
       <div class="flex flex-col items-center px-5 py-12 text-center sm:px-8">
-        <span class="mb-4 flex size-14 items-center justify-center rounded-full bg-[#edf4ee] text-2xl text-[#47745d]" aria-hidden="true">⌂</span>
+        <span class="mb-4 flex size-14 items-center justify-center rounded-full bg-brand-50 text-2xl text-brand-500" aria-hidden="true">⌂</span>
         @if (access.has('can_establishment_onboard')) {
-          <h2 class="text-base font-semibold text-[#26372d]">Aucun établissement pour le moment</h2>
-          <p class="mt-2 max-w-md text-sm leading-6 text-[#69756d]">Créez votre premier établissement pour commencer.</p>
+          <h2 class="text-base font-semibold text-ink">Aucun établissement pour le moment</h2>
+          <p class="mt-2 max-w-md text-sm leading-6 text-ink-4">Créez votre premier établissement pour commencer.</p>
           <button class="btn btn-primary mt-5" type="button" aria-haspopup="dialog" (click)="openCreationForm($event)">Créer mon premier établissement</button>
         } @else {
-          <h2 class="text-base font-semibold text-[#26372d]">Aucun établissement accessible</h2>
-          <p class="mt-2 max-w-md text-sm leading-6 text-[#69756d]">Demandez à un administrateur de vérifier les autorisations associées à votre compte.</p>
+          <h2 class="text-base font-semibold text-ink">Aucun établissement accessible</h2>
+          <p class="mt-2 max-w-md text-sm leading-6 text-ink-4">Demandez à un administrateur de vérifier les autorisations associées à votre compte.</p>
         }
       </div>
     </section>
   } @else {
     <section aria-label="Liste des établissements">
       <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-        <p class="text-sm text-[#69756d]" aria-live="polite">{{ filteredEstablishments().length }} établissement{{ filteredEstablishments().length > 1 ? 's' : '' }}</p>
+        <p class="text-sm text-ink-4" aria-live="polite">{{ filteredEstablishments().length }} établissement{{ filteredEstablishments().length > 1 ? 's' : '' }}</p>
         <div class="flex min-w-0 flex-col gap-3 sm:ml-auto sm:flex-row sm:flex-wrap sm:items-end sm:justify-end">
           <label class="form-field min-w-0 sm:w-72" for="establishment-search">
             <span class="form-label">Rechercher un établissement</span>
@@ -104,14 +104,14 @@
             </select>
           </label>
           @if (searchTerm() || selectedStatus() !== 'all') {
-            <button class="min-h-11 px-2 text-sm font-semibold text-[#47745d] underline underline-offset-4" type="button" (click)="clearFilters()">Effacer les filtres</button>
+            <button class="min-h-11 px-2 text-sm font-semibold text-brand-500 underline underline-offset-4" type="button" (click)="clearFilters()">Effacer les filtres</button>
           }
         </div>
       </div>
       @if (filteredEstablishments().length === 0) {
         <div class="section px-5 py-10 text-center sm:px-6">
-          <p class="text-sm font-medium text-[#35473b]">Aucun résultat pour ces critères.</p>
-          <button class="mt-2 text-sm font-semibold text-[#47745d] underline underline-offset-4" type="button" (click)="clearFilters()">Effacer les filtres</button>
+          <p class="text-sm font-medium text-ink-2">Aucun résultat pour ces critères.</p>
+          <button class="mt-2 text-sm font-semibold text-brand-500 underline underline-offset-4" type="button" (click)="clearFilters()">Effacer les filtres</button>
         </div>
       } @else {
         <ul class="grid list-none gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3">

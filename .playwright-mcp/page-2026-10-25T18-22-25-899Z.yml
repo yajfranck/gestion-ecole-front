@@ -1,0 +1,271 @@
+- generic [ref=f3e21]:
+  - complementary [ref=f3e22]:
+    - link "GE Gestion École École Primaire Les Bâtisseurs de Kisangani 2026-2027" [ref=f3e23] [cursor=pointer]:
+      - /url: /establishments
+      - generic [ref=f3e24]: GE
+      - generic [ref=f3e25]:
+        - generic [ref=f3e26]: Gestion École
+        - generic "École Primaire Les Bâtisseurs de Kisangani" [ref=f3e27]
+        - generic [ref=f3e28]: 2026-2027
+    - navigation "Navigation principale" [ref=f3e29]:
+      - region "Navigation générale" [ref=f3e30]:
+        - paragraph [ref=f3e31]: Espace de travail
+        - link "Établissements" [ref=f3e32] [cursor=pointer]:
+          - /url: /establishments
+      - region "Établissement" [ref=f3e36]:
+        - paragraph [ref=f3e37]: Établissement
+        - link "Configuration" [ref=f3e38] [cursor=pointer]:
+          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869
+      - region "Plateforme" [ref=f3e39]:
+        - link "Catalogue des permissions" [ref=f3e40] [cursor=pointer]:
+          - /url: /platform/permissions
+      - region "Compte" [ref=f3e41]:
+        - paragraph [ref=f3e42]: Compte
+        - link "Mon profil" [ref=f3e43] [cursor=pointer]:
+          - /url: /account/profile
+        - link "Mot de passe" [ref=f3e44] [cursor=pointer]:
+          - /url: /account/password
+  - generic [ref=f3e45]:
+    - banner [ref=f3e46]:
+      - navigation "Navigation de l’établissement" [ref=f3e49]:
+        - button "Navigation" [ref=f3e50]
+      - button "Se déconnecter" [ref=f3e55]:
+        - generic [ref=f3e58]: Déconnexion
+    - main [ref=f3e1]:
+      - generic [ref=f3e3]:
+        - navigation "Fil d’Ariane" [ref=f3e4]:
+          - link "Établissements" [ref=f3e5] [cursor=pointer]:
+            - /url: /establishments
+          - text: /École Primaire Les Bâtisseurs de Kisangani
+        - heading "École Primaire Les Bâtisseurs de Kisangani" [level=1] [ref=f3e6]
+        - generic [ref=f3e8]:
+          - heading "Année scolaire 2026-2027" [level=2] [ref=f3e9]
+          - generic [ref=f3e10]:
+            - region [ref=f3e11]:
+              - generic [ref=f3e12]:
+                - generic [ref=f3e13]:
+                  - heading "Inscriptions" [level=2] [ref=f3e14]
+                  - paragraph [ref=f3e15]: "De l’identité de l’élève à l’encaissement : préparez, reprenez et finalisez les inscriptions de l’année scolaire."
+                - button "Nouvelle inscription" [ref=f3e16]
+              - region "Inscriptions" [ref=f3e286]:
+                - table [ref=f3e287]:
+                  - caption [ref=f3e288]: Parcours d’inscription de l’année scolaire
+                  - rowgroup [ref=f3e289]:
+                    - row [ref=f3e290]:
+                      - columnheader "Élève" [ref=f3e291]
+                      - columnheader "Statut" [ref=f3e292]
+                      - columnheader "Classe" [ref=f3e293]
+                      - columnheader "Progression / décision" [ref=f3e294]
+                      - columnheader "Date / mise à jour" [ref=f3e295]
+                      - columnheader "Actions" [ref=f3e296]
+                  - rowgroup [ref=f3e297]:
+                    - row [ref=f3e298]:
+                      - rowheader "Emmanuel Kalala" [ref=f3e299]
+                      - cell "En cours" [ref=f3e300]
+                      - 'cell "À choisir Salle / groupe : À choisir" [ref=f3e302]':
+                        - text: À choisir
+                        - generic [ref=f3e303]:
+                          - generic [ref=f3e304]: "Salle / groupe :"
+                          - text: À choisir
+                      - cell "Tuteur à vérifier" [ref=f3e305]
+                      - cell "25/10/2026 à 19:21" [ref=f3e306]
+                      - cell [ref=f3e307]:
+                        - button "Actions de l’inscription de Emmanuel Kalala" [ref=f3e309]: Actions
+                    - row [ref=f3e312]:
+                      - rowheader [ref=f3e313]:
+                        - link "Voir la fiche de Prisca Tshibola" [ref=f3e314] [cursor=pointer]:
+                          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/students?studentId=47a7f21e-bf8c-491f-ba43-3790b8b03558
+                          - text: Prisca Tshibola
+                      - cell "Terminé" [ref=f3e315]
+                      - 'cell "Voir la classe Cours Moyen 1re année Salle / groupe : CM1 A" [ref=f3e317]':
+                        - link "Voir la classe Cours Moyen 1re année" [ref=f3e318] [cursor=pointer]:
+                          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/school-years/8267f0ee-eb70-4355-9fd5-d32aa9150e83/classes?classId=3b824edd-1140-4bb6-8afa-3fe3f29842d4
+                          - text: Cours Moyen 1re année
+                        - generic [ref=f3e319]:
+                          - generic [ref=f3e320]: "Salle / groupe :"
+                          - text: CM1 A
+                      - cell "Règlement intégral ou sans frais Par franckyaj@gmail.com" [ref=f3e321]:
+                        - text: Règlement intégral ou sans frais
+                        - generic [ref=f3e322]: Par franckyaj@gmail.com
+                      - cell "25/10/2026 à 19:21" [ref=f3e323]
+                      - cell [ref=f3e324]:
+                        - button "Actions de l’inscription de Prisca Tshibola" [ref=f3e326]: Actions
+                    - row [ref=f3e329]:
+                      - rowheader [ref=f3e330]:
+                        - link "Voir la fiche de Jonathan Banza" [ref=f3e331] [cursor=pointer]:
+                          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/students?studentId=17466014-d752-4021-b33d-0a70b3e34512
+                          - text: Jonathan Banza
+                      - cell "Terminé" [ref=f3e332]
+                      - 'cell "Voir la classe Cours Moyen 1re année Salle / groupe : CM1 A" [ref=f3e334]':
+                        - link "Voir la classe Cours Moyen 1re année" [ref=f3e335] [cursor=pointer]:
+                          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/school-years/8267f0ee-eb70-4355-9fd5-d32aa9150e83/classes?classId=3b824edd-1140-4bb6-8afa-3fe3f29842d4
+                          - text: Cours Moyen 1re année
+                        - generic [ref=f3e336]:
+                          - generic [ref=f3e337]: "Salle / groupe :"
+                          - text: CM1 A
+                      - cell "Règlement intégral ou sans frais Par franckyaj@gmail.com" [ref=f3e338]:
+                        - text: Règlement intégral ou sans frais
+                        - generic [ref=f3e339]: Par franckyaj@gmail.com
+                      - cell "25/10/2026 à 19:21" [ref=f3e340]
+                      - cell [ref=f3e341]:
+                        - button "Actions de l’inscription de Jonathan Banza" [ref=f3e343]: Actions
+                    - row [ref=f3e346]:
+                      - rowheader [ref=f3e347]:
+                        - link "Voir la fiche de Naomie Mwanza" [ref=f3e348] [cursor=pointer]:
+                          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/students?studentId=d5352274-d47f-483a-aeec-ef1383d9dc97
+                          - text: Naomie Mwanza
+                      - cell "Terminé" [ref=f3e349]
+                      - 'cell "Voir la classe Cours Élémentaire 2e année Salle / groupe : CE2 A" [ref=f3e351]':
+                        - link "Voir la classe Cours Élémentaire 2e année" [ref=f3e352] [cursor=pointer]:
+                          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/school-years/8267f0ee-eb70-4355-9fd5-d32aa9150e83/classes?classId=d89df837-eb59-4641-93ab-fc4afe6ef3ab
+                          - text: Cours Élémentaire 2e année
+                        - generic [ref=f3e353]:
+                          - generic [ref=f3e354]: "Salle / groupe :"
+                          - text: CE2 A
+                      - cell "Règlement intégral ou sans frais Par franckyaj@gmail.com" [ref=f3e355]:
+                        - text: Règlement intégral ou sans frais
+                        - generic [ref=f3e356]: Par franckyaj@gmail.com
+                      - cell "25/10/2026 à 19:21" [ref=f3e357]
+                      - cell [ref=f3e358]:
+                        - button "Actions de l’inscription de Naomie Mwanza" [ref=f3e360]: Actions
+                    - row [ref=f3e363]:
+                      - rowheader [ref=f3e364]:
+                        - link "Voir la fiche de Samuel Kasongo" [ref=f3e365] [cursor=pointer]:
+                          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/students?studentId=36f3da71-f43a-411b-95a8-b023f4bb068b
+                          - text: Samuel Kasongo
+                      - cell "Terminé" [ref=f3e366]
+                      - 'cell "Voir la classe Cours Élémentaire 2e année Salle / groupe : CE2 A" [ref=f3e368]':
+                        - link "Voir la classe Cours Élémentaire 2e année" [ref=f3e369] [cursor=pointer]:
+                          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/school-years/8267f0ee-eb70-4355-9fd5-d32aa9150e83/classes?classId=d89df837-eb59-4641-93ab-fc4afe6ef3ab
+                          - text: Cours Élémentaire 2e année
+                        - generic [ref=f3e370]:
+                          - generic [ref=f3e371]: "Salle / groupe :"
+                          - text: CE2 A
+                      - cell "Règlement intégral ou sans frais Par franckyaj@gmail.com" [ref=f3e372]:
+                        - text: Règlement intégral ou sans frais
+                        - generic [ref=f3e373]: Par franckyaj@gmail.com
+                      - cell "25/10/2026 à 19:21" [ref=f3e374]
+                      - cell [ref=f3e375]:
+                        - button "Actions de l’inscription de Samuel Kasongo" [ref=f3e377]: Actions
+                    - row [ref=f3e380]:
+                      - rowheader [ref=f3e381]:
+                        - link "Voir la fiche de Divine Ntumba" [ref=f3e382] [cursor=pointer]:
+                          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/students?studentId=98863e8b-42d4-4304-bfb1-aa7ec934d483
+                          - text: Divine Ntumba
+                      - cell "Terminé" [ref=f3e383]
+                      - 'cell "Voir la classe Cours Élémentaire 1re année Salle / groupe : CE1 A" [ref=f3e385]':
+                        - link "Voir la classe Cours Élémentaire 1re année" [ref=f3e386] [cursor=pointer]:
+                          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/school-years/8267f0ee-eb70-4355-9fd5-d32aa9150e83/classes?classId=06608ab1-4c06-448c-8aba-6fb928a1b600
+                          - text: Cours Élémentaire 1re année
+                        - generic [ref=f3e387]:
+                          - generic [ref=f3e388]: "Salle / groupe :"
+                          - text: CE1 A
+                      - cell "Règlement intégral ou sans frais Par franckyaj@gmail.com" [ref=f3e389]:
+                        - text: Règlement intégral ou sans frais
+                        - generic [ref=f3e390]: Par franckyaj@gmail.com
+                      - cell "25/10/2026 à 19:21" [ref=f3e391]
+                      - cell [ref=f3e392]:
+                        - button "Actions de l’inscription de Divine Ntumba" [ref=f3e394]: Actions
+                    - row [ref=f3e397]:
+                      - rowheader [ref=f3e398]:
+                        - link "Voir la fiche de Elie Lumumba" [ref=f3e399] [cursor=pointer]:
+                          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/students?studentId=0435fb3d-dcf7-4622-b4ba-19e7b9197954
+                          - text: Elie Lumumba
+                      - cell "Terminé" [ref=f3e400]
+                      - 'cell "Voir la classe Cours Élémentaire 1re année Salle / groupe : CE1 A" [ref=f3e402]':
+                        - link "Voir la classe Cours Élémentaire 1re année" [ref=f3e403] [cursor=pointer]:
+                          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/school-years/8267f0ee-eb70-4355-9fd5-d32aa9150e83/classes?classId=06608ab1-4c06-448c-8aba-6fb928a1b600
+                          - text: Cours Élémentaire 1re année
+                        - generic [ref=f3e404]:
+                          - generic [ref=f3e405]: "Salle / groupe :"
+                          - text: CE1 A
+                      - cell "Règlement intégral ou sans frais Par franckyaj@gmail.com" [ref=f3e406]:
+                        - text: Règlement intégral ou sans frais
+                        - generic [ref=f3e407]: Par franckyaj@gmail.com
+                      - cell "25/10/2026 à 19:21" [ref=f3e408]
+                      - cell [ref=f3e409]:
+                        - button "Actions de l’inscription de Elie Lumumba" [ref=f3e411]: Actions
+                    - row [ref=f3e414]:
+                      - rowheader [ref=f3e415]:
+                        - link "Voir la fiche de Grâce Kabeya" [ref=f3e416] [cursor=pointer]:
+                          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/students?studentId=a0dd6cc2-0795-44ee-a2b1-a21a4aa2d857
+                          - text: Grâce Kabeya
+                      - cell "Terminé" [ref=f3e417]
+                      - 'cell "Voir la classe Cours Préparatoire Salle / groupe : CP A" [ref=f3e419]':
+                        - link "Voir la classe Cours Préparatoire" [ref=f3e420] [cursor=pointer]:
+                          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/school-years/8267f0ee-eb70-4355-9fd5-d32aa9150e83/classes?classId=ab7118c8-d9be-44b6-99df-a29ed0055b2c
+                          - text: Cours Préparatoire
+                        - generic [ref=f3e421]:
+                          - generic [ref=f3e422]: "Salle / groupe :"
+                          - text: CP A
+                      - cell "Règlement intégral ou sans frais Par franckyaj@gmail.com" [ref=f3e423]:
+                        - text: Règlement intégral ou sans frais
+                        - generic [ref=f3e424]: Par franckyaj@gmail.com
+                      - cell "25/10/2026 à 19:21" [ref=f3e425]
+                      - cell [ref=f3e426]:
+                        - button "Actions de l’inscription de Grâce Kabeya" [ref=f3e428]: Actions
+                    - row [ref=f3e431]:
+                      - rowheader [ref=f3e432]:
+                        - link "Voir la fiche de Amani Mbuyi" [ref=f3e433] [cursor=pointer]:
+                          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/students?studentId=9434b7a1-5348-4045-9aac-3ae4fa542a55
+                          - text: Amani Mbuyi
+                      - cell "Terminé" [ref=f3e434]
+                      - 'cell "Voir la classe Cours Préparatoire Salle / groupe : CP A" [ref=f3e436]':
+                        - link "Voir la classe Cours Préparatoire" [ref=f3e437] [cursor=pointer]:
+                          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/school-years/8267f0ee-eb70-4355-9fd5-d32aa9150e83/classes?classId=ab7118c8-d9be-44b6-99df-a29ed0055b2c
+                          - text: Cours Préparatoire
+                        - generic [ref=f3e438]:
+                          - generic [ref=f3e439]: "Salle / groupe :"
+                          - text: CP A
+                      - cell "Règlement intégral ou sans frais Par franckyaj@gmail.com" [ref=f3e440]:
+                        - text: Règlement intégral ou sans frais
+                        - generic [ref=f3e441]: Par franckyaj@gmail.com
+                      - cell "25/10/2026 à 19:21" [ref=f3e442]
+                      - cell [ref=f3e443]:
+                        - button "Actions de l’inscription de Amani Mbuyi" [ref=f3e445]: Actions
+              - paragraph [ref=f3e448]: Les parcours en cours sont conservés sur cet appareil pour votre compte.
+            - generic "Inscrire un élève" [ref=f3e449]:
+              - dialog [ref=f3e232]:
+                - generic [ref=f3e233]:
+                  - heading "Inscrire un élève" [level=2] [ref=f3e234]
+                  - button "Fermer la fenêtre" [ref=f3e235]: Fermer
+                - generic [ref=f3e237]:
+                  - list "Progression de l’inscription" [ref=f3e240]:
+                    - listitem [ref=f3e241]:
+                      - button "Identité de l’élève" [ref=f3e242]:
+                        - generic [ref=f3e243]: ✓
+                    - listitem [ref=f3e245]:
+                      - button "Parent ou tuteur" [ref=f3e246]:
+                        - generic [ref=f3e247]: "2"
+                    - listitem [ref=f3e249]:
+                      - button "Classe et encaissement" [disabled] [ref=f3e250]:
+                        - generic [ref=f3e251]: "3"
+                  - generic [ref=f3e254]:
+                    - group "Informations des tuteurs" [ref=f3e257]:
+                      - generic [ref=f3e260]:
+                        - generic [aria-hidden] [ref=f3e261]: Prénom *
+                        - generic [aria-hidden] [ref=f3e262]: Nom *
+                        - generic [aria-hidden] [ref=f3e263]: E-mail *
+                        - group "Tuteur 1" [ref=f3e264]:
+                          - generic [ref=f3e265]:
+                            - generic [ref=f3e266]: Prénom *
+                            - textbox "Prénom *" [ref=f3e267]: Odette
+                          - generic [ref=f3e268]:
+                            - generic [ref=f3e269]: Nom *
+                            - textbox "Nom *" [ref=f3e270]: Kalala
+                          - generic [ref=f3e271]:
+                            - generic [ref=f3e272]: E-mail *
+                            - textbox "E-mail *" [ref=f3e273]: odette.kalala@example.org
+                          - button "Supprimer le tuteur 1" [ref=f3e275]
+                      - button "Ajouter un tuteur" [ref=f3e279]
+                    - alert [ref=f3e450]: Impossible de charger ou d’enregistrer ces informations. Vérifiez le serveur puis réessayez.
+                  - generic [ref=f3e282]:
+                    - button "Étape précédente" [ref=f3e283]
+                    - button "Enregistrer et quitter" [ref=f3e284]
+                    - button "Enregistrer et continuer" [ref=f3e285]
+                - region "Notifications" [ref=f3e219]:
+                  - alert [ref=f3e451]:
+                    - generic [ref=f3e456]:
+                      - paragraph [ref=f3e457]: Erreur
+                      - paragraph [ref=f3e458]: Impossible de charger ou d’enregistrer ces informations. Vérifiez le serveur puis réessayez.
+                    - 'button "Fermer la notification : Erreur" [ref=f3e459]'

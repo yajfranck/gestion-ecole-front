@@ -2,7 +2,7 @@
   <header class="page-header">
     <div class="flex min-w-0 items-start gap-3 sm:gap-4">
       <span
-        class="hidden size-12 shrink-0 items-center justify-center rounded-xl border border-[#d5e4d8] bg-[#e9f1e9] text-[#47745d] sm:flex"
+        class="hidden size-12 shrink-0 items-center justify-center rounded-xl border border-brand-100 bg-success-soft text-brand-500 sm:flex"
       >
         <svg lucideCalendarDays class="size-6" aria-hidden="true"></svg>
       </span>
@@ -60,7 +60,7 @@
       <p class="state-empty">
         Aucune classe active pour cette année.
         <a
-          class="font-semibold text-[#47745d]"
+          class="font-semibold text-brand-500"
           [routerLink]="[
             '/establishments',
             establishmentId(),
@@ -74,16 +74,16 @@
     } @else {
       <section class="section section-body" aria-label="Sélection du planning">
         <div
-          class="mb-5 flex flex-wrap items-start justify-between gap-2 border-b border-[#e6ece7] pb-4"
+          class="mb-5 flex flex-wrap items-start justify-between gap-2 border-b border-line-soft pb-4"
         >
           <div>
-            <h2 class="text-sm font-semibold text-[#273d30]">Choisir un planning</h2>
-            <p class="mt-1 text-xs leading-5 text-[#78837b]">
+            <h2 class="text-sm font-semibold text-ink">Choisir un planning</h2>
+            <p class="mt-1 text-xs leading-5 text-ink-4">
               Sélectionnez la classe et son groupe pour consulter les cours.
             </p>
           </div>
           <span
-            class="rounded-full border border-[#dce5de] bg-[#f8faf8] px-3 py-1 text-xs font-medium text-[#47745d]"
+            class="rounded-full border border-line bg-subtle px-3 py-1 text-xs font-medium text-brand-500"
             >{{ currentYear.name }}</span
           >
         </div>
@@ -140,7 +140,7 @@
           <p class="form-hint mt-3">
             Aucune salle active.
             <a
-              class="font-semibold text-[#47745d]"
+              class="font-semibold text-brand-500"
               [routerLink]="[
                 '/establishments',
                 establishmentId(),
@@ -190,25 +190,25 @@
           </header>
           <div class="section-body space-y-4">
             <div
-              class="space-y-4 rounded-xl border border-[#dce5de] bg-[#f8faf8] p-3 sm:p-4"
+              class="space-y-4 rounded-xl border border-line bg-subtle p-3 sm:p-4"
               aria-label="Navigation du planning"
             >
               <div class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
                 <div class="flex min-w-0 items-start gap-3">
                   <span
-                    class="hidden size-10 shrink-0 items-center justify-center rounded-lg border border-[#d5e4d8] bg-white text-[#47745d] sm:flex"
+                    class="hidden size-10 shrink-0 items-center justify-center rounded-lg border border-brand-100 bg-white text-brand-500 sm:flex"
                   >
                     <svg lucideCalendarDays class="size-5" aria-hidden="true"></svg>
                   </span>
                   <div class="min-w-0">
                     <h3
-                      class="text-lg font-semibold leading-7 tracking-tight text-[#273d30] sm:text-xl"
+                      class="text-lg font-semibold leading-7 tracking-tight text-ink sm:text-xl"
                       aria-live="polite"
                       aria-atomic="true"
                     >
                       {{ view() === 'model' ? 'Modèle hebdomadaire' : periodLabel() }}
                     </h3>
-                    <p class="mt-0.5 text-xs leading-5 text-[#78837b]">
+                    <p class="mt-0.5 text-xs leading-5 text-ink-4">
                       {{ currentYear.name }} ·
                       {{
                         view() === 'week'
@@ -221,7 +221,7 @@
                   </div>
                 </div>
                 <nav
-                  class="flex flex-wrap gap-1 rounded-lg border border-[#dce5de] bg-white p-1"
+                  class="flex flex-wrap gap-1 rounded-lg border border-line bg-white p-1"
                   aria-label="Vues de l’emploi du temps"
                 >
                   <button
@@ -260,7 +260,7 @@
                 </nav>
               </div>
               <div
-                class="flex flex-col gap-3 border-t border-[#e3eae4] pt-4 sm:flex-row sm:flex-wrap sm:items-end"
+                class="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:flex-wrap sm:items-end"
               >
                 @if (view() !== 'model') {
                   <div class="flex items-center gap-2">

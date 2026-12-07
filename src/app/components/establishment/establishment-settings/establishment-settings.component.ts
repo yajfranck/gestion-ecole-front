@@ -8,7 +8,9 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AcademicYear } from '../../../models/academic-year/academic-year.model';
-import { Establishment } from '../../../models/establishment/establishment.model';
+import { Establishment, EstablishmentType, UpdateEstablishmentRequest } from '../../../models/establishment/establishment.model';
+import { formatEstablishmentTypes, sameEstablishmentTypes } from '../../../shared/establishment-type';
+import { EstablishmentTypePickerComponent } from '../establishment-type-picker/establishment-type-picker.component';
 import { AcademicYearService } from '../../../service/academic-year-service/academic-year.service';
 import { EstablishmentService } from '../../../service/establishment-service/establishment.service';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
@@ -16,7 +18,7 @@ import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 
 @Component({
   selector: 'app-establishment-settings',
-  imports: [TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, RouterLink],
+  imports: [TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, RouterLink, EstablishmentTypePickerComponent],
   templateUrl: './establishment-settings.component.html',
   styleUrl: './establishment-settings.component.css'
 })
@@ -41,6 +43,9 @@ export class EstablishmentSettingsComponent implements OnInit {
   protected readonly updateSuccess = signal<string | null>(null);
   protected editCode = '';
   protected editName = '';
+  protected editTypes: EstablishmentType[] = [];
+  protected readonly typesSubmitted = signal(false);
+  protected readonly formatTypes = formatEstablishmentTypes;
 
   protected readonly workspace = this.workspaceContext.current;
   protected readonly establishmentId = signal('');
@@ -93,6 +98,8 @@ export class EstablishmentSettingsComponent implements OnInit {
     if (!establishment || !this.access.canUpdateEstablishment(establishment.id)) return;
     this.editCode = establishment.code;
     this.editName = establishment.name;
+    this.editTypes = [...(establishment.types ?? [])];
+    this.typesSubmitted.set(false);
     this.updateError.set(null);
     this.updateSuccess.set(null);
     this.editing.set(true);
@@ -103,13 +110,20 @@ export class EstablishmentSettingsComponent implements OnInit {
     if (!establishment || this.isSaving() || !this.access.canUpdateEstablishment(establishment.id)) return;
     const code = this.editCode.trim();
     const name = this.editName.trim();
+    this.typesSubmitted.set(true);
     if (!code || code.length > 40 || !name || name.length > 200) {
       this.updateError.set('Le code est obligatoire (40 caractères maximum), ainsi que le nom (200 caractères maximum).');
       return;
     }
-    const request: Partial<Pick<Establishment, 'code' | 'name'>> = {};
+    if (!this.editTypes.length) {
+      this.updateError.set('Sélectionnez au moins un cycle scolaire.');
+      return;
+    }
+    const request: UpdateEstablishmentRequest = {};
     if (code !== establishment.code) request.code = code;
     if (name !== establishment.name) request.name = name;
+    // `types` remplace l'ensemble des cycles : n'est envoyé que s'il change.
+    if (!sameEstablishmentTypes(this.editTypes, establishment.types ?? [])) request.types = [...this.editTypes];
     if (!Object.keys(request).length) {
       this.editing.set(false);
       return;
@@ -129,7 +143,7 @@ export class EstablishmentSettingsComponent implements OnInit {
         const status = error instanceof HttpErrorResponse ? error.status : 0;
         this.updateError.set(status === 409 ? 'Ce code est déjà utilisé par un établissement.'
           : status === 403 ? 'Accès refusé : vous ne pouvez pas modifier cet établissement.'
-          : status === 400 ? 'Données invalides : vérifiez le code et le nom.'
+          : status === 400 ? 'Données invalides : vérifiez le code, le nom et les cycles scolaires.'
           : status === 404 ? 'Cet établissement est absent ou désactivé.'
           : 'Impossible de modifier l’établissement. Votre saisie est conservée.');
       }

@@ -1,7 +1,7 @@
 <div class="space-y-3" aria-label="Planning de la salle">
-  <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[#78837b]">
+  <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-4">
     <p class="flex items-center gap-2">
-      <span class="size-2 rounded-full border border-[#cdd7cf] bg-white" aria-hidden="true"></span>
+      <span class="size-2 rounded-full border border-line-strong bg-white" aria-hidden="true"></span>
       Créneaux libres en fond clair
     </p>
     @if (columns().length > 1) {
@@ -10,7 +10,7 @@
     }
   </div>
   <div
-    class="rounded-xl border border-[#dce5de] bg-white md:overflow-x-auto md:focus-visible:outline-2 md:focus-visible:outline-[#47745d]"
+    class="rounded-xl border border-line bg-white md:overflow-x-auto md:focus-visible:outline-2 md:focus-visible:outline-brand-500"
     tabindex="0"
     role="region"
     aria-label="Grille des horaires de l’emploi du temps"
@@ -21,17 +21,17 @@
       [style.grid-template-rows]="rowTemplate()"
     >
       <div
-        class="sticky left-0 z-10 hidden border-r border-[#dce5de] bg-[#f8faf8] md:grid"
+        class="sticky left-0 z-10 hidden border-r border-line bg-subtle md:grid"
         style="grid-column: 1; grid-row: 1 / -1; grid-template-rows: subgrid"
       >
         <div
-          class="flex items-center justify-center border-b border-[#dce5de] px-2 text-[10px] font-semibold uppercase tracking-wider text-[#78837b]"
+          class="flex items-center justify-center border-b border-line px-2 text-[10px] font-semiboldr text-ink-4"
         >
           Heure
         </div>
         @for (slot of slots(); track slot.start; let last = $last) {
           <div
-            class="relative border-b border-[#e6ece7] px-2 pt-3 text-center text-xs font-medium tabular-nums text-[#69756d]"
+            class="relative border-b border-line-soft px-2 pt-3 text-center text-xs font-medium tabular-nums text-ink-4"
             [style.grid-row]="slot.row"
           >
             {{ slot.start }}
@@ -43,35 +43,35 @@
       </div>
       @for (day of layout(); track day.key; let column = $index) {
         <section
-          class="flex min-w-0 flex-col border-b border-[#dce5de] last:border-b-0 md:grid md:border-r md:border-b-0 md:last:border-r-0"
+          class="flex min-w-0 flex-col border-b border-line last:border-b-0 md:grid md:border-r md:border-b-0 md:last:border-r-0"
           [style.grid-column]="column + 2"
           style="grid-row: 1 / -1; grid-template-rows: subgrid"
           [style.grid-template-columns]="'repeat(' + day.lanes + ', minmax(0, 1fr))'"
           [attr.aria-label]="day.label + (day.date ? ' ' + day.date : '')"
         >
           <header
-            class="flex min-h-20 items-center justify-between gap-2 border-b border-[#dce5de] bg-[#f8faf8] px-4 py-3 md:block"
+            class="flex min-h-20 items-center justify-between gap-2 border-b border-line bg-subtle px-4 py-3 md:block"
             style="grid-row: 1; grid-column: 1 / -1"
-            [class.bg-[#edf5ef]]="day.date === today"
+            [class.bg-brand-50]="day.date === today"
           >
             <div class="flex flex-wrap items-center gap-2">
-              <h3 class="text-sm font-semibold text-[#273d30]">{{ day.label }}</h3>
+              <h3 class="text-sm font-semibold text-ink">{{ day.label }}</h3>
               @if (day.date === today) {
                 <span
-                  class="rounded-full bg-[#47745d] px-2 py-0.5 text-[10px] font-semibold text-white"
+                  class="rounded-full bg-brand-500 px-2 py-0.5 text-[10px] font-semibold text-white"
                   >Aujourd’hui</span
                 >
               }
             </div>
             @if (day.date) {
-              <p class="text-xs tabular-nums text-[#78837b] md:mt-1.5">
+              <p class="text-xs tabular-nums text-ink-4 md:mt-1.5">
                 {{ dayDate(day.date) }}
               </p>
             }
           </header>
           @for (slot of slots(); track slot.start) {
             <div
-              class="pointer-events-none hidden border-b border-[#e6ece7] bg-[#fcfdfb] md:block"
+              class="pointer-events-none hidden border-b border-line-soft bg-subtle md:block"
               [style.grid-row]="slot.row"
               style="grid-column: 1 / -1"
               aria-hidden="true"
@@ -79,15 +79,15 @@
           }
           @if (!day.withinAcademicYear || day.nonWorkingDay || !day.courses.length) {
             <div
-              class="z-0 flex min-h-28 items-start justify-center p-4 pt-7 text-center text-xs leading-5 text-[#78837b]"
+              class="z-0 flex min-h-28 items-start justify-center p-4 pt-7 text-center text-xs leading-5 text-ink-4"
               style="grid-row: 2 / -1; grid-column: 1 / -1"
-              [class.bg-[#fff8ec]]="!!day.nonWorkingDay"
-              [class.bg-[#f3f5f3]]="!day.withinAcademicYear"
+              [class.bg-warning-soft]="!!day.nonWorkingDay"
+              [class.bg-canvas]="!day.withinAcademicYear"
             >
               @if (!day.withinAcademicYear) {
                 <p>Hors année scolaire</p>
               } @else if (day.nonWorkingDay) {
-                <p class="font-medium text-[#956b31]">{{ day.nonWorkingDay }}</p>
+                <p class="font-medium text-warning">{{ day.nonWorkingDay }}</p>
               } @else {
                 <p>Aucun cours<br /><span class="text-[10px]">Créneaux libres</span></p>
               }
@@ -98,7 +98,7 @@
                 @let course = block.course;
                 @let entry = course.entry;
                 <article
-                  class="relative z-0 m-2 flex min-w-0 flex-col gap-2 rounded-lg border border-l-[3px] p-3 text-[#35473b] transition duration-150 hover:-translate-y-0.5 hover:shadow-md focus-within:ring-2 focus-within:ring-[#47745d]/30 motion-reduce:transform-none motion-reduce:transition-none"
+                  class="relative z-0 m-2 flex min-w-0 flex-col gap-2 rounded-lg border border-l-[3px] p-3 text-ink-2 transition duration-150 hover:-translate-y-0.5 hover:shadow-md focus-within:ring-2 focus-within:ring-brand-500/30 motion-reduce:transform-none motion-reduce:transition-none"
                   [class]="palette(entry.subjectId).card"
                   [style.grid-row]="course.row"
                   [style.grid-column]="course.lane"
@@ -109,10 +109,10 @@
                     <svg lucideClock3 class="size-3.5 shrink-0 opacity-60" aria-hidden="true"></svg>
                     {{ entry.startTime.slice(0, 5) }} – {{ entry.endTime.slice(0, 5) }}
                   </p>
-                  <h4 class="break-words text-sm font-semibold leading-5 text-[#273d30]">
+                  <h4 class="break-words text-sm font-semibold leading-5 text-ink">
                     {{ subjectName(entry.subjectId) }}
                   </h4>
-                  <p class="flex items-start gap-1.5 text-xs leading-5 text-[#536258]">
+                  <p class="flex items-start gap-1.5 text-xs leading-5 text-ink-3">
                     <svg
                       lucideUserRound
                       class="mt-0.5 size-3.5 shrink-0 opacity-60"
@@ -121,7 +121,7 @@
                     <span class="min-w-0 break-words">{{ teacherName(entry.teacherId) }}</span>
                   </p>
                   @if (entry.roomCode) {
-                    <p class="flex items-start gap-1.5 text-xs leading-5 text-[#536258]">
+                    <p class="flex items-start gap-1.5 text-xs leading-5 text-ink-3">
                       <svg
                         lucideMapPin
                         class="mt-0.5 size-3.5 shrink-0 opacity-60"
@@ -131,7 +131,7 @@
                     </p>
                   }
                   @if (showPeriod()) {
-                    <p class="border-t border-current/10 pt-2 text-[11px] leading-5 text-[#69756d]">
+                    <p class="border-t border-current/10 pt-2 text-[11px] leading-5 text-ink-4">
                       Du {{ entry.validFrom | date: 'dd/MM/yyyy' }} au
                       {{ entry.validUntil | date: 'dd/MM/yyyy' }}
                     </p>
@@ -173,7 +173,7 @@
               } @else {
                 @let gap = block.gap;
                 <div
-                  class="z-0 m-2 flex items-center justify-center rounded-lg border border-dashed border-[#e0e7e1] px-3 py-3 text-center text-[11px] leading-5 text-[#8a948b]"
+                  class="z-0 m-2 flex items-center justify-center rounded-lg border border-dashed border-line px-3 py-3 text-center text-[11px] leading-5 text-ink-4"
                   [style.grid-row]="gap.row"
                   style="grid-column: 1 / -1"
                 >
@@ -191,7 +191,7 @@
   </div>
   @if (legend().length) {
     <ul
-      class="flex flex-wrap gap-x-4 gap-y-2 px-1 text-xs text-[#69756d]"
+      class="flex flex-wrap gap-x-4 gap-y-2 px-1 text-xs text-ink-4"
       aria-label="Légende des matières"
     >
       @for (subjectId of legend(); track subjectId) {

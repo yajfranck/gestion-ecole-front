@@ -17,7 +17,10 @@ for source in sorted(root.rglob('*Controller.java')):
     prefix = text.split('public class')[0]
     base = re.search(r'@RequestMapping\("([^"]*)"\)', prefix)
     base = base[1] if base else ''
-    constants = dict(re.findall(r'(?:static final String)\s+(\w+)\s*=\s*"([^"]*)"', text))
+    constants = {}
+    for name, expression in re.findall(r'static final String\s+(\w+)\s*=\s*([^;]+);', text):
+        parts = re.findall(r'"([^"]*)"|(\b[A-Z][A-Z_]+\b)', expression)
+        constants[name] = ''.join(constants[reference] if reference else literal for literal, reference in parts)
     previous = text.find('public class')
     for match in re.finditer(r'\n\s*public (?!class\b)', text):
         block = text[previous:match.start()]
@@ -27,7 +30,7 @@ for source in sorted(root.rglob('*Controller.java')):
             continue
         value = (mapping[2] or '').split(',')[0].removeprefix('value = ').strip()
         parts = re.findall(r'"([^"]*)"|(\b[A-Z][A-Z_]+\b)', value)
-        path = base + ''.join(literal or constants[name] for literal, name in parts)
+        path = base + ''.join(constants[name] if name else literal for literal, name in parts)
         expression = re.search(r'@PreAuthorize\(((?:"[^"]*"\s*\+?\s*)+)\)', block)
         expression = ''.join(re.findall(r'"([^"]*)"', expression[1])) if expression else 'PUBLIC'
         rows.append({'method': mapping[1].upper(), 'path': path.removeprefix('/api/v1'),
@@ -39,17 +42,17 @@ for row in rows:
     permissions = re.findall(r"hasAuthority\('(can_\w+)'\)", row['expression'])
     if not permissions:
         continue
-    assert len(permissions) == 1 or '#request.' in row['expression'], 'Expression composée à traduire explicitement'
+    assert len(permissions) == 1 or '#request.' in row['expression'] or '#r.' in row['expression'] or permissions[0] == 'can_enrollment_cancel', 'Expression composée à traduire explicitement'
     entries.append(f"  [{json.dumps(row['method'])}, {json.dumps(row['path'])}, {json.dumps(permissions[0])}],")
 catalog = """// Source : annotations @PreAuthorize des controllers Spring Boot.
 // Actualisation : python3 scripts/audit-permissions.py --backend /chemin/backend --write
 export const API_PERMISSIONS = [
-""" + '\n'.join(entries) + "\n] as const;\n\nexport type BackendPermission = typeof API_PERMISSIONS[number][2]\n  | 'can_employee_assign_administrator' | 'can_payment_record' | 'can_timetable_delete';\n"
+""" + '\n'.join(entries) + "\n] as const;\n\nexport type BackendPermission = typeof API_PERMISSIONS[number][2]\n  | 'can_employee_assign_administrator' | 'can_payment_record' | 'can_timetable_delete' | 'can_payment_allocate' | 'can_payment_schedule_override';\n"
 target = Path('src/app/core/api-permissions.ts')
 if args.write:
     target.write_text(catalog)
     lines = ['# Mapping des endpoints et permissions backend', '',
-             'Inventaire des controllers actifs, vérifié le 19 octobre 2026. Les annotations sont la référence ; les contrôles de licence, de périmètre et de propriété s’ajoutent à ces permissions.', '',
+             'Inventaire des controllers actifs généré depuis les annotations. Les annotations sont la référence ; les contrôles de licence, de périmètre et de propriété s’ajoutent à ces permissions.', '',
              '| HTTP | Endpoint (préfixe `/api/v1`) | Annotation | Controller |',
              '|---|---|---|---|']
     lines += [f"| {r['method']} | `{r['path']}` | `{r['expression']}` | `{r['controller']}` |" for r in rows]

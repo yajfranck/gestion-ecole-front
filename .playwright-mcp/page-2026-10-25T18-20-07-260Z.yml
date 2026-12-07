@@ -1,0 +1,80 @@
+- generic [ref=f3e21]:
+  - complementary [ref=f3e22]:
+    - link "GE Gestion École École Primaire Les Bâtisseurs de Kisangani 2026-2027" [ref=f3e23] [cursor=pointer]:
+      - /url: /establishments
+      - generic [ref=f3e24]: GE
+      - generic [ref=f3e25]:
+        - generic [ref=f3e26]: Gestion École
+        - generic "École Primaire Les Bâtisseurs de Kisangani" [ref=f3e27]
+        - generic [ref=f3e28]: 2026-2027
+    - navigation "Navigation principale" [ref=f3e29]:
+      - region "Navigation générale" [ref=f3e30]:
+        - paragraph [ref=f3e31]: Espace de travail
+        - link "Établissements" [ref=f3e32] [cursor=pointer]:
+          - /url: /establishments
+      - region "Établissement" [ref=f3e36]:
+        - paragraph [ref=f3e37]: Établissement
+        - link "Configuration" [ref=f3e38] [cursor=pointer]:
+          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869
+      - region "Plateforme" [ref=f3e39]:
+        - link "Catalogue des permissions" [ref=f3e40] [cursor=pointer]:
+          - /url: /platform/permissions
+      - region "Compte" [ref=f3e41]:
+        - paragraph [ref=f3e42]: Compte
+        - link "Mon profil" [ref=f3e43] [cursor=pointer]:
+          - /url: /account/profile
+        - link "Mot de passe" [ref=f3e44] [cursor=pointer]:
+          - /url: /account/password
+  - generic [ref=f3e45]:
+    - banner [ref=f3e46]:
+      - navigation "Navigation de l’établissement" [ref=f3e49]:
+        - button "Navigation" [ref=f3e50]
+      - button "Se déconnecter" [ref=f3e55]:
+        - generic [ref=f3e58]: Déconnexion
+    - main [ref=f3e1]:
+      - generic [ref=f3e3]:
+        - navigation "Fil d’Ariane" [ref=f3e4]:
+          - link "Établissements" [ref=f3e5] [cursor=pointer]:
+            - /url: /establishments
+          - text: /École Primaire Les Bâtisseurs de Kisangani
+        - heading "École Primaire Les Bâtisseurs de Kisangani" [level=1] [ref=f3e6]
+        - generic [ref=f3e8]:
+          - heading "Année scolaire 2026-2027" [level=2] [ref=f3e9]
+          - generic [ref=f3e10]:
+            - region [ref=f3e11]:
+              - generic [ref=f3e12]:
+                - generic [ref=f3e13]:
+                  - heading "Inscriptions" [level=2] [ref=f3e14]
+                  - paragraph [ref=f3e15]: "De l’identité de l’élève à l’encaissement : préparez, reprenez et finalisez les inscriptions de l’année scolaire."
+                - button "Nouvelle inscription" [ref=f3e16]
+              - paragraph [ref=f3e17]: Aucune inscription enregistrée ou en cours pour cette année scolaire.
+            - generic "Inscrire un élève" [ref=f3e59]:
+              - dialog [ref=f3e60]:
+                - generic [ref=f3e61]:
+                  - heading "Inscrire un élève" [level=2] [ref=f3e62]
+                  - button "Fermer la fenêtre" [ref=f3e63]: Fermer
+                - generic [ref=f3e65]:
+                  - list "Progression de l’inscription" [ref=f3e68]:
+                    - listitem [ref=f3e69]:
+                      - button "Identité de l’élève" [ref=f3e70]:
+                        - generic [ref=f3e71]: "1"
+                    - listitem [ref=f3e73]:
+                      - button "Parent ou tuteur" [disabled] [ref=f3e74]:
+                        - generic [ref=f3e75]: "2"
+                    - listitem [ref=f3e77]:
+                      - button "Classe et encaissement" [disabled] [ref=f3e78]:
+                        - generic [ref=f3e79]: "3"
+                  - generic "Type de dossier" [ref=f3e81]:
+                    - button "Nouvel élève" [ref=f3e82]
+                    - button "Dossier existant" [ref=f3e83]
+                  - group [ref=f3e86]:
+                    - generic [ref=f3e87]:
+                      - generic [ref=f3e88]: Prénom *
+                      - textbox "Prénom *" [active] [ref=f3e89]
+                    - generic [ref=f3e90]:
+                      - generic [ref=f3e91]: Nom *
+                      - textbox "Nom *" [ref=f3e92]
+                  - generic [ref=f3e93]:
+                    - button "Étape précédente" [disabled] [ref=f3e94]
+                    - button "Enregistrer et quitter" [ref=f3e95]
+                    - button "Enregistrer et continuer" [ref=f3e96]

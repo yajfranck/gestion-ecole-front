@@ -17,9 +17,20 @@ export function requestPermissions(method: string, path: string, body: unknown):
   if (!rule) return null; // Routes publiques ou nouvelles : le backend décide toujours.
   const permissions: string[] = [rule.permission];
   const request = body && typeof body === 'object' ? body as Record<string, unknown> : {};
+  if (rule.permission === 'can_tuition_create' && request['paymentTerms'] != null) {
+    permissions.push('can_payment_plan_create');
+  }
   if (rule.permission === 'can_enrollment_create' && Array.isArray(request['payments']) && request['payments'].length) {
     permissions.push('can_payment_record');
   }
+  if (rule.permission === 'can_enrollment_create' && Array.isArray(request['financialSelections']) && request['financialSelections'].some((selection: unknown) => {
+    if (!selection || typeof selection !== 'object') return false;
+    const value = selection as Record<string, unknown>;
+    return value['approveDeferral'] === true || value['overrideMinimum'] === true || (typeof value['discountAmount'] === 'number' && value['discountAmount'] !== 0);
+  })) permissions.push('can_payment_schedule_override');
+  if (path.endsWith('/payment-batches') && Array.isArray(request['allocations']) && request['allocations'].length) permissions.push('can_payment_allocate');
+  if (rule.permission === 'can_payment_schedule_update' && ['DISCOUNT', 'WAIVE', 'CANCEL'].includes(String(request['kind']))) permissions.push('can_payment_schedule_override');
+  if (rule.permission === 'can_enrollment_cancel') permissions.push('can_payment_schedule_override');
   if (['can_employee_create', 'can_employee_assign_roles'].includes(rule.permission)) {
     const roles = request[method === 'POST' ? 'directRoleCodes' : 'roleCodes'];
     if (Array.isArray(roles) && roles.includes('ESTABLISHMENT_ADMIN')) permissions.push('can_employee_assign_administrator');

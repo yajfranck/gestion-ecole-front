@@ -10,6 +10,7 @@ import { environment } from '../../../../environments/environment';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
 import { EstablishmentSettingsComponent } from './establishment-settings.component';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
+import { Establishment, EstablishmentType } from '../../../models/establishment/establishment.model';
 
 describe('EstablishmentSettingsComponent', () => {
   const url = `${environment.apiUrl}/establishments/school-1/school-years`;
@@ -28,10 +29,10 @@ describe('EstablishmentSettingsComponent', () => {
     ]
   }));
 
-  async function setupEdition() {
+  async function setupEdition(types: EstablishmentType[] = ['PRIMAIRE']) {
     const http = TestBed.inject(HttpTestingController);
     const context = TestBed.inject(WorkspaceContextService);
-    const school = { id: 'school-1', code: 'S1', name: 'École', enabled: true, createdAt: '', updatedAt: '' };
+    const school: Establishment = { id: 'school-1', code: 'S1', name: 'École', types, subsystems: types.length ? ['FRANCOPHONE'] : [], enabled: true, createdAt: '', updatedAt: '' };
     context.selectEstablishment(school);
     context.selectAcademicYear(year);
     const fixture = TestBed.createComponent(EstablishmentSettingsComponent);
@@ -81,6 +82,33 @@ describe('EstablishmentSettingsComponent', () => {
       http.verify();
     });
   }
+
+  it('affiche les cycles et n’envoie que les cycles modifiés, dans l’ordre du contrat', async () => {
+    const { http, root } = await setupEdition(['PRIMAIRE']);
+    expect(root.querySelector('[data-testid="establishment-types"]')?.textContent).toContain('Primaire');
+    expect(root.querySelector<HTMLInputElement>('input[value="PRIMAIRE"]')!.checked).toBeTrue();
+    root.querySelector<HTMLInputElement>('input[value="MATERNELLE"]')!.click();
+    const form = root.querySelector<HTMLInputElement>('[name="establishmentName"]')!.closest('form')!;
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    const request = http.expectOne(`${api}/establishments/school-1`);
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ types: ['MATERNELLE', 'PRIMAIRE'] });
+    request.flush({ id: 'school-1', code: 'S1', name: 'École', types: ['MATERNELLE', 'PRIMAIRE'], subsystems: ['FRANCOPHONE'], enabled: true, createdAt: '', updatedAt: '' });
+  });
+
+  it('signale un établissement sans cycle et exige au moins un cycle avant d’enregistrer', async () => {
+    const { http, fixture, root } = await setupEdition([]);
+    expect(root.textContent).toContain('ne sont pas encore renseignés');
+    const form = root.querySelector<HTMLInputElement>('[name="establishmentName"]')!.closest('form')!;
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    fixture.detectChanges();
+    http.expectNone(`${api}/establishments/school-1`);
+    expect(root.textContent).toContain('Sélectionnez au moins un cycle scolaire.');
+    root.querySelector<HTMLInputElement>('input[value="SECONDARY"]')!.click();
+    root.querySelector<HTMLInputElement>('input[value="COLLEGE"]')!.click();
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(http.expectOne(`${api}/establishments/school-1`).request.body).toEqual({ types: ['COLLEGE', 'SECONDARY'] });
+  });
 
   it('masque la modification sans autorisation', async () => {
     spyOn(TestBed.inject(WorkspaceAccessService), 'canUpdateEstablishment').and.returnValue(false);

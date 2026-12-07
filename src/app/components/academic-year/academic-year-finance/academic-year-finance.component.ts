@@ -44,7 +44,7 @@ export class AcademicYearFinanceComponent implements OnInit {
       classes: this.access.hasPermission('can_school_class_read', year.establishmentId)
         ? this.academicYearService.getClasses(year.establishmentId, year.id) : of([]),
       students: this.access.hasPermission('can_student_read', year.establishmentId)
-        ? this.studentService.getStudents(year.establishmentId) : of([])
+        ? this.studentService.getAllStudents(year.establishmentId) : of([])
     }).subscribe({
       next: ({ classes, students }) => { this.classes.set(classes); this.students.set(students); this.isLoading.set(false); },
       error: (error: unknown) => this.fail(error)

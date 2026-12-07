@@ -1,0 +1,112 @@
+<label class="form-field form-field-wide">
+  <span class="form-label is-required">Règlement</span>
+  <select class="form-control" name="paymentMode" required [ngModel]="draft().mode" (ngModelChange)="setMode($event)">
+    @for (mode of modes; track mode[0]) {
+      <option [value]="mode[0]" [disabled]="!canConfigure() && mode[0] !== 'FULL'">{{ !canConfigure() && mode[0] === 'FULL' ? 'Règles de règlement existantes' : mode[1] }}</option>
+    }
+  </select>
+  @if (!canConfigure()) { <span class="form-hint">Votre accès permet la création d’un frais avec les règles de règlement habituelles. La configuration d’un échéancier nécessite un droit supplémentaire.</span> }
+</label>
+@if (draft().mode === 'FULL' || draft().mode === 'DEFERRED') {
+  <label class="form-field">
+    <span class="form-label is-required">{{ draft().mode === 'FULL' ? 'Date limite de paiement' : 'Date du solde différé' }}</span>
+    <input class="form-control" type="date" name="paymentDueDate" required [min]="startsOn()" [max]="endsOn()" [ngModel]="draft().dueDate" (ngModelChange)="set('dueDate', $event)">
+    <span class="form-hint">{{ !canConfigure() ? 'Cette date sert de référence au frais. Les règles de règlement existantes restent applicables.' : draft().mode === 'FULL' ? 'Le règlement intégral est requis pour confirmer une nouvelle inscription.' : 'Le solde peut être réglé après la confirmation de l’inscription.' }}</span>
+  </label>
+}
+@if (canConfigure()) {
+  <label class="form-field">
+    <span class="form-label is-required">Délai de grâce (jours)</span>
+    <input class="form-control" type="number" name="paymentGrace" required min="0" max="365" step="1" [ngModel]="draft().graceDays" (ngModelChange)="set('graceDays', $event)">
+  </label>
+  <fieldset class="form-field-wide grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
+    <legend class="text-sm font-semibold text-ink-2">Acompte et confirmation</legend>
+    <label class="form-field">
+      <span class="form-label" [class.is-required]="draft().depositRequired">Acompte inclus dans le total</span>
+      <input class="form-control" type="number" name="paymentDeposit" min="0" [max]="draft().depositPercentage ? 100 : 9999999999.99" [step]="draft().depositPercentage ? 0.0001 : 0.01" [required]="draft().depositRequired" [ngModel]="draft().deposit" (ngModelChange)="set('deposit', $event)">
+    </label>
+    <label class="form-field">
+      <span class="form-label">Unité de l’acompte</span>
+      <select class="form-control" name="paymentDepositUnit" [ngModel]="draft().depositPercentage" (ngModelChange)="set('depositPercentage', $event)">
+        <option [ngValue]="false">Montant fixe</option><option [ngValue]="true">Pourcentage du total</option>
+      </select>
+    </label>
+    <label class="flex items-center gap-2 text-sm text-ink-2">
+      <input type="checkbox" name="paymentDepositRequired" [ngModel]="draft().depositRequired" (ngModelChange)="set('depositRequired', $event)">Acompte requis à l’inscription
+    </label>
+    <label class="form-field">
+      <span class="form-label">Minimum à régler à l’inscription (facultatif)</span>
+      <input class="form-control" type="number" name="paymentMinimum" min="0" step="0.01" [ngModel]="draft().minimum" (ngModelChange)="set('minimum', $event)">
+    </label>
+    <p class="form-hint sm:col-span-2">L’acompte est daté à l’inscription. Le minimum tient aussi compte des versements requis à l’inscription.</p>
+  </fieldset>
+}
+@if (draft().mode === 'PERIODIC') {
+  <fieldset class="form-field-wide grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
+    <legend class="text-sm font-semibold text-ink-2">Période de règlement</legend>
+    <label class="form-field">
+      <span class="form-label is-required">Fréquence</span>
+      <select class="form-control" name="paymentFrequency" required [ngModel]="draft().periodicity" (ngModelChange)="set('periodicity', $event)">
+        <option value="WEEKLY">Hebdomadaire</option><option value="MONTHLY">Mensuelle</option><option value="QUARTERLY">Trimestrielle</option><option value="SEMIANNUAL">Semestrielle</option><option value="CUSTOM">Dates personnalisées</option>
+      </select>
+    </label>
+    <label class="form-field">
+      <span class="form-label is-required">Début</span>
+      <input class="form-control" type="date" name="paymentStart" required [min]="startsOn()" [max]="endsOn()" [ngModel]="draft().startsOn" (ngModelChange)="set('startsOn', $event)">
+    </label>
+    <label class="form-field">
+      <span class="form-label is-required">Fin</span>
+      <input class="form-control" type="date" name="paymentEnd" required [min]="draft().startsOn || startsOn()" [max]="endsOn()" [ngModel]="draft().endsOn" (ngModelChange)="set('endsOn', $event)">
+    </label>
+    <label class="form-field">
+      <span class="form-label">Nombre de versements (facultatif)</span>
+      <input class="form-control" type="number" name="paymentCount" min="1" max="500" step="1" [ngModel]="draft().installmentCount" (ngModelChange)="set('installmentCount', $event)">
+    </label>
+    @if (draft().periodicity !== 'CUSTOM' && draft().periodicity !== 'WEEKLY') {
+      <label class="form-field">
+        <span class="form-label">Jour de paiement (facultatif)</span>
+        <input class="form-control" type="number" name="paymentDay" min="1" max="31" step="1" [ngModel]="draft().paymentDay" (ngModelChange)="set('paymentDay', $event)">
+      </label>
+    }
+    <label class="flex items-center gap-2 text-sm text-ink-2 sm:col-span-2">
+      <input type="checkbox" name="paymentRecurring" [ngModel]="draft().recurring" (ngModelChange)="set('recurring', $event)">Le tarif correspond au prix de chaque période
+    </label>
+    <p class="form-hint sm:col-span-2">Sans cette option, le tarif total est réparti entre les versements. Pour un prix par période, une inscription tardive ne facture que les périodes restantes.</p>
+  </fieldset>
+}
+@if (detailed()) {
+  <fieldset class="form-field-wide space-y-4 border-t border-line pt-4">
+    <legend class="text-sm font-semibold text-ink-2">Versements</legend>
+    @if (draft().mode === 'PERIODIC') {
+      <p class="form-hint">Laissez toutes les valeurs vides pour une répartition égale, ou renseignez toutes les valeurs. Les dates doivent suivre l’ordre des versements.</p>
+    }
+    @for (item of draft().items; track item.id; let index = $index) {
+      <div class="grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-2">
+        <label class="form-field">
+          <span class="form-label is-required">Libellé</span>
+          <input class="form-control" [name]="'paymentLabel' + item.id" required maxlength="120" [ngModel]="item.label" (ngModelChange)="updateItem(item.id, 'label', $event)">
+        </label>
+        <label class="form-field">
+          <span class="form-label is-required">Date limite</span>
+          <input class="form-control" type="date" [name]="'paymentDate' + item.id" required [min]="startsOn()" [max]="endsOn()" [ngModel]="item.dueDate" (ngModelChange)="updateItem(item.id, 'dueDate', $event)">
+        </label>
+        <label class="form-field">
+          <span class="form-label" [class.is-required]="valuesRequired()">Valeur</span>
+          <input class="form-control" type="number" [name]="'paymentValue' + item.id" [required]="valuesRequired()" [min]="item.percentage ? 0 : 0.01" [max]="item.percentage ? 100 : 9999999999.99" [step]="item.percentage ? 0.0001 : 0.01" [ngModel]="item.value" (ngModelChange)="updateItem(item.id, 'value', $event)">
+        </label>
+        <label class="form-field">
+          <span class="form-label">Unité</span>
+          <select class="form-control" [name]="'paymentUnit' + item.id" [ngModel]="item.percentage" (ngModelChange)="updateItem(item.id, 'percentage', $event)">
+            <option [ngValue]="false">Montant fixe</option><option [ngValue]="true">Pourcentage du solde après acompte</option>
+          </select>
+        </label>
+        @if (draft().mode === 'INSTALLMENTS') {
+          <label class="flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" [name]="'paymentRequired' + item.id" [ngModel]="item.requiredAtEnrollment" (ngModelChange)="updateItem(item.id, 'requiredAtEnrollment', $event)">Requis à l’inscription</label>
+        }
+        <button class="text-sm text-danger underline sm:justify-self-end" type="button" (click)="removeItem(item.id)">Retirer le versement {{ index + 1 }}</button>
+      </div>
+    }
+    <button class="btn btn-secondary" type="button" [disabled]="draft().items.length >= 500" (click)="addItem()">Ajouter un versement</button>
+  </fieldset>
+}
+@if (preview().error) { <p class="form-error" role="status">{{ preview().error }}</p> }

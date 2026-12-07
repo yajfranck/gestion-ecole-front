@@ -5,10 +5,19 @@
     </div>
     @if (establishment(); as current) {
       <dl class="section-body grid gap-4 text-sm sm:grid-cols-3">
-        <div><dt class="text-xs font-semibold uppercase tracking-wide text-[#78847b]">Nom</dt><dd class="mt-1 text-[#35473b]">{{ current.name }}</dd></div>
-        <div><dt class="text-xs font-semibold uppercase tracking-wide text-[#78847b]">Code</dt><dd class="mt-1 font-mono text-[#35473b]">{{ current.code }}</dd></div>
-        <div><dt class="text-xs font-semibold uppercase tracking-wide text-[#78847b]">État</dt><dd class="mt-1 text-[#35473b]">{{ current.enabled ? 'Actif' : 'Désactivé' }}</dd></div>
+        <div><dt class="meta-label">Nom</dt><dd class="mt-1 text-ink-2">{{ current.name }}</dd></div>
+        <div><dt class="meta-label">Code</dt><dd class="mt-1 font-mono text-ink-2">{{ current.code }}</dd></div>
+        <div><dt class="meta-label">État</dt><dd class="mt-1 text-ink-2">{{ current.enabled ? 'Actif' : 'Désactivé' }}</dd></div>
+        <div class="sm:col-span-3"><dt class="meta-label">Cycles scolaires</dt><dd class="mt-1 text-ink-2" data-testid="establishment-types">{{ current.types?.length ? formatTypes(current.types) : 'Non renseignés' }}</dd></div>
       </dl>
+      @if (!current.types?.length) {
+        <div class="mx-5 mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning sm:mx-6" role="status">
+          <p>Les cycles scolaires de cet établissement ne sont pas encore renseignés.</p>
+          @if (access.canUpdateEstablishment(current.id) && !editing()) {
+            <button *appPermission="'can_establishment_update'" class="btn btn-secondary" type="button" (click)="edit()">Renseigner les cycles</button>
+          }
+        </div>
+      }
       @if (access.canUpdateEstablishment(current.id) && !editing()) {
         <div class="form-actions"><button *appPermission="'can_establishment_update'" class="btn btn-secondary" type="button" (click)="edit()">Modifier</button></div>
       }
@@ -17,6 +26,7 @@
 <form *appPermission="'can_establishment_update'" class="form-grid" (ngSubmit)="saveEstablishment()" [attr.aria-busy]="isSaving()">
           <label class="form-field"><span class="form-label is-required">Code</span><input class="form-control" name="establishmentCode" [(ngModel)]="editCode" maxlength="40" required [disabled]="isSaving()"></label>
           <label class="form-field"><span class="form-label is-required">Nom</span><input class="form-control" name="establishmentName" [(ngModel)]="editName" maxlength="200" required [disabled]="isSaving()"></label>
+          <div class="form-field-wide"><app-establishment-type-picker [(value)]="editTypes" [disabled]="isSaving()" [showError]="typesSubmitted()" /></div>
           @if (updateError()) { <p class="form-error" role="alert">{{ updateError() }}</p> }
           <div class="form-actions">
             <button class="btn btn-primary" type="submit" [disabled]="isSaving()">{{ isSaving() ? 'Enregistrement…' : 'Enregistrer' }}</button>
@@ -51,20 +61,20 @@
       <div class="table-wrap">
         <table class="w-full min-w-xl text-left text-sm">
           <caption class="sr-only">Années scolaires de l’établissement</caption>
-          <thead class="bg-[#f8faf7] text-xs uppercase tracking-[0.08em] text-[#718076]">
+          <thead class="table-head">
             <tr><th class="px-5 py-3 sm:px-6">Année</th><th class="px-4 py-3">Début</th><th class="px-4 py-3">Fin</th><th class="px-5 py-3 text-right sm:px-6">Actions</th></tr>
           </thead>
-          <tbody class="divide-y divide-[#edf0ec]">
+          <tbody class="divide-y divide-line-soft">
             @for (year of years(); track year.id) {
               <tr>
-                <td class="px-5 py-3 font-medium text-[#26372d] sm:px-6">
+                <td class="px-5 py-3 font-medium text-ink sm:px-6">
                   {{ year.name }}
                   @if (workspace()?.academicYearId === year.id) {
-                    <span class="ml-2 rounded-full bg-[#f0bd73]/30 px-2 py-0.5 text-[10px] font-semibold text-[#6b4a14]">Sélectionnée</span>
+                    <span class="ml-2 rounded-full bg-chalk/30 px-2 py-0.5 text-[10px] font-semibold text-warning">Sélectionnée</span>
                   }
                 </td>
-                <td class="px-4 py-3 text-[#53625a]">{{ year.startsOn }}</td>
-                <td class="px-4 py-3 text-[#53625a]">{{ year.endsOn }}</td>
+                <td class="px-4 py-3 text-ink-3">{{ year.startsOn }}</td>
+                <td class="px-4 py-3 text-ink-3">{{ year.endsOn }}</td>
                 <td class="whitespace-nowrap px-5 py-3 text-right sm:px-6">
 <app-table-actions [label]="'Actions de l’année ' + year.name">
                   @if (workspace()?.academicYearId !== year.id) {

@@ -1,0 +1,29 @@
+<section class="space-y-4 rounded-lg border border-line p-4" aria-label="Règlement des frais">
+  <div><h4 class="text-sm font-semibold text-ink-2">Règlement et échéancier</h4><p class="form-hint">Les échéances et le minimum à payer sont calculés avant la confirmation.</p></div>
+  @if (loading()) { <p class="state-loading" aria-live="polite">Calcul de l’échéancier…</p> }
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p><button class="btn btn-secondary" type="button" (click)="retry()">Réessayer</button> }
+  @if (error() && preview()) { <p class="form-hint">Les montants ci-dessous proviennent du dernier calcul réussi. Corrigez la saisie pour les recalculer avant de continuer.</p> }
+  @for (option of options(); track option.fee.id) {
+    <fieldset class="space-y-3 border-t border-line pt-3" [disabled]="loading() || !!option.locked"><legend class="px-1 text-sm font-semibold">{{ option.fee.name }}</legend>
+      @if (option.locked) { <p class="form-hint">Un échéancier existe déjà pour ce frais. Ses règles de règlement et paiements sont conservés.</p> }
+      @if (option.allowedPlans.length > 1) {
+        <label class="form-field"><span class="form-label is-required">Règlement applicable</span><select class="form-control" required [ngModel]="option.choice" [ngModelOptions]="{standalone:true}" (ngModelChange)="update(option.fee.id, {paymentPlanId:$event})">
+          <option value="" disabled>Choisir un règlement</option>@for (plan of option.allowedPlans; track plan.id) { <option [value]="plan.id">{{ plan.name }}</option> }
+        </select></label>
+      } @else if (option.allowedPlans.length === 1) {
+        <p class="form-hint">Règlement défini pour ce frais : {{ modeLabels[option.allowedPlans[0].terms.mode] }}.</p>
+      } @else { <p class="form-hint">Paiement intégral ou avance explicitement acceptée.</p> }
+      @if (canOverride()) {
+        <div class="grid gap-3 sm:grid-cols-2"><label class="form-field"><span class="form-label">Réduction / bourse ({{ option.fee.currency }})</span><input class="form-control" type="number" min="0" step="0.01" [max]="option.calculation?.gross ?? option.fee.amount" [ngModel]="option.discount" [ngModelOptions]="{standalone:true}" (ngModelChange)="update(option.fee.id,{discountAmount:$event || 0})"></label>
+        <label class="form-field"><span class="form-label" [class.is-required]="!!option.discount || option.approve || option.override">Motif de la dérogation</span><input class="form-control" maxlength="1000" [required]="!!option.discount || option.approve || option.override" [ngModel]="option.reason" [ngModelOptions]="{standalone:true}" (ngModelChange)="update(option.fee.id,{reason:$event})"></label></div>
+        @if (option.approvalRequired) { <label class="flex gap-2 text-sm"><input type="checkbox" [ngModel]="option.approve" [ngModelOptions]="{standalone:true}" (ngModelChange)="update(option.fee.id,{approveDeferral:$event})">J’autorise le report de paiement avec le motif indiqué.</label> }
+        <label class="flex gap-2 text-sm"><input type="checkbox" [ngModel]="option.override" [ngModelOptions]="{standalone:true}" (ngModelChange)="update(option.fee.id,{overrideMinimum:$event})">Accorder exceptionnellement l’inscription sans minimum immédiat.</label>
+      }
+      @if (option.selectionRequired) { <p class="form-hint">Sélectionnez un règlement pour calculer les échéances.</p> }
+      @if (option.calculation; as calculation) {
+        <dl class="grid gap-3 text-sm sm:grid-cols-3"><div><dt class="text-ink-4">Net à payer</dt><dd class="font-semibold">{{ calculation.net | currency:option.fee.currency:'code' }}</dd></div><div><dt class="text-ink-4">Minimum à l’inscription</dt><dd class="font-semibold">{{ (option.override ? 0 : calculation.requiredAtEnrollment) | currency:option.fee.currency:'code' }}</dd></div><div><dt class="text-ink-4">Réduction</dt><dd>{{ calculation.discount | currency:option.fee.currency:'code' }}</dd></div></dl>
+        <ul class="divide-y divide-line-soft text-sm">@for (installment of calculation.installments; track installment.order) { <li class="flex flex-wrap justify-between gap-2 py-2"><span>{{ installment.label }}{{ installment.deposit ? ' · inclus dans le total' : '' }}</span><span>{{ installment.amount | currency:option.fee.currency:'code' }} · {{ installment.dueOn ? (installment.dueOn | date:'dd/MM/yyyy') : 'Après règlement de l’acompte' }}{{ installment.requiredAtEnrollment ? ' · requis à l’inscription' : '' }}</span></li> }</ul>
+      }
+    </fieldset>
+  }
+</section>

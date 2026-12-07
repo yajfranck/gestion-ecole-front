@@ -1,0 +1,92 @@
+- generic [active] [ref=f3e18]:
+  - generic [ref=f3e21]:
+    - complementary [ref=f3e22]:
+      - link "GE Gestion École École Primaire Les Bâtisseurs de Kisangani 2026-2027" [ref=f3e23] [cursor=pointer]:
+        - /url: /establishments
+        - generic [ref=f3e24]: GE
+        - generic [ref=f3e25]:
+          - generic [ref=f3e26]: Gestion École
+          - generic "École Primaire Les Bâtisseurs de Kisangani" [ref=f3e27]
+          - generic [ref=f3e28]: 2026-2027
+      - navigation "Navigation principale" [ref=f3e29]:
+        - region "Navigation générale" [ref=f3e30]:
+          - paragraph [ref=f3e31]: Espace de travail
+          - link "Établissements" [ref=f3e32] [cursor=pointer]:
+            - /url: /establishments
+        - region "Établissement" [ref=f3e36]:
+          - paragraph [ref=f3e37]: Établissement
+          - link "Configuration" [ref=f3e38] [cursor=pointer]:
+            - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869
+        - region "Plateforme" [ref=f3e39]:
+          - link "Catalogue des permissions" [ref=f3e40] [cursor=pointer]:
+            - /url: /platform/permissions
+        - region "Compte" [ref=f3e41]:
+          - paragraph [ref=f3e42]: Compte
+          - link "Mon profil" [ref=f3e43] [cursor=pointer]:
+            - /url: /account/profile
+          - link "Mot de passe" [ref=f3e44] [cursor=pointer]:
+            - /url: /account/password
+    - generic [ref=f3e45]:
+      - banner [ref=f3e46]:
+        - navigation "Navigation de l’établissement" [ref=f3e49]:
+          - button "Navigation" [ref=f3e50]
+        - button "Se déconnecter" [ref=f3e55]:
+          - generic [ref=f3e58]: Déconnexion
+      - main [ref=f3e1]:
+        - generic [ref=f3e3]:
+          - navigation "Fil d’Ariane" [ref=f3e4]:
+            - link "Établissements" [ref=f3e5] [cursor=pointer]:
+              - /url: /establishments
+            - text: /École Primaire Les Bâtisseurs de Kisangani
+          - heading "École Primaire Les Bâtisseurs de Kisangani" [level=1] [ref=f3e6]
+          - generic [ref=f3e8]:
+            - heading "Année scolaire 2026-2027" [level=2] [ref=f3e9]
+            - region [ref=f3e11]:
+              - generic [ref=f3e12]:
+                - generic [ref=f3e13]:
+                  - heading "Inscriptions" [level=2] [ref=f3e14]
+                  - paragraph [ref=f3e15]: "De l’identité de l’élève à l’encaissement : préparez, reprenez et finalisez les inscriptions de l’année scolaire."
+                - button "Nouvelle inscription" [ref=f3e16]
+              - status [ref=f3e187]:
+                - text: L’inscription et ses règlements ont été enregistrés.
+                - link "Voir la classe" [ref=f3e188] [cursor=pointer]:
+                  - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/school-years/8267f0ee-eb70-4355-9fd5-d32aa9150e83/classes?classId=ab7118c8-d9be-44b6-99df-a29ed0055b2c
+                - link "Voir la situation financière" [ref=f3e189] [cursor=pointer]:
+                  - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/school-years/8267f0ee-eb70-4355-9fd5-d32aa9150e83/finance?studentId=9434b7a1-5348-4045-9aac-3ae4fa542a55
+              - region "Inscriptions" [ref=f3e190]:
+                - table [ref=f3e191]:
+                  - caption [ref=f3e192]: Parcours d’inscription de l’année scolaire
+                  - rowgroup [ref=f3e193]:
+                    - row [ref=f3e194]:
+                      - columnheader "Élève" [ref=f3e195]
+                      - columnheader "Statut" [ref=f3e196]
+                      - columnheader "Classe" [ref=f3e197]
+                      - columnheader "Progression / décision" [ref=f3e198]
+                      - columnheader "Date / mise à jour" [ref=f3e199]
+                      - columnheader "Actions" [ref=f3e200]
+                  - rowgroup [ref=f3e201]:
+                    - row [ref=f3e202]:
+                      - rowheader [ref=f3e203]:
+                        - link "Voir la fiche de Amani Mbuyi" [ref=f3e204] [cursor=pointer]:
+                          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/students?studentId=9434b7a1-5348-4045-9aac-3ae4fa542a55
+                          - text: Amani Mbuyi
+                      - cell "Terminé" [ref=f3e205]
+                      - 'cell "Voir la classe Cours Préparatoire Salle / groupe : CP A" [ref=f3e207]':
+                        - link "Voir la classe Cours Préparatoire" [ref=f3e208] [cursor=pointer]:
+                          - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869/school-years/8267f0ee-eb70-4355-9fd5-d32aa9150e83/classes?classId=ab7118c8-d9be-44b6-99df-a29ed0055b2c
+                          - text: Cours Préparatoire
+                        - generic [ref=f3e209]:
+                          - generic [ref=f3e210]: "Salle / groupe :"
+                          - text: CP A
+                      - cell "Règlement intégral ou sans frais Par franckyaj@gmail.com" [ref=f3e211]:
+                        - text: Règlement intégral ou sans frais
+                        - generic [ref=f3e212]: Par franckyaj@gmail.com
+                      - cell "25/10/2026 à 19:21" [ref=f3e213]
+                      - cell [ref=f3e214]:
+                        - button "Actions de l’inscription de Amani Mbuyi" [ref=f3e216]: Actions
+  - region "Notifications" [ref=f3e219]:
+    - status [ref=f3e221]:
+      - generic [ref=f3e226]:
+        - paragraph [ref=f3e227]: Succès
+        - paragraph [ref=f3e228]: L’inscription et ses règlements ont été enregistrés.
+      - 'button "Fermer la notification : Succès" [ref=f3e229]'

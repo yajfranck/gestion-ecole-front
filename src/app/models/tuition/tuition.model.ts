@@ -1,3 +1,5 @@
+import type { PaymentPlanTerms } from '../payment-schedule/payment-schedule.model';
+
 export interface TuitionPaymentMethod {
   id: string;
   establishmentId: string;
@@ -10,6 +12,7 @@ export interface RenamePaymentMethodRequest {
 }
 
 export interface TuitionFeeType {
+  system?: boolean;
   id: string;
   establishmentId: string;
   code: string;
@@ -62,6 +65,7 @@ export interface CreateTuitionFeeRequest {
   schoolClassId?: string | null;
   schoolClassIds?: string[] | null;
   studentId?: string | null;
+  paymentTerms?: PaymentPlanTerms;
 }
 
 export interface FeeCreationResponse {

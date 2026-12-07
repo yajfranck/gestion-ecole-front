@@ -29,6 +29,7 @@ describe('TimetableWorkspaceComponent', () => {
   const school = `${environment.apiUrl}/establishments/school`;
   const classesUrl = `${school}/school-years/year/classes`;
   const classUrl = `${classesUrl}/class`;
+  const classListUrl = `${school}/classes?academicYearId=year`;
   const base = `${classUrl}/classrooms/room/timetable`;
   const permissions = signal([
     'can_school_class_read',
@@ -112,7 +113,7 @@ describe('TimetableWorkspaceComponent', () => {
     const result = create();
     const { http, fixture } = result;
     http
-      .expectOne(classesUrl)
+      .expectOne(classListUrl)
       .flush([timetableClass, { ...timetableClass, id: 'foreign', establishmentId: 'other' }]);
     http.expectOne(`${school}/subjects`).flush([timetableSubject]);
     http.expectOne(`${classUrl}/subjects`).flush([

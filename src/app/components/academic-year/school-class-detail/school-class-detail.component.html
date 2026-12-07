@@ -1,20 +1,20 @@
 <section aria-label="Élèves de la classe">
-  <h4 class="text-sm font-semibold text-[#35473b]">Élèves inscrits</h4>
+  <h4 class="text-sm font-semibold text-ink-2">Élèves inscrits</h4>
   @if (!access.hasPermission('can_enrollment_read', establishmentId())) {
-    <p class="mt-3 text-sm text-[#69756d]">Votre compte ne permet pas de consulter les élèves inscrits.</p>
+    <p class="mt-3 text-sm text-ink-4">Votre compte ne permet pas de consulter les élèves inscrits.</p>
   } @else {
     <label class="form-field mt-3 sm:max-w-sm">Salle<select class="form-control" name="rosterClassroom" [(ngModel)]="classroomId" (ngModelChange)="loadStudents()"><option value="">Toutes les salles</option>@for (room of classrooms(); track room.id) { <option [value]="room.id">{{ room.name }}</option> }</select></label>
-    @if (roomsError()) { <div class="mt-3" role="alert"><p class="text-sm text-[#8a3e2d]">{{ roomsError() }}</p><button class="state-retry" type="button" (click)="loadRooms()">Actualiser les salles</button></div> }
+    @if (roomsError()) { <div class="mt-3" role="alert"><p class="text-sm text-danger">{{ roomsError() }}</p><button class="state-retry" type="button" (click)="loadRooms()">Actualiser les salles</button></div> }
     @if (isLoadingStudents()) {
-      <p class="mt-3 text-sm text-[#849087]">Chargement des élèves…</p>
+      <p class="mt-3 text-sm text-ink-4">Chargement des élèves…</p>
     } @else if (studentError()) {
-      <div class="mt-3" role="alert"><p class="text-sm text-[#8a3e2d]">{{ studentError() }}</p><button class="state-retry" type="button" (click)="loadStudents()">Réessayer</button></div>
+      <div class="mt-3" role="alert"><p class="text-sm text-danger">{{ studentError() }}</p><button class="state-retry" type="button" (click)="loadStudents()">Réessayer</button></div>
     } @else if (students().length === 0) {
-      <p class="mt-3 text-sm text-[#69756d]">Aucun élève inscrit dans cette classe. <a class="font-semibold text-[#47745d]" [routerLink]="['/establishments', establishmentId(), 'school-years', academicYearId(), 'enrollments']" [queryParams]="{ classId: schoolClassId() }">Inscrire un élève dans cette classe</a></p>
+      <p class="mt-3 text-sm text-ink-4">Aucun élève inscrit dans cette classe. <a class="font-semibold text-brand-500" [routerLink]="['/establishments', establishmentId(), 'school-years', academicYearId(), 'enrollments']" [queryParams]="{ classId: schoolClassId() }">Inscrire un élève dans cette classe</a></p>
     } @else {
-      <ul class="mt-3 divide-y divide-[#edf0ec] rounded-lg border border-[#e1e7e0] bg-white">
+      <ul class="mt-3 divide-y divide-line-soft rounded-lg border border-line bg-white">
         @for (student of students(); track student.id) {
-          <li class="flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-sm"><a class="text-[#35473b] no-underline hover:underline" [routerLink]="['/establishments', establishmentId(), 'students']" [queryParams]="{ studentId: student.id }" [attr.aria-label]="'Voir la fiche de ' + student.firstName + ' ' + student.lastName">{{ student.lastName }} {{ student.firstName }}</a><span class="font-mono text-xs text-[#78837b]">{{ student.studentNumber }}</span></li>
+          <li class="flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-sm"><a class="text-ink-2 no-underline hover:underline" [routerLink]="['/establishments', establishmentId(), 'students']" [queryParams]="{ studentId: student.id }" [attr.aria-label]="'Voir la fiche de ' + student.firstName + ' ' + student.lastName">{{ student.lastName }} {{ student.firstName }}</a><span class="font-mono text-xs text-ink-4">{{ student.studentNumber }}</span></li>
         }
       </ul>
     }

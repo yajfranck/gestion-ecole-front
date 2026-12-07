@@ -21,6 +21,8 @@ describe('GuardianChildrenComponent', () => {
     http.expectOne(url).flush([{ id: 'st-1', establishmentId: 'school-1', studentNumber: 'STU-00000001', firstName: 'Ada', lastName: 'Lovelace' }]);
     fixture.detectChanges();
 
+    http.expectOne(`${environment.apiUrl}/guardian/payment-notifications`).flush({ notifications: [] });
+    fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ada Lovelace');
     expect(fixture.nativeElement.querySelector('a').getAttribute('href')).toBe('/parent/children/st-1');
     http.verify();

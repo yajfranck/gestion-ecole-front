@@ -1,0 +1,27 @@
+- main [ref=e4]:
+  - generic [ref=e5]:
+    - img "Des élèves congolais étudient dans une salle de classe à Goma" [ref=e6]
+    - generic [ref=e8]:
+      - link "Gestion École, accueil" [ref=e9] [cursor=pointer]:
+        - /url: /
+        - generic [ref=e10]: GE
+        - generic [ref=e11]: Gestion École
+      - generic [ref=e12]:
+        - heading "Le quotidien de l’école, mieux organisé." [level=2] [ref=e13]
+        - paragraph [ref=e14]: Retrouvez votre espace de gestion et les informations utiles à votre établissement.
+  - generic [ref=e16]:
+    - heading "Ravi de vous retrouver." [level=1] [ref=e17]
+    - paragraph [ref=e18]: Connectez-vous avec vos identifiants pour continuer.
+    - generic [ref=e19]:
+      - generic [ref=e20]:
+        - generic [ref=e21]: Identifiant ou e-mail
+        - textbox "Identifiant ou e-mail" [ref=e22]:
+          - /placeholder: nom@etablissement.fr
+      - generic [ref=e23]:
+        - generic [ref=e24]:
+          - generic [ref=e25]: Mot de passe
+          - button "Afficher" [ref=e26]
+        - textbox "Mot de passe" [ref=e27]:
+          - /placeholder: Saisissez votre mot de passe
+      - button "Se connecter" [ref=e28]
+    - paragraph [ref=e29]: Vos identifiants sont transmis de manière sécurisée à votre établissement.

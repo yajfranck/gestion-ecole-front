@@ -320,7 +320,7 @@ export class TimetableWorkspaceComponent implements OnDestroy {
           if (revision !== this.contextRevision) return;
           const active = classes.filter(
             (item) =>
-              item.enabled && item.establishmentId === school && item.academicYearId === yearId,
+              item.enabled && item.establishmentId === school,
           );
           this.classes.set(active);
           this.loadingClasses.set(false);

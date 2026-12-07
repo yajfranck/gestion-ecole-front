@@ -4,7 +4,7 @@
 }
 
 .login-visual {
-  background-color: #244a37;
+  background-color: var(--color-brand-700);
 }
 
 .login-visual img {
@@ -26,11 +26,6 @@
 
 .login-input {
   min-height: 48px;
-}
-
-.login-input:focus {
-  border-color: #47745d;
-  box-shadow: 0 0 0 3px rgb(71 116 93 / 14%);
 }
 
 .login-submit {

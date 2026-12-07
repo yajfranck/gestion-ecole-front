@@ -105,7 +105,7 @@ export class LearningWorkspaceComponent implements OnDestroy {
       this.loading.set(true);
       const subscription = this.years.getClasses(year.establishmentId, year.id).subscribe({
         next: (classes) => {
-          this.classes.set(classes.filter((item) => item.establishmentId === year.establishmentId && item.academicYearId === year.id && item.enabled));
+          this.classes.set(classes.filter((item) => item.establishmentId === year.establishmentId && item.enabled));
           this.loading.set(false);
           const requested = this.route.snapshot.queryParamMap.get('classId');
           if (requested && this.classes().some((item) => item.id === requested)) this.selectClass(requested);

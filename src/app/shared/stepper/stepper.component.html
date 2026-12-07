@@ -1,0 +1,11 @@
+<ol class="grid gap-2 sm:gap-3" [style.grid-template-columns]="'repeat(' + steps().length + ', minmax(0, 1fr))'" [attr.aria-label]="label()">
+  @for (step of steps(); track step.label; let index = $index) {
+    <li>
+      <button type="button" [attr.aria-label]="step.label" class="flex h-full w-full min-w-0 flex-col items-center gap-2 rounded-lg border px-2 py-3 text-center text-[10px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 sm:flex-row sm:px-3 sm:text-left sm:text-xs" [class]="current() === index + 1 ? 'border-brand-500 bg-brand-50 text-brand-700' : current() > index + 1 ? 'border-brand-100 bg-white text-brand-500' : 'border-line bg-white text-ink-4'" [attr.aria-current]="current() === index + 1 ? 'step' : null" [disabled]="step.disabled" (click)="selected.emit(index + 1)">
+        <span class="grid size-6 shrink-0 place-items-center rounded-full border border-current">{{ current() > index + 1 ? '✓' : index + 1 }}</span>
+        <span class="sm:hidden">{{ step.shortLabel ?? step.label }}</span>
+        <span class="hidden sm:inline">{{ step.label }}</span>
+      </button>
+    </li>
+  }
+</ol>

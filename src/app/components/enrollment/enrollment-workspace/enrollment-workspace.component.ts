@@ -1,3 +1,4 @@
+import { PaymentReceiptDownloadComponent } from '../../tuition/payment-receipt-download/payment-receipt-download.component';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { DatePipe } from '@angular/common';
@@ -28,7 +29,7 @@ import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 
 @Component({
   selector: 'app-enrollment-workspace',
-  imports: [TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, RouterLink, EnrollmentJourneyComponent, DialogComponent, DatePipe],
+  imports: [PaymentReceiptDownloadComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, RouterLink, EnrollmentJourneyComponent, DialogComponent, DatePipe],
   templateUrl: './enrollment-workspace.component.html',
   styleUrl: './enrollment-workspace.component.css'
 })
@@ -120,14 +121,14 @@ export class EnrollmentWorkspaceComponent {
     this.isLoading.set(true); this.loadError.set(null); this.roomsByClass.set({});
     const establishmentId = this.establishmentId();
     const yearId = this.academicYearId();
-    this.loadSubscription = forkJoin({ students: this.access.hasPermission('can_student_read', establishmentId) ? this.studentService.getStudents(establishmentId) : of([]),
+    this.loadSubscription = forkJoin({ students: this.access.hasPermission('can_student_read', establishmentId) ? this.studentService.getAllStudents(establishmentId) : of([]),
       classes: this.access.hasPermission('can_school_class_read', establishmentId) ? this.academicYearService.getClasses(establishmentId, yearId) : of([]),
       enrollments: this.access.hasPermission('can_enrollment_read', establishmentId) ? this.enrollmentService.getEnrollments(establishmentId, yearId) : of([])
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ students, classes, enrollments }) => {
         if (version !== this.loadRevision) return;
         this.students.set(students.filter((student) => student.enabled && student.establishmentId === establishmentId));
-        this.classes.set(classes.filter((item) => item.enabled && item.establishmentId === establishmentId && item.academicYearId === yearId));
+        this.classes.set(classes.filter((item) => item.enabled && item.establishmentId === establishmentId));
         this.enrollments.set(enrollments); this.loadRoomsForEnrollments(enrollments); this.preselectRequestedStudent(); this.isLoading.set(false);
       }, error: (error: unknown) => { if (version === this.loadRevision) this.failLoad(error); }
     });

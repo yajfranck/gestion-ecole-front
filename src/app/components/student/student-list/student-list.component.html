@@ -9,22 +9,31 @@
   } @else if (loadError()) {
     <div class="state-error" role="alert"><p>{{ loadError() }}</p><button type="button" class="state-retry" (click)="load()">Réessayer</button></div>
   } @else {
-    <div class="flex flex-col gap-3 border-b border-[#edf0ec] px-5 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-6">
-      <p class="text-sm text-[#69756d]" aria-live="polite">{{ filteredStudents().length }} élève{{ filteredStudents().length > 1 ? 's' : '' }}</p>
-      <label class="form-field sm:w-80"><span class="form-label">Rechercher un élève</span><input type="search" class="form-control" name="studentSearch" placeholder="Nom, prénom ou numéro d’élève" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)"></label>
+    <div class="flex flex-col gap-3 border-b border-line-soft px-5 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-6">
+      <p class="text-sm text-ink-4" aria-live="polite">{{ pageInfo().totalElements }} élève{{ pageInfo().totalElements > 1 ? 's' : '' }}</p>
+      <label class="form-field sm:w-80"><span class="form-label">Rechercher dans cette page</span><input type="search" class="form-control" name="studentSearch" placeholder="Nom, prénom ou numéro d’élève" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)"></label>
     </div>
     @if (!students().length) { <p class="state-empty">Aucun élève enregistré. Commencez un parcours dans le menu Inscriptions.</p> }
     @else if (!filteredStudents().length) { <div class="state-empty"><p>Aucun élève ne correspond à votre recherche.</p><button class="state-retry" type="button" (click)="searchTerm.set('')">Effacer la recherche</button></div> }
     @else {
       <div class="table-wrap"><table class="w-full min-w-[36rem] text-left text-sm">
         <caption class="sr-only">Dossiers élèves de l’établissement</caption>
-        <thead class="bg-[#f8faf7] text-xs uppercase tracking-wide text-[#78847b]"><tr><th scope="col" class="px-5 py-3 font-semibold sm:px-6">Numéro d’élève</th><th scope="col" class="px-5 py-3 font-semibold">Identité</th><th scope="col" class="px-5 py-3 text-right font-semibold sm:px-6">Actions</th></tr></thead>
-        <tbody class="divide-y divide-[#edf0ec]">@for (student of filteredStudents(); track student.id) {
-          <tr class="hover:bg-[#fbfcfa]"><td class="px-5 py-4 font-mono text-xs text-[#47745d] sm:px-6">{{ student.studentNumber }}</td><th scope="row" class="px-5 py-4 font-semibold text-[#26372d]">{{ student.firstName }} {{ student.lastName }}</th><td class="px-5 py-3 text-right sm:px-6">
+        <thead class="table-head"><tr><th scope="col" class="px-5 py-3 font-semibold sm:px-6">Numéro d’élève</th><th scope="col" class="px-5 py-3 font-semibold">Identité</th><th scope="col" class="px-5 py-3 text-right font-semibold sm:px-6">Actions</th></tr></thead>
+        <tbody class="divide-y divide-line-soft">@for (student of filteredStudents(); track student.id) {
+          <tr class="hover:bg-subtle"><td class="px-5 py-4 font-mono text-xs text-brand-500 sm:px-6">{{ student.studentNumber }}</td><th scope="row" class="px-5 py-4 font-semibold text-ink">{{ student.firstName }} {{ student.lastName }}</th><td class="px-5 py-3 text-right sm:px-6">
 <app-table-actions [label]="'Actions de ' + student.firstName + ' ' + student.lastName"><button type="button" aria-haspopup="dialog" [attr.aria-label]="'Voir le dossier de ' + student.firstName + ' ' + student.lastName" (click)="openProfile(student, $event)" appTableAction="view">Voir le dossier</button></app-table-actions>
 </td></tr>
         }</tbody>
       </table></div>
+    }
+    @if (pageInfo().totalPages > 1) {
+      <nav class="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft px-5 py-4 text-sm sm:px-6" aria-label="Pagination des élèves">
+        <span>Page {{ pageInfo().page + 1 }} sur {{ pageInfo().totalPages }}</span>
+        <div class="flex gap-2">
+          <button type="button" class="btn btn-secondary" [disabled]="pageInfo().first" (click)="load(pageInfo().page - 1)">Précédent</button>
+          <button type="button" class="btn btn-secondary" [disabled]="pageInfo().last" (click)="load(pageInfo().page + 1)">Suivant</button>
+        </div>
+      </nav>
     }
   }
 </section>

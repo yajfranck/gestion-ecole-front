@@ -146,7 +146,7 @@ export class SchoolClassManagerComponent implements OnInit {
     this.loadError.set(null);
     this.academicYearService.getClasses(this.establishmentId(), this.academicYearId()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (classes) => {
-        this.classes.set(classes.filter(schoolClass => schoolClass.enabled && schoolClass.establishmentId === this.establishmentId() && schoolClass.academicYearId === this.academicYearId()));
+        this.classes.set(classes.filter(schoolClass => schoolClass.enabled && schoolClass.establishmentId === this.establishmentId()));
         const initial = this.initialClassId();
         if (initial && this.expandedId() === null && classes.some((item) => item.id === initial)) {
           this.expandedId.set(initial);
@@ -196,7 +196,7 @@ export class SchoolClassManagerComponent implements OnInit {
 
     this.isSaving.set(true);
     this.actionError.set(null);
-    this.academicYearService.updateClass(this.establishmentId(), this.academicYearId(), schoolClass.id, { code, name, series: this.series.trim() }).subscribe({
+    this.academicYearService.updateClass(this.establishmentId(), schoolClass.id, { code, name, series: this.series.trim() }).subscribe({
       next: () => {
         this.isSaving.set(false);
         this.editingId.set(null);
@@ -219,7 +219,7 @@ export class SchoolClassManagerComponent implements OnInit {
     this.archivingId.set(schoolClass.id);
     this.actionError.set(null);
     this.successMessage.set(null);
-    this.academicYearService.archiveClass(this.establishmentId(), this.academicYearId(), schoolClass.id).subscribe({
+    this.academicYearService.archiveClass(this.establishmentId(), schoolClass.id).subscribe({
       next: () => {
         this.archivingId.set(null);
         if (this.expandedId() === schoolClass.id) this.expandedId.set(null);

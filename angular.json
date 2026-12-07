@@ -62,7 +62,8 @@
               "buildTarget": "gestion_ecole_front:build:production"
             },
             "development": {
-              "buildTarget": "gestion_ecole_front:build:development"
+              "buildTarget": "gestion_ecole_front:build:development",
+              "proxyConfig": "src/proxy.conf.json"
             }
           },
           "defaultConfiguration": "development"

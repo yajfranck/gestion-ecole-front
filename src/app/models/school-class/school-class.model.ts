@@ -1,7 +1,7 @@
+/** Niveau permanent de l'établissement ; les compteurs dépendent de l'année demandée. */
 export interface SchoolClass {
   id: string;
   establishmentId: string;
-  academicYearId: string;
   code: string;
   name: string;
   series?: string | null;

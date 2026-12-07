@@ -1,7 +1,7 @@
 import { SchoolClass } from '../models/school-class/school-class.model';
 import { schoolClassCapacity } from './school-class-capacity';
 
-const schoolClass: SchoolClass = { id: 'class', establishmentId: 'school', academicYearId: 'year', code: '6A', name: 'Sixième A', enabled: true, classroomCount: 2, totalCapacity: 80, enrolledStudentCount: 76 };
+const schoolClass: SchoolClass = { id: 'class', establishmentId: 'school', code: '6A', name: 'Sixième A', enabled: true, classroomCount: 2, totalCapacity: 80, enrolledStudentCount: 76 };
 
 describe('schoolClassCapacity', () => {
   it('utilise les agrégats renvoyés par la classe', () => {

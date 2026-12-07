@@ -1,3 +1,5 @@
+import { PaymentReceiptDownloadComponent } from '../payment-receipt-download/payment-receipt-download.component';
+import { PaymentScheduleWorkspaceComponent } from '../payment-schedule-workspace/payment-schedule-workspace.component';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { ToastService } from '../../../service/toast-service/toast.service';
@@ -14,8 +16,8 @@ import { LucidePlus } from '@lucide/angular';
 import { SchoolClass } from '../../../models/school-class/school-class.model';
 import { Student } from '../../../models/student/student.model';
 import {
-  CreateTuitionFeeRequest,
   CreateTuitionFeeTypeRequest,
+  FeeCreationResponse,
   PaymentReceipt,
   RenamePaymentMethodRequest,
   RenameTuitionFeeTypeRequest,
@@ -26,14 +28,15 @@ import {
   TuitionPaymentMethod
 } from '../../../models/tuition/tuition.model';
 import { TuitionService } from '../../../service/tuition-service/tuition.service';
+import { formatMoney } from '../../../shared/tuition';
+import { TuitionFeeWizardComponent } from '../tuition-fee-wizard/tuition-fee-wizard.component';
 
-type FeeScope = 'ACADEMIC_YEAR' | 'SCHOOL_CLASS' | 'STUDENT';
-type FinanceView = 'payments' | 'fees' | 'history' | 'settings';
+type FinanceView = 'payments' | 'fees' | 'history' | 'settings' | 'installments';
 
 @Component({
   selector: 'app-tuition-workspace',
   standalone: true,
-  imports: [TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucidePlus],
+  imports: [PaymentReceiptDownloadComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucidePlus, TuitionFeeWizardComponent, PaymentScheduleWorkspaceComponent],
   templateUrl: './tuition-workspace.component.html',
   styleUrl: './tuition-workspace.component.css'
 })
@@ -57,7 +60,7 @@ export class TuitionWorkspaceComponent implements OnInit {
   readonly students = input<Student[]>([]);
   readonly initialStudentId = input<string | null>(null);
   protected readonly availableClasses = computed(() => this.classes().filter((schoolClass) => schoolClass.enabled &&
-    schoolClass.establishmentId === this.establishmentId() && schoolClass.academicYearId === this.academicYearId()));
+    schoolClass.establishmentId === this.establishmentId()));
 
   protected readonly activeView = signal<FinanceView>('payments');
   protected readonly paymentMethods = signal<TuitionPaymentMethod[]>([]);
@@ -78,7 +81,7 @@ export class TuitionWorkspaceComponent implements OnInit {
 
   protected readonly fees = signal<TuitionFee[]>([]);
   protected readonly isLoadingFees = signal(true);
-  protected readonly isCreatingFee = signal(false);
+  protected readonly feeWizardOpen = signal(false);
   protected readonly applyingFeeId = signal<string | null>(null);
   protected readonly feesError = signal<string | null>(null);
 
@@ -98,24 +101,12 @@ export class TuitionWorkspaceComponent implements OnInit {
   protected readonly loadingReceiptId = signal<string | null>(null);
   protected readonly receiptError = signal<string | null>(null);
 
-  protected feeName = '';
-  protected readonly feeTypeId = signal('');
   protected feeTypeCode = '';
   protected feeTypeName = '';
   protected feeTypeEditName = '';
   protected newPaymentMethodCode = '';
   protected newPaymentMethodName = '';
   protected paymentMethodEditName = '';
-  protected feeAmount: number | null = null;
-  protected feeCurrency = 'XOF';
-  protected readonly currencyOptions = [
-    { code: 'XAF', label: 'Franc CFA d’Afrique centrale' },
-    { code: 'XOF', label: 'Franc CFA d’Afrique de l’Ouest' }
-  ] as const;
-  protected feeDueDate = '';
-  protected feeScope: FeeScope = 'ACADEMIC_YEAR';
-  protected feeSchoolClassIds: string[] = [];
-  protected feeStudentId = '';
   protected paymentAmount: number | null = null;
   protected paymentMethodCode = '';
   protected paymentReference = '';
@@ -125,7 +116,7 @@ export class TuitionWorkspaceComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const views: FinanceView[] = ['payments', 'fees', 'history', 'settings'];
+    const views: FinanceView[] = ['payments', 'installments', 'fees', 'history', 'settings'];
     this.activeView.set(views.find((view) => this.canView(view)) ?? 'settings');
     const studentId = this.initialStudentId();
     if (studentId && this.canView('history') && this.students().some((student) => student.id === studentId)) {
@@ -291,9 +282,6 @@ export class TuitionWorkspaceComponent implements OnInit {
     this.tuitionService.getTuitionFeeTypes(this.establishmentId()).subscribe({
       next: (feeTypes) => {
         this.feeTypes.set(feeTypes);
-        if (!feeTypes.some((feeType) => feeType.id === this.feeTypeId())) {
-          this.feeTypeId.set(feeTypes[0]?.id ?? '');
-        }
         this.isLoadingFeeTypes.set(false);
       },
       error: (error: unknown) => {
@@ -323,7 +311,6 @@ export class TuitionWorkspaceComponent implements OnInit {
       next: (feeType) => {
         this.feeTypeCode = '';
         this.feeTypeName = '';
-        this.feeTypeId.set(feeType.id);
         this.isSavingFeeType.set(false);
         this.successMessage.set(`Type de frais « ${feeType.name} » créé.`);
         this.loadFeeTypes();
@@ -336,6 +323,7 @@ export class TuitionWorkspaceComponent implements OnInit {
   }
 
   protected startRenamingFeeType(feeType: TuitionFeeType): void {
+    if (feeType.system) return;
     if (!this.access.hasPermission('can_tuition_fee_type_update', this.establishmentId())) return;
     this.editingFeeTypeId.set(feeType.id);
     this.feeTypeEditName = feeType.name;
@@ -343,6 +331,7 @@ export class TuitionWorkspaceComponent implements OnInit {
   }
 
   protected renameFeeType(feeType: TuitionFeeType): void {
+    if (feeType.system) return;
     if (!this.access.hasPermission('can_tuition_fee_type_update', this.establishmentId())) return;
     const name = this.feeTypeEditName.trim();
     if (!name || name.length > 100 || this.isRenamingFeeType()) {
@@ -372,6 +361,7 @@ export class TuitionWorkspaceComponent implements OnInit {
   }
 
   protected deactivateFeeType(feeType: TuitionFeeType): void {
+    if (feeType.system) return;
     if (!this.access.hasPermission('can_tuition_fee_type_delete', this.establishmentId())) return;
 
     if (this.deactivatingFeeTypeId()) return;
@@ -382,7 +372,6 @@ export class TuitionWorkspaceComponent implements OnInit {
     this.tuitionService.deactivateTuitionFeeType(this.establishmentId(), feeType.id).subscribe({
       next: () => {
         this.feeTypes.update((feeTypes) => feeTypes.filter((item) => item.id !== feeType.id));
-        if (this.feeTypeId() === feeType.id) this.feeTypeId.set(this.feeTypes()[0]?.id ?? '');
         this.deactivatingFeeTypeId.set(null);
         this.successMessage.set(`Type de frais « ${feeType.name} » désactivé.`);
       },
@@ -395,61 +384,16 @@ export class TuitionWorkspaceComponent implements OnInit {
     });
   }
 
-  protected createFee(): void {
-    if (!this.access.hasAllPermissions(['can_tuition_create', 'can_tuition_fee_type_read'], this.establishmentId())) return;
-    const name = this.feeName.trim();
-    const currency = this.feeCurrency;
-    const amount = Number(this.feeAmount);
-    if (!this.currencyOptions.some((option) => option.code === currency)) {
-      this.feesError.set('Choisissez une devise valide : XAF ou XOF.');
-      return;
-    }
-    if (!name || name.length > 120 || !this.feeTypeId() || !Number.isFinite(amount) || amount <= 0 ||
-        !this.feeDueDate || this.isCreatingFee()) {
-      this.feesError.set('Vérifiez le nom, le type, le montant positif et la date d’échéance.');
-      return;
-    }
-    if (this.feeScope === 'SCHOOL_CLASS' && (!this.feeSchoolClassIds.length ||
-        new Set(this.feeSchoolClassIds).size !== this.feeSchoolClassIds.length ||
-        this.feeSchoolClassIds.some((id) => !this.availableClasses().some((schoolClass) => schoolClass.id === id)))) {
-      this.feesError.set('Choisissez au moins une classe active de cette année, sans doublon.');
-      return;
-    }
-    if (this.feeScope === 'STUDENT' && !this.feeStudentId) {
-      this.feesError.set('Choisissez un élève pour ce frais.');
-      return;
-    }
+  protected onFeeCreated({ fee, chargesCreated }: FeeCreationResponse): void {
+    this.feeWizardOpen.set(false);
+    this.successMessage.set(`Frais « ${fee.name} » créé ; ${chargesCreated} créance(s) générée(s).`);
+    this.loadFees();
+    this.loadOutstandingCharges();
+  }
 
-    const request: CreateTuitionFeeRequest = {
-      name,
-      feeTypeId: this.feeTypeId(),
-      amount,
-      currency,
-      dueDate: this.feeDueDate,
-      ...(this.feeScope === 'SCHOOL_CLASS' ? { schoolClassIds: [...this.feeSchoolClassIds] } : {}),
-      ...(this.feeScope === 'STUDENT' ? { studentId: this.feeStudentId } : {})
-    };
-    this.isCreatingFee.set(true);
-    this.feesError.set(null);
-    this.successMessage.set(null);
-    this.tuitionService.createTuitionFee(this.establishmentId(), this.academicYearId(), request).subscribe({
-      next: ({ fee, chargesCreated }) => {
-        this.feeName = '';
-        this.feeAmount = null;
-        this.feeDueDate = '';
-        this.feeScope = 'ACADEMIC_YEAR';
-        this.feeSchoolClassIds = [];
-        this.feeStudentId = '';
-        this.isCreatingFee.set(false);
-        this.successMessage.set(`Frais « ${fee.name} » créé ; ${chargesCreated} créance(s) générée(s).`);
-        this.loadFees();
-        this.loadOutstandingCharges();
-      },
-      error: (error: unknown) => {
-        this.feesError.set(this.errorFor(error, 'Impossible de créer ce frais.'));
-        this.isCreatingFee.set(false);
-      }
-    });
+  protected onFeeTypeCreated(feeType: TuitionFeeType): void {
+    this.feeTypes.update((feeTypes) => [...feeTypes, feeType]);
+    this.successMessage.set(`Type de frais « ${feeType.name} » créé.`);
   }
 
   protected applyFee(fee: TuitionFee): void {
@@ -469,13 +413,6 @@ export class TuitionWorkspaceComponent implements OnInit {
         this.applyingFeeId.set(null);
       }
     });
-  }
-
-  protected toggleFeeClass(id: string, checked: boolean): void {
-    if (this.isCreatingFee() || !this.availableClasses().some((schoolClass) => schoolClass.id === id)) return;
-    this.feeSchoolClassIds = checked
-      ? [...new Set([...this.feeSchoolClassIds, id])]
-      : this.feeSchoolClassIds.filter((classId) => classId !== id);
   }
 
   protected loadOutstandingCharges(): void {
@@ -608,11 +545,7 @@ export class TuitionWorkspaceComponent implements OnInit {
   }
 
   protected formatAmount(amount: number, currency: string): string {
-    try {
-      return new Intl.NumberFormat('fr-FR', { style: 'currency', currency }).format(amount);
-    } catch {
-      return `${amount} ${currency}`;
-    }
+    return formatMoney(amount, currency);
   }
 
   private feeTypeErrorFor(error: unknown, fallback: string): string {

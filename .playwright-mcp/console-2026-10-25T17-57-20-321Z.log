@@ -1,0 +1,2 @@
+[     413ms] [LOG] Angular is running in development mode. @ http://localhost:4200/@fs/Users/franckyaj/developpement/saas/schoool/gestion_ecole_front/.angular/cache/20.3.40/gestion_ecole_front/vite/deps/chunk-YCPYSKLY.js?v=dd315aac:12038
+[    7597ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:8080/api/v1/login:0

@@ -1,11 +1,31 @@
+/** Cycle scolaire du Cameroun (`EstablishmentType` du contrat). */
+export type EstablishmentType =
+  | 'MATERNELLE'
+  | 'PRIMAIRE'
+  | 'COLLEGE'
+  | 'LYCEE'
+  | 'NURSERY'
+  | 'PRIMARY'
+  | 'SECONDARY'
+  | 'HIGH_SCHOOL';
+
+/** Sous-système déduit des cycles par le serveur ; jamais envoyé. */
+export type EducationSubsystem = 'FRANCOPHONE' | 'ANGLOPHONE';
+
 export interface Establishment {
   id: string;
   code: string;
   name: string;
+  /** Vide pour un établissement créé avant l'introduction des cycles. */
+  types: EstablishmentType[];
+  subsystems: EducationSubsystem[];
   enabled: boolean;
   createdAt: string;
   updatedAt: string;
 }
+
+/** PATCH : chaque champ absent reste inchangé ; `types` remplace l'ensemble des cycles. */
+export type UpdateEstablishmentRequest = Partial<Pick<Establishment, 'code' | 'name' | 'types'>>;
 
 export interface EstablishmentAdministratorRequest {
   employeeNumber: string;
@@ -17,6 +37,8 @@ export interface EstablishmentAdministratorRequest {
 export interface OnboardEstablishmentRequest {
   code: string;
   name: string;
+  /** Au moins un cycle. */
+  types: EstablishmentType[];
   administrator: EstablishmentAdministratorRequest;
 }
 

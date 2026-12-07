@@ -1,0 +1,5 @@
+<section class="section section-body mb-5" aria-label="Rappels de paiement des enfants">
+  <h2 class="section-title">Échéances et rappels de paiement</h2>
+  @if(error()){<p class="form-error" role="alert">{{ error() }}</p><button class="btn btn-secondary" type="button" (click)="load()">Réessayer</button>}
+  <ul class="divide-y divide-line-soft text-sm">@for(alert of alerts();track alert.id){<li class="py-3"><p class="font-semibold">{{ alert.name }} · {{ alert.kind==='OVERDUE' ? 'Retard de paiement' : 'Échéance à venir' }}</p><p>{{ alert.message }}</p><p class="text-xs text-ink-4">{{ alert.createdAt | date:'dd/MM/yyyy' }}</p></li>}@empty{<li class="state-empty">Aucun rappel de paiement enregistré.</li>}</ul>
+</section>

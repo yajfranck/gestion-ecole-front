@@ -25,7 +25,7 @@ describe('AcademicYearClassesComponent', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(AcademicYearClassesComponent);
     fixture.detectChanges();
-    http.expectOne(`${base}/school-years/year-1/classes`).flush([]);
+    http.expectOne(`${base}/classes?academicYearId=year-1`).flush([]);
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent;

@@ -1,29 +1,29 @@
 @if (isLoading()) {
-  <p class="text-sm text-[#849087]" aria-label="Chargement de la fiche élève">Chargement…</p>
+  <p class="text-sm text-ink-4" aria-label="Chargement de la fiche élève">Chargement…</p>
 } @else if (loadError()) {
-  <div role="alert"><p class="text-sm text-[#8a3e2d]">{{ loadError() }}</p><button class="mt-1 text-sm font-semibold text-[#47745d] underline" type="button" (click)="load()">Réessayer</button></div>
+  <div role="alert"><p class="text-sm text-danger">{{ loadError() }}</p><button class="mt-1 text-sm font-semibold text-brand-500 underline" type="button" (click)="load()">Réessayer</button></div>
 } @else {
   @if (!embedded() && student(); as current) {
     <dl class="mb-4 grid gap-3 text-sm sm:grid-cols-3">
-      <div><dt class="text-xs font-semibold uppercase tracking-wide text-[#78847b]">Numéro</dt><dd class="mt-1 font-mono text-[#35473b]">{{ current.studentNumber }}</dd></div>
-      <div><dt class="text-xs font-semibold uppercase tracking-wide text-[#78847b]">Élève</dt><dd class="mt-1 text-[#35473b]">{{ current.firstName }} {{ current.lastName }}</dd></div>
-      <div><dt class="text-xs font-semibold uppercase tracking-wide text-[#78847b]">État</dt><dd class="mt-1 text-[#35473b]">{{ current.enabled ? 'Actif' : 'Archivé' }}</dd></div>
+      <div><dt class="meta-label">Numéro</dt><dd class="mt-1 font-mono text-ink-2">{{ current.studentNumber }}</dd></div>
+      <div><dt class="meta-label">Élève</dt><dd class="mt-1 text-ink-2">{{ current.firstName }} {{ current.lastName }}</dd></div>
+      <div><dt class="meta-label">État</dt><dd class="mt-1 text-ink-2">{{ current.enabled ? 'Actif' : 'Archivé' }}</dd></div>
     </dl>
   }
   @if (embedded() && !readOnly()) {
     <app-guardian-form [guardians]="guardians()" [initialValues]="initialValues()" [disabled]="isLinking() || !!unlinkingId()" [canLink]="access.hasPermission('can_guardian_link', establishmentId())" [canUnlink]="access.hasPermission('can_guardian_unlink', establishmentId())" [embedded]="true" (submitted)="link($event)" (removeRequested)="unlink($event)" (draftsChanged)="draftsChanged.emit()" />
   } @else {
-    <h4 class="text-sm font-semibold text-[#35473b]">Renseignement tuteur(s)</h4>
+    <h4 class="text-sm font-semibold text-ink-2">Renseignement tuteur(s)</h4>
     @if (access.hasPermission('can_guardian_read', establishmentId())) {
-      <ul class="mt-2 divide-y divide-[#edf0ec] rounded-lg border border-[#e1e7e0] bg-white">
-        @for (guardian of guardians(); track guardian.id) { <li class="flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-sm"><span class="text-[#35473b]">{{ guardian.firstName }} {{ guardian.lastName }}<span class="ml-2 text-xs text-[#78837b]">{{ guardian.email }}</span></span></li> }
-        @empty { <li class="px-3 py-3 text-sm text-[#69756d]">Aucun tuteur renseigné.</li> }
+      <ul class="mt-2 divide-y divide-line-soft rounded-lg border border-line bg-white">
+        @for (guardian of guardians(); track guardian.id) { <li class="flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-sm"><span class="text-ink-2">{{ guardian.firstName }} {{ guardian.lastName }}<span class="ml-2 text-xs text-ink-4">{{ guardian.email }}</span></span></li> }
+        @empty { <li class="px-3 py-3 text-sm text-ink-4">Aucun tuteur renseigné.</li> }
       </ul>
     }
     @if (!readOnly()) {
       <app-form-modal title="Renseignement tuteur(s)" [busy]="isLinking() || !!unlinkingId()" *appPermission="'can_guardian_link'" [completed]="successMessage()" (opened)="successMessage.set(null); actionError.set(null)"><ng-template><div class="p-5 sm:p-6"><app-guardian-form [guardians]="guardians()" [initialValues]="initialValues()" [disabled]="isLinking() || !!unlinkingId()" [canLink]="access.hasPermission('can_guardian_link', establishmentId())" [canUnlink]="access.hasPermission('can_guardian_unlink', establishmentId())" (submitted)="link($event)" (removeRequested)="unlink($event)" (draftsChanged)="draftsChanged.emit()" />@if (actionError()) { <p class="form-error mt-4" role="alert">{{ actionError() }}</p> }</div></ng-template></app-form-modal>
     }
   }
-  @if (!access.hasPermission('can_guardian_read', establishmentId())) { <p class="mt-2 text-sm text-[#69756d]">Votre compte ne permet pas de consulter les tuteurs de cet élève.</p> }
+  @if (!access.hasPermission('can_guardian_read', establishmentId())) { <p class="mt-2 text-sm text-ink-4">Votre compte ne permet pas de consulter les tuteurs de cet élève.</p> }
   @if (embedded() && actionError()) { <p class="form-error mt-4" role="alert">{{ actionError() }}</p> }
 }

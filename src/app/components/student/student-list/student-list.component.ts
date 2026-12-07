@@ -31,7 +31,9 @@ export class StudentListComponent {
     this.route.queryParamMap ?? of(this.route.snapshot.queryParamMap)
   ]));
   protected readonly establishmentId = signal('');
+  protected readonly pageSize = 20;
   protected readonly students = signal<Student[]>([]);
+  protected readonly pageInfo = signal({ page: 0, first: true, last: true, totalElements: 0, totalPages: 0 });
   protected readonly isLoading = signal(true);
   protected readonly loadError = signal<string | null>(null);
   protected readonly searchTerm = signal('');
@@ -57,23 +59,33 @@ export class StudentListComponent {
     });
   }
 
-  protected load(): void {
+  protected load(page = 0): void {
     const version = ++this.revision;
     this.request?.unsubscribe();
     this.isLoading.set(true);
     this.loadError.set(null);
     if (!this.access.hasPermission('can_student_read', this.establishmentId())) { this.isLoading.set(false); return; }
-    this.request = this.api.getStudents(this.establishmentId()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: students => {
+    this.request = this.api.getStudents(this.establishmentId(), page, this.pageSize).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: result => {
         if (version !== this.revision) return;
-        this.students.set(students.filter(student => student.enabled && student.establishmentId === this.establishmentId()));
+        this.students.set(result.content.filter(student => student.enabled && student.establishmentId === this.establishmentId()));
+        this.pageInfo.set({ page: result.page, first: result.first, last: result.last, totalElements: result.totalElements, totalPages: result.totalPages });
         this.isLoading.set(false);
-        if (this.requestedStudentId) {
-          this.selectedStudent.set(this.students().find(student => student.id === this.requestedStudentId) ?? null);
-          this.requestedStudentId = null;
-        }
+        this.openRequestedStudent(version);
       },
       error: error => { if (version === this.revision) { this.loadError.set(apiError(error)); this.isLoading.set(false); } }
+    });
+  }
+
+  private openRequestedStudent(version: number): void {
+    const studentId = this.requestedStudentId;
+    if (!studentId) return;
+    this.requestedStudentId = null;
+    const listed = this.students().find(student => student.id === studentId);
+    if (listed) { this.selectedStudent.set(listed); return; }
+    this.api.getStudent(this.establishmentId(), studentId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: student => { if (version === this.revision) this.selectedStudent.set(student); },
+      error: () => undefined
     });
   }
 

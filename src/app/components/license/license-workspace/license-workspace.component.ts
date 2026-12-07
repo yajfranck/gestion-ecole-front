@@ -64,7 +64,7 @@ export class LicenseWorkspaceComponent implements OnInit {
       this.establishment.set(null);
       if (!id) throw new Error('Établissement introuvable.');
       if (!this.access.has('can_establishment_read')) {
-        this.establishment.set({ id, name: 'Établissement', code: '', enabled: true, createdAt: '', updatedAt: '' });
+        this.establishment.set({ id, name: 'Établissement', code: '', types: [], subsystems: [], enabled: true, createdAt: '', updatedAt: '' });
         this.context.selectEstablishment({ id, name: 'Établissement' });
         return of(null);
       }

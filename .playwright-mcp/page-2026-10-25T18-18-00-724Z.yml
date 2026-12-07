@@ -1,0 +1,143 @@
+- generic [ref=f1e26]:
+  - generic [ref=f1e29]:
+    - complementary [ref=f1e30]:
+      - link "GE Gestion École École Primaire Les Bâtisseurs de Kisangani 2026-2027" [ref=f1e31] [cursor=pointer]:
+        - /url: /establishments
+        - generic [ref=f1e32]: GE
+        - generic [ref=f1e33]:
+          - generic [ref=f1e34]: Gestion École
+          - generic "École Primaire Les Bâtisseurs de Kisangani" [ref=f1e35]
+          - generic [ref=f1e36]: 2026-2027
+      - navigation "Navigation principale" [ref=f1e37]:
+        - region "Navigation générale" [ref=f1e38]:
+          - paragraph [ref=f1e39]: Espace de travail
+          - link "Établissements" [ref=f1e40] [cursor=pointer]:
+            - /url: /establishments
+        - region "Établissement" [ref=f1e44]:
+          - paragraph [ref=f1e45]: Établissement
+          - link "Configuration" [ref=f1e46] [cursor=pointer]:
+            - /url: /establishments/133b4f5b-406b-4f90-a6d7-71c76aefb869
+        - region "Plateforme" [ref=f1e47]:
+          - link "Catalogue des permissions" [ref=f1e48] [cursor=pointer]:
+            - /url: /platform/permissions
+        - region "Compte" [ref=f1e49]:
+          - paragraph [ref=f1e50]: Compte
+          - link "Mon profil" [ref=f1e51] [cursor=pointer]:
+            - /url: /account/profile
+          - link "Mot de passe" [ref=f1e52] [cursor=pointer]:
+            - /url: /account/password
+    - generic [ref=f1e53]:
+      - banner [ref=f1e54]:
+        - navigation "Navigation de l’établissement" [ref=f1e57]:
+          - button "Navigation" [ref=f1e58]
+        - button "Se déconnecter" [ref=f1e63]:
+          - generic [ref=f1e66]: Déconnexion
+      - main [ref=f1e1]:
+        - generic [ref=f1e3]:
+          - navigation "Fil d’Ariane" [ref=f1e4]:
+            - link "Établissements" [ref=f1e5] [cursor=pointer]:
+              - /url: /establishments
+            - text: /École Primaire Les Bâtisseurs de Kisangani
+          - heading "École Primaire Les Bâtisseurs de Kisangani" [level=1] [ref=f1e6]
+          - generic [ref=f1e8]:
+            - heading "Année scolaire 2026-2027" [level=2] [ref=f1e9]
+            - region [ref=f1e12]:
+              - generic [ref=f1e13]:
+                - generic [ref=f1e14]:
+                  - paragraph [ref=f1e15]: École Primaire Les Bâtisseurs de Kisangani
+                  - heading "Gestion des classes" [level=2] [ref=f1e16]
+                  - paragraph [ref=f1e17]: 2026-2027 · Organisez les classes, leurs salles et leurs effectifs.
+                - button "Nouvelle classe" [active] [ref=f1e18]:
+                  - generic [aria-hidden] [ref=f1e19]: +
+                  - text: Nouvelle classe
+              - region "Liste des classes" [ref=f1e174]:
+                - generic [ref=f1e175]:
+                  - generic [ref=f1e176]:
+                    - generic [ref=f1e177]:
+                      - generic [ref=f1e178]: Rechercher une classe
+                      - searchbox "Rechercher une classe" [ref=f1e179]
+                    - generic [ref=f1e180]:
+                      - generic [ref=f1e181]: Série
+                      - combobox "Série" [ref=f1e182]:
+                        - option "Toutes les séries" [selected]
+                        - option "Générale"
+                  - generic [ref=f1e183]:
+                    - button "Actualiser les indicateurs" [ref=f1e184]
+                    - paragraph [ref=f1e185]: 5 classes
+                - table [ref=f1e187]:
+                  - rowgroup [ref=f1e188]:
+                    - row [ref=f1e189]:
+                      - columnheader "Classe" [ref=f1e190]
+                      - columnheader "Code" [ref=f1e191]
+                      - columnheader "Série" [ref=f1e192]
+                      - columnheader "Élèves inscrits" [ref=f1e193]
+                      - columnheader "Salles actives" [ref=f1e194]
+                      - columnheader "Places restantes" [ref=f1e195]
+                      - columnheader "Actions" [ref=f1e196]
+                  - rowgroup [ref=f1e197]:
+                    - row [ref=f1e198]:
+                      - rowheader "Cours Moyen 1re année" [ref=f1e199]
+                      - cell "CM1" [ref=f1e200]
+                      - cell "Générale" [ref=f1e201]
+                      - cell "0" [ref=f1e202]
+                      - cell "0" [ref=f1e203]
+                      - cell "0 sur 0 places Aucune salle" [ref=f1e204]:
+                        - text: "0"
+                        - generic [ref=f1e205]: sur 0 places
+                        - generic [ref=f1e206]: Aucune salle
+                      - cell [ref=f1e207]:
+                        - button "Actions de Cours Moyen 1re année" [ref=f1e210]: Actions
+                    - row [ref=f1e213]:
+                      - rowheader "Cours Moyen 2e année" [ref=f1e214]
+                      - cell "CM2" [ref=f1e215]
+                      - cell "Générale" [ref=f1e216]
+                      - cell "0" [ref=f1e217]
+                      - cell "0" [ref=f1e218]
+                      - cell "0 sur 0 places Aucune salle" [ref=f1e219]:
+                        - text: "0"
+                        - generic [ref=f1e220]: sur 0 places
+                        - generic [ref=f1e221]: Aucune salle
+                      - cell [ref=f1e222]:
+                        - button "Actions de Cours Moyen 2e année" [ref=f1e225]: Actions
+                    - row [ref=f1e228]:
+                      - rowheader "Cours Préparatoire" [ref=f1e229]
+                      - cell "CP" [ref=f1e230]
+                      - cell "Générale" [ref=f1e231]
+                      - cell "0" [ref=f1e232]
+                      - cell "0" [ref=f1e233]
+                      - cell "0 sur 0 places Aucune salle" [ref=f1e234]:
+                        - text: "0"
+                        - generic [ref=f1e235]: sur 0 places
+                        - generic [ref=f1e236]: Aucune salle
+                      - cell [ref=f1e237]:
+                        - button "Actions de Cours Préparatoire" [ref=f1e240]: Actions
+                    - row [ref=f1e243]:
+                      - rowheader "Cours Élémentaire 1re année" [ref=f1e244]
+                      - cell "CE1" [ref=f1e245]
+                      - cell "Générale" [ref=f1e246]
+                      - cell "0" [ref=f1e247]
+                      - cell "0" [ref=f1e248]
+                      - cell "0 sur 0 places Aucune salle" [ref=f1e249]:
+                        - text: "0"
+                        - generic [ref=f1e250]: sur 0 places
+                        - generic [ref=f1e251]: Aucune salle
+                      - cell [ref=f1e252]:
+                        - button "Actions de Cours Élémentaire 1re année" [ref=f1e255]: Actions
+                    - row [ref=f1e258]:
+                      - rowheader "Cours Élémentaire 2e année" [ref=f1e259]
+                      - cell "CE2" [ref=f1e260]
+                      - cell "Générale" [ref=f1e261]
+                      - cell "0" [ref=f1e262]
+                      - cell "0" [ref=f1e263]
+                      - cell "0 sur 0 places Aucune salle" [ref=f1e264]:
+                        - text: "0"
+                        - generic [ref=f1e265]: sur 0 places
+                        - generic [ref=f1e266]: Aucune salle
+                      - cell [ref=f1e267]:
+                        - button "Actions de Cours Élémentaire 2e année" [ref=f1e270]: Actions
+  - region "Notifications" [ref=f1e273]:
+    - status [ref=f1e275]:
+      - generic [ref=f1e280]:
+        - paragraph [ref=f1e281]: Succès
+        - paragraph [ref=f1e282]: 5 classes ont été créées. Ajoutez leurs salles depuis le bouton Salles.
+      - 'button "Fermer la notification : Succès" [ref=f1e283]'

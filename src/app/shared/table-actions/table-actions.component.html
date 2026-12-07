@@ -1,5 +1,5 @@
 @if (actions().length) {
-<button #trigger class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-[#dfe5de] bg-white px-3 text-xs font-semibold text-[#35473b] transition hover:bg-[#f5f8f4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#47745d]"
+<button #trigger class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-ink-2 transition hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
   type="button" aria-haspopup="menu" [attr.aria-label]="label()" [attr.aria-expanded]="expanded()" [attr.aria-controls]="menuId"
   (click)="toggle()" (keydown)="triggerKeydown($event)">
   Actions
@@ -7,7 +7,7 @@
 </button>
 }
 <div #menu [id]="menuId" popover="auto" role="menu" [attr.aria-label]="label()"
-  class="table-actions-menu fixed inset-auto m-0 overflow-y-auto rounded-xl border border-[#dfe5de] bg-white p-1.5 text-left shadow-lg"
+  class="table-actions-menu fixed inset-auto m-0 overflow-y-auto rounded-xl border border-line bg-white p-1.5 text-left shadow-lg"
   (beforetoggle)="onToggle($event)" (click)="select($event)" (keydown)="menuKeydown($event)">
   <ng-content />
 </div>

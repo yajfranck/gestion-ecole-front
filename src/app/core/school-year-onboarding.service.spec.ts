@@ -14,6 +14,8 @@ const school: Establishment = {
   id: 'school',
   code: 'ECOLE-001',
   name: 'École Les Acacias',
+  types: ['PRIMAIRE'],
+  subsystems: ['FRANCOPHONE'],
   enabled: true,
   createdAt: '',
   updatedAt: '',

@@ -108,7 +108,7 @@ export class AttendanceSheetComponent implements OnInit, OnDestroy {
     this.loading.set(true);
     this.request = this.years.getClasses(year.establishmentId, year.id).subscribe({
       next: (classes) => {
-        this.classes.set(classes.filter((item) => item.establishmentId === year.establishmentId && item.academicYearId === year.id && item.enabled));
+        this.classes.set(classes.filter((item) => item.establishmentId === year.establishmentId && item.enabled));
         this.loading.set(false);
       },
       error: (error: unknown) => this.fail(error)

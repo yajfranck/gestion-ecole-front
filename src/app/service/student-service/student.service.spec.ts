@@ -15,9 +15,30 @@ describe('StudentService', () => {
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => http.verify());
-  it('lists and creates students within an establishment', () => {
-    service.getStudents('school-1').subscribe();
-    http.expectOne(url).flush([]);
+  const page = (content: unknown[], pageNumber: number, last: boolean) =>
+    ({ content, page: pageNumber, first: pageNumber === 0, last, totalElements: 3, totalPages: 2 });
+
+  it('requests a page of students', () => {
+    let result: unknown;
+    service.getStudents('school-1', 1, 2).subscribe(value => result = value);
+    const request = http.expectOne(r => r.url === url);
+    expect(request.request.params.get('page')).toBe('1');
+    expect(request.request.params.get('size')).toBe('2');
+    request.flush(page([], 1, true));
+    expect((result as { last: boolean }).last).toBeTrue();
+  });
+
+  it('loads every page of students', () => {
+    let students: unknown[] = [];
+    service.getAllStudents('school-1').subscribe(value => students = value);
+    const first = http.expectOne(r => r.url === url && r.params.get('page') === '0');
+    expect(first.request.params.get('size')).toBe('100');
+    first.flush(page([{ id: 'a' }, { id: 'b' }], 0, false));
+    http.expectOne(r => r.url === url && r.params.get('page') === '1').flush(page([{ id: 'c' }], 1, true));
+    expect(students.length).toBe(3);
+  });
+
+  it('creates students within an establishment', () => {
     service.createStudent('school-1', { firstName: 'Ada', lastName: 'Lovelace' }).subscribe();
     const request = http.expectOne(url);
     expect(request.request.method).toBe('POST');

@@ -1,5 +1,5 @@
 <section class="page">
-  <header class="page-header"><div><a class="text-sm text-[#244a37] underline" routerLink="/parent/children">Mes enfants</a><h1 class="page-heading">{{ child() ? child()!.firstName + ' ' + child()!.lastName : 'Dossier enfant' }}</h1></div></header>
+  <header class="page-header"><div><a class="text-sm text-brand-700 underline" routerLink="/parent/children">Mes enfants</a><h1 class="page-heading">{{ child() ? child()!.firstName + ' ' + child()!.lastName : 'Dossier enfant' }}</h1></div></header>
   @if (loading()) { <p class="state-loading" role="status">Chargement du dossier…</p> }
   @if (error()) { <p class="state-error" role="alert">{{ error() }}</p> }
   @if (child()) {
@@ -27,7 +27,7 @@
     }
   }
   @if (child() && selectedYearId()) {
-    @if (summary(); as school) { <p class="mt-4 text-sm text-[#69756d]">{{ school.establishmentName }} · {{ school.academicYearName }} · {{ school.schoolClassName }}</p> }
+    @if (summary(); as school) { <p class="mt-4 text-sm text-ink-4">{{ school.establishmentName }} · {{ school.academicYearName }} · {{ school.schoolClassName }}</p> }
     <div class="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Dossier de l’enfant">
       <button class="btn btn-secondary" role="tab" [attr.aria-selected]="tab() === 'summary'" (click)="open('summary')">Synthèse</button>
       <button class="btn btn-secondary" role="tab" [attr.aria-selected]="tab() === 'fees'" (click)="open('fees')">Frais et paiements</button>

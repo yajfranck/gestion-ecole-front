@@ -1,0 +1,365 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { providePermissionFixture } from '../../../testing/permission-fixture';
+import type { TuitionFeeScope } from '../../../models/tuition/tuition.model';
+import { TuitionFeeWizardComponent } from './tuition-fee-wizard.component';
+
+const TYPE = { id: 'fee-type-1', establishmentId: 'school-1', code: 'TUITION', name: 'Scolarité', enabled: true, createdAt: '', updatedAt: '' };
+const CLASSES = ['class-1', 'class-2'].map((id, index) => ({
+  id, establishmentId: 'school-1', academicYearId: 'year-1', code: `P${index + 1}`, name: `Classe ${index + 1}`, enabled: true,
+  classroomCount: 1, totalCapacity: 40, enrolledStudentCount: 30 + index * 2
+}));
+const STUDENT = { id: 'student-1', establishmentId: 'school-1', studentNumber: 'STU-1', firstName: 'Ada', lastName: 'Lovelace', enabled: true };
+
+describe('TuitionFeeWizardComponent', () => {
+  function create(permissions = ['can_tuition_create', 'can_tuition_fee_type_read', 'can_tuition_fee_type_create'], types = [TYPE, { ...TYPE, id: 'fee-type-2', code: 'CANTEEN', name: 'Cantine' }]) {
+    TestBed.configureTestingModule({
+      imports: [TuitionFeeWizardComponent],
+      providers: [providePermissionFixture(permissions), provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting()]
+    });
+    const fixture = TestBed.createComponent(TuitionFeeWizardComponent);
+    fixture.componentRef.setInput('establishmentId', 'school-1');
+    fixture.componentRef.setInput('academicYearId', 'year-1');
+    fixture.componentRef.setInput('academicYearStartsOn', '2026-09-01');
+    fixture.componentRef.setInput('academicYearEndsOn', '2027-06-30');
+    fixture.componentRef.setInput('classes', CLASSES);
+    fixture.componentRef.setInput('students', [STUDENT]);
+    fixture.componentRef.setInput('feeTypes', types);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    const component = fixture.componentInstance;
+    const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+    const fill = (overrides: { scope?: TuitionFeeScope } = {}) => {
+      component['name'].set('Scolarité T1');
+      component['feeTypeId'].set('fee-type-1');
+      component['amount'].set(125000);
+      component['paymentDraft'].update(draft => ({ ...draft, dueDate: '2026-10-31' }));
+      if (overrides.scope) component['scope'].set(overrides.scope);
+      fixture.detectChanges();
+    };
+    return { fixture, http, component, text, fill };
+  }
+
+  it('commence à l’étape 1 et bloque la progression tant que le nom et le type manquent', () => {
+    const { fixture, component, text } = create();
+    expect(text()).toContain('Étape 1');
+    component['next']();
+    expect(component['step']()).toBe(1);
+    component['name'].set('Scolarité T1');
+    component['next']();
+    expect(component['step']()).toBe(1);
+    component['feeTypeId'].set('fee-type-1');
+    component['amount'].set(125000);
+    component['next']();
+    fixture.detectChanges();
+    expect(component['step']()).toBe(2);
+    expect(text()).toContain('Étape 2');
+  });
+
+  it('présélectionne l’unique type de frais actif', () => {
+    const { component } = create(undefined, [TYPE]);
+    expect(component['feeTypeId']()).toBe('fee-type-1');
+  });
+
+  it('valide le tarif à la première étape et les dates à la deuxième', () => {
+    const { component, fill } = create();
+    fill();
+    for (const amount of [null, 0, -5, 1.234]) {
+      component['amount'].set(amount);
+      expect(component['isValid'](1)).withContext(String(amount)).toBeFalse();
+    }
+    component['amount'].set(125000);
+    component['paymentDraft'].update(draft => ({ ...draft, dueDate: '2026-08-31' }));
+    expect(component['isValid'](2)).toBeFalse();
+    component['paymentDraft'].update(draft => ({ ...draft, dueDate: '2027-07-01' }));
+    expect(component['isValid'](2)).toBeFalse();
+    component['paymentDraft'].update(draft => ({ ...draft, dueDate: '2026-10-31' }));
+    expect(component['isValid'](2)).toBeTrue();
+    component['currency'].set('EUR');
+    expect(component['isValid'](1)).toBeFalse();
+  });
+
+  it('propose uniquement XAF et XOF, XOF par défaut', () => {
+    const { fixture, component } = create();
+    fixture.detectChanges();
+    expect(component['currency']()).toBe('XOF');
+    expect(component['currencyOptions'].map((option: { code: string }) => option.code)).toEqual(['XAF', 'XOF']);
+  });
+
+  it('ne permet pas d’atteindre une étape non validée depuis le stepper', () => {
+    const { component } = create();
+    component['goTo'](3);
+    expect(component['step']()).toBe(1);
+    expect(component['steps']().map(step => step.disabled)).toEqual([false, true, true]);
+  });
+
+  describe('impact estimé', () => {
+    it('somme les élèves de toutes les classes pour la portée annuelle', () => {
+      const { component, fill } = create();
+      fill();
+      expect(component['impactStudents']()).toBe(62);
+      expect(component['impactTotal']()).toBe(62 * 125000);
+    });
+
+    it('somme uniquement les classes cochées', () => {
+      const { fixture, component, fill } = create();
+      fill({ scope: 'SCHOOL_CLASS' });
+      component['step'].set(1);
+      fixture.detectChanges();
+      const boxes = fixture.nativeElement.querySelectorAll('input[type="checkbox"]') as NodeListOf<HTMLInputElement>;
+      expect(boxes.length).toBe(2);
+      boxes[1].click();
+      expect(component['impactStudents']()).toBe(32);
+      boxes[0].click();
+      expect(component['impactStudents']()).toBe(62);
+      boxes[0].click();
+      expect(component['selectedClassIds']()).toEqual(['class-2']);
+    });
+
+    it('compte un seul élève pour un frais individuel', () => {
+      const { component, fill } = create();
+      fill({ scope: 'STUDENT' });
+      expect(component['impactStudents']()).toBe(0);
+      component['studentId'].set('student-1');
+      expect(component['impactStudents']()).toBe(1);
+    });
+  });
+
+  describe('portée', () => {
+    it('exige au moins une classe valide pour la portée par classes', () => {
+      const { component, fill } = create();
+      fill({ scope: 'SCHOOL_CLASS' });
+      expect(component['isValid'](1)).toBeFalse();
+      component['selectedClassIds'].set(['unknown']);
+      expect(component['isValid'](1)).toBeFalse();
+      component['selectedClassIds'].set(['class-1']);
+      expect(component['isValid'](1)).toBeTrue();
+    });
+
+    it('exige un élève pour la portée individuelle', () => {
+      const { component, fill } = create();
+      fill({ scope: 'STUDENT' });
+      expect(component['isValid'](1)).toBeFalse();
+      component['studentId'].set('student-1');
+      expect(component['isValid'](1)).toBeTrue();
+    });
+
+    it('permet de tout sélectionner puis de tout désélectionner', () => {
+      const { component } = create();
+      component['toggleAllClasses']();
+      expect(component['selectedClassIds']()).toEqual(['class-1', 'class-2']);
+      component['toggleAllClasses']();
+      expect(component['selectedClassIds']()).toEqual([]);
+    });
+  });
+
+  describe('création', () => {
+    function reachSummary(scope: TuitionFeeScope) {
+      const context = create();
+      context.fill({ scope });
+      if (scope === 'SCHOOL_CLASS') context.component['selectedClassIds'].set(['class-1', 'class-2']);
+      if (scope === 'STUDENT') context.component['studentId'].set('student-1');
+      context.component['goTo'](3);
+      context.fixture.detectChanges();
+      return context;
+    }
+
+    it('affiche le récapitulatif et l’avertissement d’irréversibilité', () => {
+      const { text } = reachSummary('SCHOOL_CLASS');
+      expect(text()).toContain('Scolarité T1');
+      expect(text()).toContain('Classe 1, Classe 2 (2 classes)');
+      expect(text()).toContain('Un frais ne peut plus être modifié');
+    });
+
+    it('envoie un seul frais pour plusieurs classes avec schoolClassIds', () => {
+      const { http, component, fixture } = reachSummary('SCHOOL_CLASS');
+      let created: unknown;
+      fixture.componentInstance.created.subscribe(result => created = result);
+      component['submit']();
+      const request = http.expectOne(item => item.method === 'POST' && item.url.endsWith('/school-years/year-1/tuition-fees'));
+      expect(request.request.body).toEqual({ name: 'Scolarité T1', feeTypeId: 'fee-type-1', amount: 125000, currency: 'XOF', dueDate: '2026-10-31', schoolClassIds: ['class-1', 'class-2'] });
+      request.flush({ fee: { name: 'Scolarité T1' }, chargesCreated: 62 });
+      expect(created).toEqual({ fee: { name: 'Scolarité T1' }, chargesCreated: 62 } as never);
+      expect(component['isSaving']()).toBeFalse();
+    });
+
+    it('omet les champs de classes pour la portée annuelle', () => {
+      const { http, component } = reachSummary('ACADEMIC_YEAR');
+      component['selectedClassIds'].set(['class-1']);
+      component['submit']();
+      const request = http.expectOne(item => item.method === 'POST');
+      expect(request.request.body.schoolClassIds).toBeUndefined();
+      expect(request.request.body.schoolClassId).toBeUndefined();
+      expect(request.request.body.studentId).toBeUndefined();
+      request.flush({ fee: { name: 'x' }, chargesCreated: 0 });
+    });
+
+    it('envoie studentId pour un frais individuel et XAF si choisie', () => {
+      const { http, component } = reachSummary('STUDENT');
+      component['currency'].set('XAF');
+      component['submit']();
+      const request = http.expectOne(item => item.method === 'POST');
+      expect(request.request.body.studentId).toBe('student-1');
+      expect(request.request.body.schoolClassIds).toBeUndefined();
+      expect(request.request.body.currency).toBe('XAF');
+      request.flush({ fee: { name: 'x' }, chargesCreated: 1 });
+    });
+
+    it('revient à l’étape 1 et conserve la saisie après un conflit de nom', () => {
+      const { http, component } = reachSummary('SCHOOL_CLASS');
+      component['submit']();
+      http.expectOne(item => item.method === 'POST').flush(null, { status: 409, statusText: 'Conflict' });
+      expect(component['step']()).toBe(1);
+      expect(component['error']()).toContain('même nom');
+      expect(component['name']()).toBe('Scolarité T1');
+      expect(component['selectedClassIds']()).toEqual(['class-1', 'class-2']);
+      expect(component['isSaving']()).toBeFalse();
+    });
+
+    it('n’appelle pas l’API si une étape est invalide ou sans permission de création', () => {
+      const invalid = create();
+      invalid.component['submit']();
+      expect(invalid.component['isSaving']()).toBeFalse();
+      invalid.http.expectNone(item => item.method === 'POST');
+
+      TestBed.resetTestingModule();
+      const forbidden = create(['can_tuition_fee_type_read']);
+      forbidden.fill();
+      forbidden.component['submit']();
+      expect(forbidden.component['isSaving']()).toBeFalse();
+      forbidden.http.expectNone(item => item.method === 'POST');
+    });
+  });
+
+  describe('règlement intégré', () => {
+    it('transmet le tarif et les règles dans une seule requête sans créer de modalité séparée', () => {
+      const { component, fill, http, fixture, text } = create(['can_tuition_create', 'can_tuition_fee_type_read', 'can_payment_plan_create']);
+      fill({ scope: 'SCHOOL_CLASS' });
+      component['selectedClassIds'].set(['class-1', 'class-2']);
+      component['paymentDraft'].update(draft => ({ ...draft, mode: 'INSTALLMENTS', deposit: 25000, depositRequired: true,
+        items: [
+          { id: 1, label: 'Premier solde', value: 50000, percentage: false, dueDate: '2027-01-15', requiredAtEnrollment: false },
+          { id: 2, label: 'Dernier solde', value: 50000, percentage: false, dueDate: '2027-06-30', requiredAtEnrollment: false },
+        ] }));
+      component['goTo'](3);
+      fixture.detectChanges();
+      expect(text()).toContain('Calendrier des versements par élève');
+      expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(3);
+      expect(component['paymentPreview']().total).toBe(125000);
+      let emitted = 0;
+      fixture.componentInstance.created.subscribe(() => emitted++);
+      component['submit']();
+      component['submit']();
+      const request = http.expectOne(item => item.method === 'POST');
+      expect(request.request.url).toContain('/tuition-fees');
+      expect(request.request.body.dueDate).toBe('2027-06-30');
+      expect(request.request.body.schoolClassIds).toEqual(['class-1', 'class-2']);
+      expect(request.request.body.paymentTerms.mode).toBe('INSTALLMENTS');
+      expect(request.request.body.paymentTerms.deposit).toEqual({ amount: 25000 });
+      expect(request.request.body.paymentTerms.installments.length).toBe(2);
+      expect(emitted).toBe(0);
+      request.flush({ fee: { id: 'fee', name: 'Scolarité T1' }, chargesCreated: 62 });
+      expect(emitted).toBe(1);
+      http.expectNone(item => item.url.endsWith('/payment-plans'));
+      http.verify();
+    });
+
+    it('bloque un échéancier incomplet et conserve la saisie après une erreur serveur', () => {
+      const { component, fill, http } = create(['can_tuition_create', 'can_tuition_fee_type_read', 'can_payment_plan_create']);
+      fill();
+      component['paymentDraft'].update(draft => ({ ...draft, mode: 'INSTALLMENTS', items: [] }));
+      component['submit']();
+      http.expectNone(item => item.method === 'POST');
+      component['paymentDraft'].update(draft => ({ ...draft, mode: 'DEFERRED' }));
+      component['submit']();
+      http.expectOne(item => item.method === 'POST').flush({}, { status: 400, statusText: 'Bad Request' });
+      expect(component['isSaving']()).toBeFalse();
+      expect(component['paymentDraft']().mode).toBe('DEFERRED');
+      expect(component['name']()).toBe('Scolarité T1');
+      expect(component['error']()).toContain('invalides');
+    });
+
+    it('ne transmet aucune règle sans la permission correspondante', () => {
+      const { component, fill, http, fixture, text } = create(['can_tuition_create', 'can_tuition_fee_type_read']);
+      fill();
+      component['goTo'](3);
+      fixture.detectChanges();
+      expect(text()).toContain('Les règles de règlement existantes');
+      expect(text()).not.toContain('Calendrier des versements par élève');
+      component['paymentDraft'].update(draft => ({ ...draft, mode: 'DEFERRED' }));
+      component['submit']();
+      http.expectNone(item => item.method === 'POST');
+      component['paymentDraft'].update(draft => ({ ...draft, mode: 'FULL' }));
+      component['submit']();
+      const request = http.expectOne(item => item.method === 'POST');
+      expect(request.request.body.paymentTerms).toBeUndefined();
+      request.flush({ fee: { name: 'Scolarité T1' }, chargesCreated: 0 });
+      http.verify();
+    });
+  });
+
+  describe('création rapide d’un type de frais', () => {
+    it('ouvre le formulaire depuis le sélecteur sans changer le type courant', () => {
+      const { fixture, component } = create();
+      component['feeTypeId'].set('fee-type-1');
+      fixture.detectChanges();
+      const select = fixture.nativeElement.querySelector('select[name="feeTypeId"]') as HTMLSelectElement;
+      select.value = '__new__';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(component['creatingType']()).toBeTrue();
+      expect(component['feeTypeId']()).toBe('fee-type-1');
+      expect(fixture.nativeElement.querySelector('[aria-label="Nouveau type de frais"]')).not.toBeNull();
+    });
+
+    it('crée le type, le présélectionne et le signale au parent', () => {
+      const { http, component } = create();
+      const emitted: unknown[] = [];
+      component['feeTypeCreated'].subscribe((type: unknown) => emitted.push(type));
+      component['openTypeForm']();
+      component['newTypeCode'].set('transport');
+      component['newTypeName'].set('Transport scolaire');
+      component['saveType']();
+      const request = http.expectOne(item => item.method === 'POST' && item.url.endsWith('/establishments/school-1/tuition-fee-types'));
+      expect(request.request.body).toEqual({ code: 'TRANSPORT', name: 'Transport scolaire' });
+      const created = { ...TYPE, id: 'fee-type-3', code: 'TRANSPORT', name: 'Transport scolaire' };
+      request.flush(created);
+      expect(emitted).toEqual([created]);
+      expect(component['feeTypeId']()).toBe('fee-type-3');
+      expect(component['creatingType']()).toBeFalse();
+    });
+
+    it('refuse un code invalide ou déjà existant sans appel API', () => {
+      const { http, component } = create();
+      component['openTypeForm']();
+      component['newTypeCode'].set('1 mauvais');
+      component['newTypeName'].set('Libellé');
+      component['saveType']();
+      expect(component['typeError']()).toContain('code valide');
+      component['newTypeCode'].set('tuition');
+      component['saveType']();
+      expect(component['typeError']()).toContain('existe déjà');
+      http.expectNone(item => item.method === 'POST');
+    });
+
+    it('masque l’option de création sans permission', () => {
+      const { fixture, component } = create(['can_tuition_create', 'can_tuition_fee_type_read']);
+      expect(fixture.nativeElement.querySelector('option[value="__new__"]')).toBeNull();
+      component['openTypeForm']();
+      component['newTypeCode'].set('TRANSPORT');
+      component['newTypeName'].set('Transport');
+      component['saveType']();
+      TestBed.inject(HttpTestingController).expectNone(item => item.method === 'POST');
+    });
+  });
+
+  it('ferme sans confirmation quand rien n’a été saisi', () => {
+    const { component } = create();
+    let closed = 0;
+    component['closed'].subscribe(() => closed++);
+    component['requestClose']();
+    expect(closed).toBe(1);
+  });
+});

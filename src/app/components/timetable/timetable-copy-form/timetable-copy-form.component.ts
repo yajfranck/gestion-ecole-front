@@ -78,8 +78,7 @@ export class TimetableCopyFormComponent implements OnInit, OnDestroy {
     this.classes().filter(
       (item) =>
         item.enabled &&
-        item.establishmentId === this.scope().establishmentId &&
-        item.academicYearId === this.scope().academicYearId,
+        item.establishmentId === this.scope().establishmentId,
     ),
   );
   ngOnInit(): void {

@@ -1,10 +1,10 @@
 <section>
   @if (isLoading()) {
-    <div class="mb-4 h-8 w-48 animate-pulse rounded bg-[#e7ece6]" aria-label="Chargement de l’année"></div>
+    <div class="mb-4 h-8 w-48 animate-pulse rounded bg-line-soft" aria-label="Chargement de l’année"></div>
   } @else if (errorMessage()) {
     <div class="mb-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center" role="alert">
-      <p class="text-sm text-[#8a3e2d]">{{ errorMessage() }}</p>
-      <button class="text-sm font-semibold text-[#47745d] underline underline-offset-4" type="button" (click)="load()">Réessayer</button>
+      <p class="text-sm text-danger">{{ errorMessage() }}</p>
+      <button class="text-sm font-semibold text-brand-500 underline underline-offset-4" type="button" (click)="load()">Réessayer</button>
     </div>
   } @else if (academicYear(); as year) {
     <h2 class="sr-only">Année scolaire {{ year.name }}</h2>

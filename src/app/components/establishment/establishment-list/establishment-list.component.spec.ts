@@ -1,3 +1,4 @@
+import { Establishment, EstablishmentType } from '../../../models/establishment/establishment.model';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import { providePermissionFixture } from '../../../testing/permission-fixture';
@@ -14,8 +15,8 @@ import { LicenseService } from '../../../service/license-service/license.service
 import { EstablishmentLicenseFormComponent } from '../establishment-license-form/establishment-license-form.component';
 
 describe('EstablishmentsComponent', () => {
-  const establishment = { id: '76fa05db-7df9-4f32-8a10-ab70103ab281', code: 'SCHOOL-1', name: 'École Exemple', enabled: true, createdAt: '', updatedAt: '' };
-  const second = { id: 'school-2', code: 'OTHER', name: 'Collège Autre', enabled: false, createdAt: '', updatedAt: '' };
+  const establishment: Establishment = { id: '76fa05db-7df9-4f32-8a10-ab70103ab281', code: 'SCHOOL-1', name: 'École Exemple', types: ['PRIMAIRE', 'COLLEGE'], subsystems: ['FRANCOPHONE'], enabled: true, createdAt: '', updatedAt: '' };
+  const second: Establishment = { id: 'school-2', code: 'OTHER', name: 'Collège Autre', types: [], subsystems: [], enabled: false, createdAt: '', updatedAt: '' };
   const offer = { id: 'offer-1', code: 'OFFER-1', name: 'Offre disponible', features: [], enabled: true, createdAt: '' };
   const activeLicense = { id: 1, establishmentId: establishment.id, offerId: 'offer-1', offerName: 'Offre disponible', validFrom: '2026-01-01T00:00:00Z', validUntil: '2027-01-01T00:00:00Z', state: 'ACTIVE' };
   const establishments = jasmine.createSpyObj('EstablishmentService', ['getAccessible', 'create', 'deactivate']);
@@ -55,6 +56,7 @@ describe('EstablishmentsComponent', () => {
   const createRequest = {
     code: 'SCHOOL-1',
     name: 'École Exemple',
+    types: ['PRIMAIRE', 'COLLEGE'] as EstablishmentType[],
     administrator: { employeeNumber: 'ADM-1', firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.org' }
   };
 
@@ -151,6 +153,7 @@ describe('EstablishmentsComponent', () => {
       input.value = value;
       input.dispatchEvent(new Event('input'));
     }
+    for (const type of createRequest.types) (fixture.nativeElement.querySelector(`input[value="${type}"]`) as HTMLInputElement).click();
     await fixture.whenStable();
     fixture.nativeElement.querySelector('dialog form').dispatchEvent(new Event('submit'));
     fixture.detectChanges();

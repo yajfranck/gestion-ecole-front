@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
+import { PaymentScheduleService } from '../../../service/payment-schedule-service/payment-schedule.service';
 import { EnrollmentFormComponent } from './enrollment-form.component';
 import { ClassroomService } from '../../../service/classroom-service/classroom.service';
 import { EnrollmentService } from '../../../service/enrollment-service/enrollment.service';
@@ -165,4 +166,25 @@ describe('EnrollmentFormComponent', () => {
     expect(component['validPayments']()).toBeTrue();
     expect(api.createEnrollment).not.toHaveBeenCalled();
   });
+  it('bloque la poursuite et la confirmation tant que le calcul du règlement a échoué', async () => {
+    access.authorities.set(['can_tuition_read', 'can_enrollment_create', 'can_payment_record', 'can_payment_schedule_read']);
+    TestBed.overrideProvider(PaymentScheduleService, { useValue: { preview: () => throwError(() => new HttpErrorResponse({ status: 400 })) } });
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component['prepare']();
+    component['lines']()[0].amount = 10;
+    component['acceptAdvance'] = true;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(component['financeState']().error).toContain('calcul du règlement');
+    expect(component.canContinue()).toBeFalse();
+    component['review']();
+    component['confirm']();
+    expect(component['error']()).toBeNull();
+    expect(component['step']()).toBe(2);
+    expect(component['lines']()[0].amount).toBe(10);
+    expect(component['acceptAdvance']).toBeTrue();
+    expect(api.createEnrollment).not.toHaveBeenCalled();
+  });
+
 });

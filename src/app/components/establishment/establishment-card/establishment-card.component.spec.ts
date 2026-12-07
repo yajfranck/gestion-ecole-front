@@ -1,3 +1,4 @@
+import { Establishment } from '../../../models/establishment/establishment.model';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -6,7 +7,7 @@ import { providePermissionFixture } from '../../../testing/permission-fixture';
 import { EstablishmentCardComponent } from './establishment-card.component';
 
 describe('EstablishmentCardComponent', () => {
-  const establishment = { id: 'school-1', name: 'École Exemple', code: 'S1', enabled: true, createdAt: '', updatedAt: '' };
+  const establishment: Establishment = { id: 'school-1', name: 'École Exemple', code: 'S1', types: ['LYCEE', 'COLLEGE'], subsystems: ['FRANCOPHONE'], enabled: true, createdAt: '', updatedAt: '' };
   const permissions = ['can_establishment_read', 'can_establishment_update', 'can_establishment_delete', 'can_license_read', 'can_license_assign', 'can_license_offer_read'];
 
   beforeEach(() => TestBed.configureTestingModule({
@@ -21,6 +22,16 @@ describe('EstablishmentCardComponent', () => {
     fixture.detectChanges();
     return fixture;
   }
+
+  it('affiche les cycles dans l’ordre du contrat, ou invite à les renseigner', () => {
+    const fixture = create();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('[data-testid="establishment-types"]')?.textContent?.trim()).toBe('Collège, Lycée');
+    fixture.componentRef.setInput('establishment', { ...establishment, types: [], subsystems: [] });
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="establishment-types"]')).toBeNull();
+    expect(root.querySelector('[data-testid="establishment-types-missing"]')?.textContent).toContain('Cycles à renseigner');
+  });
 
   it('conserve les destinations des liens avec des noms accessibles et des infobulles', () => {
     const root = create().nativeElement as HTMLElement;

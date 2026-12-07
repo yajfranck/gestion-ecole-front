@@ -1,4 +1,4 @@
-<form *appPermission="'can_position_create'" class="form-grid rounded-xl border border-[#e1e7e0] bg-white" (ngSubmit)="create()" [attr.aria-busy]="isSaving()">
+<form *appPermission="'can_position_create'" class="form-grid rounded-xl border border-line bg-white" (ngSubmit)="create()" [attr.aria-busy]="isSaving()">
   <p class="form-title">Nouveau poste</p>
   <label class="form-field form-field-wide">
     <span class="form-label is-required">Nom du poste</span>
@@ -8,18 +8,18 @@
   <fieldset class="form-field form-field-wide min-w-0 border-0 p-0">
     <legend class="form-label">Rôles hérités par les titulaires</legend>
     @if (isLoadingRoles()) {
-      <p class="mt-2 text-xs text-[#69756d]" aria-live="polite">Chargement des rôles…</p>
+      <p class="mt-2 text-xs text-ink-4" aria-live="polite">Chargement des rôles…</p>
     } @else if (roleLoadError()) {
-      <p class="mt-2 text-xs text-[#8a3e2d]" role="alert">{{ roleLoadError() }}</p>
+      <p class="mt-2 text-xs text-danger" role="alert">{{ roleLoadError() }}</p>
     } @else if (assignableRoles().length) {
       <div class="mt-2 flex flex-wrap gap-x-5 gap-y-3">
         @for (role of assignableRoles(); track role.code) {
-          <label class="inline-flex min-h-9 items-center gap-2 text-sm text-[#35473b]"><input class="accent-[#244a37]" type="checkbox" [checked]="roleCodes.includes(role.code)" (change)="toggleRole(role.code, $event)"> {{ role.name }}</label>
+          <label class="inline-flex min-h-9 items-center gap-2 text-sm text-ink-2"><input class="accent-brand-700" type="checkbox" [checked]="roleCodes.includes(role.code)" (change)="toggleRole(role.code, $event)"> {{ role.name }}</label>
         }
       </div>
       <span class="form-hint mt-1">Facultatif : les titulaires du poste héritent des rôles cochés.</span>
     } @else {
-      <p class="mt-2 text-xs text-[#69756d]">Aucun rôle actif ne peut être attribué à un poste.</p>
+      <p class="mt-2 text-xs text-ink-4">Aucun rôle actif ne peut être attribué à un poste.</p>
     }
   </fieldset>
   @if (errorMessage()) { <p class="form-error" role="alert">{{ errorMessage() }}</p> }

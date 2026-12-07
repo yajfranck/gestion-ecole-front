@@ -1,3 +1,4 @@
+import type { EnrollmentFinancialSelection } from '../payment-schedule/payment-schedule.model';
 import { LinkGuardianRequest } from '../guardian/guardian.model';
 
 export interface EnrollmentIdentity {
@@ -10,6 +11,7 @@ export interface EnrollmentSelectionDraft {
   classroomId: string;
   phase: number;
   acceptAdvance: boolean;
+  financialSelections?: readonly EnrollmentFinancialSelection[];
   payments: { feeId: string; amount: number | null; method: string; reference: string }[];
 }
 

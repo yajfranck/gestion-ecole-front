@@ -14,14 +14,14 @@
         }
         <app-form-rows [headings]="['Matière *']">
           @for (item of assignedSubjects(); track item.assignment.id; let index = $index) {
-            @if (index > 0) { <div class="col-span-full h-px bg-[#edf0ec]" aria-hidden="true"></div> }
+            @if (index > 0) { <div class="col-span-full h-px bg-line-soft" aria-hidden="true"></div> }
             <div class="contents" role="group" [attr.aria-label]="'Matière ' + (item.subject?.name ?? 'indisponible')">
-              <div class="form-control flex items-center gap-2 bg-[#f8faf7] text-sm"><span class="min-w-0 break-words">{{ item.subject?.name ?? 'Matière indisponible' }}</span><span class="shrink-0 font-mono text-xs text-[#47745d]">{{ item.subject?.code }}</span></div>
+              <div class="form-control flex items-center gap-2 bg-subtle text-sm"><span class="min-w-0 break-words">{{ item.subject?.name ?? 'Matière indisponible' }}</span><span class="shrink-0 font-mono text-xs text-brand-500">{{ item.subject?.code }}</span></div>
               <div>@if (access.hasPermission('can_class_subject_unassign', establishmentId())) { <button class="btn btn-secondary size-11! p-0!" type="button" (click)="unassign(item.assignment)" [attr.aria-label]="'Retirer la matière ' + (item.subject?.name ?? 'indisponible')" title="Retirer la matière de la classe"><svg lucideTrash2 class="size-4" aria-hidden="true"></svg></button> }</div>
             </div>
           }
           @for (row of rows; track row.key; let index = $index) {
-            @if (assignedSubjects().length || index > 0) { <div class="col-span-full h-px bg-[#edf0ec]" aria-hidden="true"></div> }
+            @if (assignedSubjects().length || index > 0) { <div class="col-span-full h-px bg-line-soft" aria-hidden="true"></div> }
             <div class="contents" role="group" [attr.aria-label]="'Nouvelle matière ' + (index + 1)">
               <label class="form-field"><span class="sr-only">Matière à ajouter {{ index + 1 }}</span><select class="form-control" [name]="'classSubject-' + row.key" [(ngModel)]="row.subjectId" required><option value="" disabled>Choisir une matière</option>@for (subject of options(row.key); track subject.id) { <option [value]="subject.id">{{ subject.name }}{{ subject.code ? ' · ' + subject.code : '' }}</option> }</select></label>
               <button class="btn btn-secondary size-11! p-0!" type="button" (click)="remove(row.key)" [attr.aria-label]="'Retirer la nouvelle matière ' + (index + 1)" title="Retirer la ligne"><svg lucideTrash2 class="size-4" aria-hidden="true"></svg></button>
@@ -31,11 +31,11 @@
         </app-form-rows>
       </fieldset>
       @if (!subjects().length && access.hasPermission('can_subject_read', establishmentId())) {
-        <p class="text-sm text-[#69756d]">Créez des matières dans le <a class="font-semibold text-[#47745d] underline" [routerLink]="['/establishments', establishmentId(), 'referentials']">catalogue Matières</a> pour les affecter à cette classe.</p>
+        <p class="text-sm text-ink-4">Créez des matières dans le <a class="font-semibold text-brand-500 underline" [routerLink]="['/establishments', establishmentId(), 'referentials']">catalogue Matières</a> pour les affecter à cette classe.</p>
       }
       @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
-      <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-[#e1e7e0] pt-4">
-        <p class="text-xs text-[#78837b]">* Champ obligatoire</p>
+      <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+        <p class="text-xs text-ink-4">* Champ obligatoire</p>
         <div class="flex gap-2"><button class="btn btn-secondary" type="button" (click)="canceled.emit()" [disabled]="busy()">Fermer</button>@if (access.hasPermission('can_class_subject_assign', establishmentId())) { <button class="btn btn-primary" type="submit" [disabled]="busy() || !rows.length">{{ busy() ? 'Enregistrement…' : 'Enregistrer' }}</button> }</div>
       </footer>
     </form>

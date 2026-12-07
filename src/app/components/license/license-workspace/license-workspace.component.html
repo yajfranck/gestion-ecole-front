@@ -25,7 +25,7 @@
       }
     </tbody></table></div>
   }
-  @if (!canManage()) { <p class="mt-4 text-sm text-[#69756d]">L’attribution et le renouvellement relèvent de l’administration de la plateforme. Aucune demande de renouvellement en ligne n’est disponible.</p> }
+  @if (!canManage()) { <p class="mt-4 text-sm text-ink-4">L’attribution et le renouvellement relèvent de l’administration de la plateforme. Aucune demande de renouvellement en ligne n’est disponible.</p> }
   @if (canAssign()) {
     <div class="mt-6 flex justify-end">
       <button class="btn btn-primary" type="button" aria-haspopup="dialog" [disabled]="busy() || license.loading() || !establishment()" (click)="openAssignment($event)">Attribuer ou renouveler une offre</button>

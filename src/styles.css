@@ -1,29 +1,121 @@
 @import 'tailwindcss';
 
+/*
+ * Système visuel « Ardoise et craie ».
+ * Une couleur = un sens. Les composants n'utilisent que ces jetons :
+ * - neutres teintés de vert (canvas → ink) pour la structure et le texte ;
+ * - brand (vert ardoise) pour l'action et la navigation ;
+ * - chalk (craie) réservé au repère actif et au contexte établissement/année ;
+ * - danger / success / warning / info pour les états, chacun avec fond et bordure.
+ */
+@theme {
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: #f4f6f3;
+  --color-surface: #ffffff;
+  --color-subtle: #f8faf7;
+  --color-muted: #eef2ed;
+  --color-line: #dfe5de;
+  --color-line-soft: #ecf0eb;
+  --color-line-strong: #c9d3ca;
+
+  --color-ink: #18241e;
+  --color-ink-2: #3a4a40;
+  --color-ink-3: #5e6b62;
+  --color-ink-4: #6c776f;
+
+  --color-brand-50: #edf4ef;
+  --color-brand-100: #dce9e0;
+  --color-brand-200: #bfd5c6;
+  --color-brand-500: #3f6f57;
+  --color-brand-700: #1f4a38;
+  --color-brand-800: #183c2d;
+  --color-brand-900: #142e24;
+
+  --color-chalk: #edbe6a;
+  --color-chalk-soft: #f6dfaf;
+
+  --color-danger: #a23b26;
+  --color-danger-mid: #c4664f;
+  --color-danger-soft: #fcf1ec;
+  --color-danger-line: #edc9bc;
+
+  --color-success: #2a6a45;
+  --color-success-soft: #ecf6ef;
+  --color-success-line: #c2dcca;
+
+  --color-warning: #8a6420;
+  --color-warning-mid: #b8893c;
+  --color-warning-soft: #fbf3e2;
+  --color-warning-line: #ead5a8;
+
+  --color-info: #2e5a86;
+  --color-info-soft: #edf3fa;
+  --color-info-line: #c6d7ea;
+}
+
 html,
 body {
-        min-height: 100%;
-        margin: 0;
+  min-height: 100%;
+  margin: 0;
 }
 
 body {
-        font-family: 'DM Sans', sans-serif;
+  font-family: var(--font-sans);
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* Convention commune des formulaires : panneau, champs, actions. */
+/* Titres légèrement resserrés pour une lecture plus nette. */
+h1,
+h2,
+.page-heading,
+.section-title {
+  letter-spacing: -0.01em;
+}
+
+/* Les montants, effectifs et dates s'alignent en colonne. */
+table,
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: var(--color-chalk-soft);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline-color: var(--color-brand-500);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
 @layer components {
+  /* Actions de tableau (menu contextuel). */
   .table-action {
-    @apply flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-[#35473b] no-underline transition hover:bg-[#edf4ee] focus-visible:outline-2 focus-visible:outline-[#47745d] disabled:cursor-not-allowed disabled:opacity-60;
+    @apply flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-medium text-ink-2 no-underline transition-colors hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-60;
   }
   .table-action-danger {
-    @apply text-[#8a3e2d] hover:bg-[#fff4ef];
+    @apply text-danger hover:bg-danger-soft;
   }
+
+  /* Formulaires : panneau, champs, actions. */
   .form-panel {
-    @apply rounded-xl border border-[#e1e7e0] bg-white;
+    @apply rounded-xl border border-line bg-surface;
   }
 
   .form-panel > summary {
-    @apply flex min-h-12 cursor-pointer list-none items-center gap-2 px-5 py-3 text-sm font-semibold text-[#26372d] sm:px-6;
+    @apply flex min-h-12 cursor-pointer list-none items-center gap-2 px-5 py-3 text-sm font-semibold text-ink sm:px-6;
   }
 
   .form-panel > summary::-webkit-details-marker {
@@ -33,13 +125,13 @@ body {
   .form-panel > summary::after {
     content: '+';
     margin-left: auto;
-    color: #47745d;
+    color: var(--color-brand-500);
     font-size: 1.25rem;
     line-height: 1;
   }
 
   .form-panel[open] > summary {
-    @apply border-b border-[#e9ede8];
+    @apply border-b border-line-soft;
   }
 
   .form-panel[open] > summary::after {
@@ -51,15 +143,15 @@ body {
   }
 
   .form-edit {
-    @apply grid gap-x-5 gap-y-4 rounded-lg border border-[#e1e7e0] bg-white p-4 md:grid-cols-2;
+    @apply grid gap-x-5 gap-y-4 rounded-lg border border-line bg-surface p-4 md:grid-cols-2;
   }
 
   .form-title {
-    @apply flex flex-wrap items-center gap-2 text-sm font-semibold text-[#26372d] md:col-span-2;
+    @apply flex flex-wrap items-center gap-2 text-sm font-semibold text-ink md:col-span-2;
   }
 
   .form-mode {
-    @apply rounded-full bg-[#f7f1e6] px-2 py-0.5 text-[11px] font-semibold text-[#8a672f];
+    @apply rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning;
   }
 
   .form-row {
@@ -79,16 +171,16 @@ body {
   }
 
   .form-label {
-    @apply text-sm font-medium text-[#35473b];
+    @apply text-sm font-medium text-ink-2;
   }
 
   .form-label.is-required::after {
     content: ' *';
-    color: #8a3e2d;
+    color: var(--color-danger);
   }
 
   .form-control {
-    @apply min-h-11 w-full rounded-lg border border-[#d7ddd6] bg-white px-3 text-sm text-[#1d2b24] outline-none transition focus:border-[#47745d] focus:ring-2 focus:ring-[#47745d]/20 disabled:bg-[#f3f5f2] disabled:opacity-70;
+    @apply min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none transition-[border-color,box-shadow] placeholder:text-ink-4 hover:border-line-strong focus:border-brand-500 focus:ring-3 focus:ring-brand-500/15 disabled:bg-muted disabled:opacity-70 aria-invalid:border-danger-mid;
   }
 
   textarea.form-control {
@@ -96,72 +188,88 @@ body {
   }
 
   .form-hint {
-    @apply text-xs leading-5 text-[#78837b];
+    @apply text-xs leading-5 text-ink-4;
   }
 
   .form-error {
-    @apply rounded-lg border border-[#e8c4b6] bg-[#fff4ef] px-3 py-2 text-sm leading-5 text-[#8a3e2d] md:col-span-2;
+    @apply rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-sm leading-5 text-danger md:col-span-2;
   }
 
   .form-success {
-    @apply rounded-lg border border-[#bdd6c5] bg-[#eef7f0] px-3 py-2 text-sm leading-5 text-[#28563b] md:col-span-2;
+    @apply rounded-lg border border-success-line bg-success-soft px-3 py-2 text-sm leading-5 text-success md:col-span-2;
   }
 
   .form-legend {
-    @apply text-xs text-[#78837b] md:col-span-2;
+    @apply text-xs text-ink-4 md:col-span-2;
   }
 
   .form-actions {
-    @apply flex flex-col-reverse gap-2 border-t border-[#edf0ec] pt-4 sm:flex-row sm:items-center sm:justify-end md:col-span-2;
+    @apply flex flex-col-reverse gap-2 border-t border-line-soft pt-4 sm:flex-row sm:items-center sm:justify-end md:col-span-2;
   }
 
+  /* Message d'erreur affiché sous un champ invalide. */
+  .form-field-error {
+    @apply text-xs leading-5 text-danger;
+  }
+
+  /* Titre d'un groupe de champs dans un formulaire en plusieurs parties. */
+  .form-group-title {
+    @apply text-sm font-semibold text-ink;
+  }
+
+  /* Barre d'actions fixée en bas d'un formulaire long ou d'une fenêtre. */
+  .form-footer {
+    @apply sticky bottom-0 z-10 flex flex-col-reverse gap-2 border-t border-line-soft bg-subtle px-5 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-6;
+  }
+
+  /* Boutons : une action principale par zone, les autres en secondaire. */
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#47745d] disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .btn-primary {
-    @apply bg-[#244a37] text-white hover:bg-[#193b2b];
+    @apply bg-brand-700 text-white hover:bg-brand-800;
   }
 
   .btn-secondary {
-    @apply border border-[#dfe5de] bg-white text-[#35473b] hover:bg-[#f5f8f4];
+    @apply border border-line bg-surface text-ink-2 hover:border-line-strong hover:bg-subtle;
   }
 
   .btn-danger {
-    @apply border border-[#e8c4b6] bg-white text-[#8a3e2d] hover:bg-[#fff4ef];
+    @apply border border-danger-line bg-surface text-danger hover:bg-danger-soft;
   }
 
-  /* Structure commune des pages : en-tête compact, sections, états. */
+  /* Structure des pages : en-tête compact, sections, états. */
   .page {
     @apply flex min-w-0 flex-col gap-5;
   }
 
   .page-header {
-    @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-2;
+    @apply flex flex-wrap items-end justify-between gap-x-4 gap-y-2;
   }
 
   .page-heading {
-    @apply text-xl font-semibold leading-snug text-[#1d2b24];
+    @apply text-[1.375rem] font-semibold leading-tight text-ink;
   }
 
   .page-subtitle {
-    @apply mt-0.5 text-sm text-[#69756d];
+    @apply mt-1 max-w-[70ch] text-sm text-ink-3;
   }
 
   .section {
-    @apply min-w-0 rounded-xl border border-[#e1e7e0] bg-white;
+    @apply min-w-0 rounded-xl border border-line bg-surface;
   }
 
   .section-header {
-    @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-[#e9ede8] px-5 py-3 sm:px-6;
+    @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line-soft px-5 py-3.5 sm:px-6;
   }
 
   .section-title {
-    @apply text-base font-semibold text-[#26372d];
+    @apply text-base font-semibold text-ink;
   }
 
   .section-hint {
-    @apply text-xs leading-5 text-[#78837b];
+    @apply max-w-[80ch] text-xs leading-5 text-ink-4;
   }
 
   .section-body {
@@ -169,22 +277,32 @@ body {
   }
 
   .state-loading {
-    @apply px-5 py-5 text-sm text-[#849087] sm:px-6;
+    @apply px-5 py-5 text-sm text-ink-4 sm:px-6;
   }
 
   .state-empty {
-    @apply px-5 py-6 text-center text-sm text-[#69756d] sm:px-6;
+    @apply px-5 py-8 text-center text-sm text-ink-3 sm:px-6;
   }
 
   .state-error {
-    @apply flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm text-[#8a3e2d] sm:px-6;
+    @apply flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm text-danger sm:px-6;
   }
 
   .state-retry {
-    @apply min-h-9 text-sm font-semibold text-[#47745d] underline underline-offset-4;
+    @apply min-h-9 text-sm font-semibold text-brand-500 underline decoration-brand-200 underline-offset-4 hover:decoration-brand-500;
   }
 
+  /* Tableaux : en-tête discret en casse normale, lignes séparées finement. */
   .table-wrap {
     @apply max-w-full overflow-x-auto;
+  }
+
+  .table-head {
+    @apply border-b border-line-soft bg-subtle text-xs font-medium text-ink-4;
+  }
+
+  /* Libellé de donnée (termes de liste, petites rubriques). */
+  .meta-label {
+    @apply text-xs font-medium text-ink-4;
   }
 }

@@ -32,6 +32,12 @@ describe('EstablishmentFormComponent', () => {
     await fixture.whenStable();
   }
 
+  async function check(...types: string[]): Promise<void> {
+    for (const type of types) (fixture.nativeElement.querySelector(`input[value="${type}"]`) as HTMLInputElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
   async function submit(): Promise<void> {
     fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
     fixture.detectChanges();
@@ -42,10 +48,12 @@ describe('EstablishmentFormComponent', () => {
     const emitted = jasmine.createSpy('submitted');
     fixture.componentInstance.submitted.subscribe(emitted);
     await fill();
+    await check('COLLEGE', 'PRIMAIRE');
     await submit();
     expect(emitted).toHaveBeenCalledOnceWith({
       code: 'SCHOOL-001',
       name: 'École Exemple',
+      types: ['PRIMAIRE', 'COLLEGE'],
       administrator: { employeeNumber: 'ADM-001', firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.org' }
     });
   });
@@ -55,7 +63,17 @@ describe('EstablishmentFormComponent', () => {
     fixture.componentInstance.submitted.subscribe(emitted);
     await submit();
     expect(emitted).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.querySelectorAll('[aria-invalid="true"]').length).toBe(6);
+    expect(fixture.nativeElement.querySelectorAll('[aria-invalid="true"]').length).toBe(7);
+    expect(fixture.nativeElement.textContent).toContain('Sélectionnez au moins un cycle scolaire.');
+  });
+
+  it('refuse la création sans cycle scolaire, même si les autres champs sont valides', async () => {
+    const emitted = jasmine.createSpy('submitted');
+    fixture.componentInstance.submitted.subscribe(emitted);
+    await fill();
+    await submit();
+    expect(emitted).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('fieldset fieldset[aria-invalid="true"]')).toBeTruthy();
   });
 
   for (const invalid of [{ name: '   ' }, { administratorEmail: 'adresse-invalide' }]) {
@@ -73,6 +91,7 @@ describe('EstablishmentFormComponent', () => {
     const emitted = jasmine.createSpy('submitted');
     fixture.componentInstance.submitted.subscribe(emitted);
     await fill();
+    await check('LYCEE');
     fixture.componentRef.setInput('busy', true);
     fixture.detectChanges();
     await submit();

@@ -7,6 +7,7 @@ import { provideRouter } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
 import { AcademicYearFinanceComponent } from './academic-year-finance.component';
+import { flushStudentsPage } from '../../../testing/page-fixture';
 
 describe('AcademicYearFinanceComponent', () => {
   const base = `${environment.apiUrl}/establishments/school-1`;
@@ -25,8 +26,8 @@ describe('AcademicYearFinanceComponent', () => {
 
     const fixture = TestBed.createComponent(AcademicYearFinanceComponent);
     fixture.detectChanges();
-    http.expectOne(`${base}/school-years/year-1/classes`).flush([]);
-    http.expectOne(`${base}/students`).flush([]);
+    http.expectOne(`${base}/classes?academicYearId=year-1`).flush([]);
+    flushStudentsPage(http, `${base}/students`, []);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('app-tuition-workspace')).toBeTruthy();
@@ -41,8 +42,8 @@ describe('AcademicYearFinanceComponent', () => {
 
     const fixture = TestBed.createComponent(AcademicYearFinanceComponent);
     fixture.detectChanges();
-    http.expectOne(`${base}/students`).flush([]);
-    http.expectOne(`${base}/school-years/year-1/classes`).flush(null, { status: 500, statusText: 'Server Error' });
+    flushStudentsPage(http, `${base}/students`, []);
+    http.expectOne(`${base}/classes?academicYearId=year-1`).flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Impossible de charger l’espace financier');

@@ -23,11 +23,11 @@ describe('AcademicYearService', () => {
     expect(year.request.method).toBe('POST');
     year.flush({});
     service.getClasses('school-1', 'year-1').subscribe();
-    http.expectOne(`${base}/school-years/year-1/classes`).flush([]);
-    service.createClass('school-1', 'year-1', {
+    http.expectOne(`${base}/classes?academicYearId=year-1`).flush([]);
+    service.createClass('school-1', {
       code: 'CP-A', name: 'CP A', series: null
     }).subscribe();
-    const schoolClass = http.expectOne(`${base}/school-years/year-1/classes`);
+    const schoolClass = http.expectOne(`${base}/classes`);
     expect(schoolClass.request.body).toEqual({
       code: 'CP-A', name: 'CP A', series: null
     });
@@ -36,12 +36,22 @@ describe('AcademicYearService', () => {
   });
 
   it('renvoie les compteurs de la liste des classes sans lecture complémentaire', () => {
-    const classes = [{ id: 'class-1', establishmentId: 'school-1', academicYearId: 'year-1', code: '6A', name: 'Sixième A', enabled: true, classroomCount: 2, totalCapacity: 80, enrolledStudentCount: 30 }];
+    const classes = [{ id: 'class-1', establishmentId: 'school-1', code: '6A', name: 'Sixième A', enabled: true, classroomCount: 2, totalCapacity: 80, enrolledStudentCount: 30 }];
     let received: unknown;
     service.getClasses('school-1', 'year-1').subscribe(result => received = result);
-    const request = http.expectOne(`${base}/school-years/year-1/classes`);
-    expect(request.request.method).toBe('GET'); request.flush(classes);
+    const request = http.expectOne(`${base}/classes?academicYearId=year-1`);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('academicYearId')).toBe('year-1');
+    request.flush(classes);
     expect(received).toEqual(classes); http.expectNone(() => true);
+  });
+
+  it('liste les classes permanentes sans paramètre d’année quand aucune n’est fournie', () => {
+    service.getClasses('school-1').subscribe();
+    const request = http.expectOne(`${base}/classes`);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.has('academicYearId')).toBeFalse();
+    request.flush([]);
   });
 
   it('crée un lot de classes sans salle et renvoie les classes créées', () => {
@@ -50,8 +60,8 @@ describe('AcademicYearService', () => {
       { code: '6B', name: 'Sixième B', series: null }
     ];
     let received: unknown;
-    service.createClasses('school-1', 'year-1', { classes }).subscribe((result) => received = result);
-    const request = http.expectOne(`${base}/school-years/year-1/classes/bulk`);
+    service.createClasses('school-1', { classes }).subscribe((result) => received = result);
+    const request = http.expectOne(`${base}/classes/bulk`);
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ classes });
     request.flush(classes);
@@ -75,13 +85,13 @@ describe('AcademicYearService', () => {
   });
 
   it('updates and archives classes without a grade level', () => {
-    service.updateClass('school-1', 'year-1', 'class-1', { code: 'P1-B', name: 'P1 B' }).subscribe();
-    const schoolClass = http.expectOne(`${base}/school-years/year-1/classes/class-1`);
+    service.updateClass('school-1', 'class-1', { code: 'P1-B', name: 'P1 B' }).subscribe();
+    const schoolClass = http.expectOne(`${base}/classes/class-1`);
     expect(schoolClass.request.method).toBe('PATCH');
     expect(schoolClass.request.body).toEqual({ code: 'P1-B', name: 'P1 B' });
     schoolClass.flush({});
-    service.archiveClass('school-1', 'year-1', 'class-1').subscribe();
-    const archiveClass = http.expectOne(`${base}/school-years/year-1/classes/class-1`);
+    service.archiveClass('school-1', 'class-1').subscribe();
+    const archiveClass = http.expectOne(`${base}/classes/class-1`);
     expect(archiveClass.request.method).toBe('DELETE');
     archiveClass.flush(null);
   });

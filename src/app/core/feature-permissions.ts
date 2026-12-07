@@ -16,7 +16,7 @@ export const FEATURE_PERMISSIONS = {
   classes: ['can_school_class_read', 'can_school_class_create'],
   enrollments: { any: ['can_enrollment_read', { all: ['can_enrollment_create', 'can_student_read', 'can_school_class_read'] }, { all: ['can_student_create', 'can_student_read'] }, { all: ['can_guardian_link', 'can_guardian_read', 'can_student_read'] }] },
   calendar: ['can_academic_period_read', 'can_academic_period_create', 'can_academic_year_update', 'can_academic_year_delete'],
-  finance: { any: ['can_tuition_read', 'can_tuition_outstanding_read', 'can_tuition_fee_type_read', 'can_tuition_fee_type_create',
+  finance: { any: ['can_payment_schedule_read', 'can_tuition_read', 'can_tuition_outstanding_read', 'can_tuition_fee_type_read', 'can_tuition_fee_type_create',
     { all: ['can_tuition_create', 'can_tuition_fee_type_read'] }] },
   attendance: { all: ['can_attendance_read', 'can_school_class_read'] },
   learning: { all: ['can_learning_content_read', 'can_school_class_read'] },
@@ -56,6 +56,7 @@ export const YEAR_NAVIGATION: PermissionNavItem[] = [
 ];
 
 export const FINANCE_VIEW_PERMISSIONS = {
+  installments: 'can_payment_schedule_read',
   payments: 'can_tuition_outstanding_read',
   fees: { any: ['can_tuition_read', { all: ['can_tuition_create', 'can_tuition_fee_type_read'] }] },
   history: { all: ['can_tuition_read', 'can_student_read'] },

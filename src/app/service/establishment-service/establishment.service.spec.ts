@@ -1,3 +1,4 @@
+import { EstablishmentType } from '../../models/establishment/establishment.model';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
@@ -27,6 +28,7 @@ describe('EstablishmentService', () => {
     const requestBody = {
       code: 'NORTH-01',
       name: 'École du Nord',
+      types: ['MATERNELLE', 'PRIMAIRE'] as EstablishmentType[],
       administrator: {
         employeeNumber: 'ADM-001',
         firstName: 'Alex',

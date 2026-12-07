@@ -13,10 +13,11 @@ import { PendingChangesService } from '../../../shared/pending-changes.service';
 import { StudentFormComponent } from '../../student/student-form/student-form.component';
 import { StudentGuardiansComponent } from '../../student/student-guardians/student-guardians.component';
 import { EnrollmentFormComponent } from '../enrollment-form/enrollment-form.component';
+import { StepperComponent, StepperStep } from '../../../shared/stepper/stepper.component';
 
 @Component({
   selector: 'app-enrollment-journey',
-  imports: [FormsModule, StudentFormComponent, StudentGuardiansComponent, EnrollmentFormComponent],
+  imports: [FormsModule, StudentFormComponent, StudentGuardiansComponent, EnrollmentFormComponent, StepperComponent],
   providers: [EnrollmentContextService],
   templateUrl: './enrollment-journey.component.html',
   styleUrl: './enrollment-journey.component.css'
@@ -61,6 +62,11 @@ export class EnrollmentJourneyComponent implements OnDestroy {
   private readonly guardianForm = viewChild(StudentGuardiansComponent);
   private readonly enrollmentForm = viewChild(EnrollmentFormComponent);
   protected readonly isFinalStep = computed(() => this.step() === 3 && this.enrollmentForm()?.isLastStep() === true);
+  protected readonly steps = computed<StepperStep[]>(() => [
+    { label: 'Identité de l’élève', disabled: this.saving() },
+    { label: 'Parent ou tuteur', disabled: this.saving() || !this.student() || this.identityPending() },
+    { label: 'Classe et encaissement', shortLabel: 'Classe et frais', disabled: this.saving() || !this.student() || this.identityPending() || !this.guardianReady() || this.guardianPending() }
+  ]);
   protected readonly journeyStudents = computed(() => {
     const selected = this.student();
     return selected ? [selected, ...this.students().filter(student => student.id !== selected.id)] : this.students();

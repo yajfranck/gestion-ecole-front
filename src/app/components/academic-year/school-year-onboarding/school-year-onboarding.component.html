@@ -1,7 +1,7 @@
 <section class="page mx-auto max-w-3xl">
   <header class="page-header">
     <div>
-      <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-[#47745d]">
+      <p class="mb-2 text-xs font-semibold text-brand-500">
         Configuration requise
       </p>
       <h1 class="page-heading">Configurez l’année scolaire courante</h1>
@@ -17,19 +17,19 @@
     onboarding.managedEstablishments().length > 1
   ) {
     <section class="section section-body" aria-label="Progression de la configuration">
-      <p class="text-sm font-semibold text-[#35473b]" role="status">
+      <p class="text-sm font-semibold text-ink-2" role="status">
         {{
           onboarding.managedEstablishments().length - onboarding.pendingEstablishments().length
         }}
         / {{ onboarding.managedEstablishments().length }} établissements configurés ·
         {{ onboarding.pendingEstablishments().length }} restant(s)
       </p>
-      <ol class="mt-3 space-y-2 text-sm text-[#69756d]">
+      <ol class="mt-3 space-y-2 text-sm text-ink-4">
         @for (school of onboarding.pendingEstablishments(); track school.id; let first = $first) {
           <li
             [attr.aria-current]="first ? 'step' : null"
             [class.font-semibold]="first"
-            [class.text-[#244a37]]="first"
+            [class.text-brand-700]="first"
           >
             {{ school.name }} · {{ first ? 'À configurer maintenant' : 'À suivre' }}
           </li>
@@ -39,14 +39,14 @@
   }
   @if (onboarding.establishment(); as establishment) {
     <div
-      class="rounded-xl border border-[#e1e7e0] bg-[#f8faf7] px-5 py-4 sm:px-6"
+      class="rounded-xl border border-line bg-subtle px-5 py-4 sm:px-6"
       aria-label="Établissement à configurer"
     >
-      <p class="text-xs font-semibold uppercase tracking-wide text-[#69756d]">
+      <p class="meta-label">
         Établissement à configurer
       </p>
-      <p class="mt-1 text-lg font-semibold text-[#26372d]">{{ establishment.name }}</p>
-      <p class="mt-1 text-sm text-[#69756d]">
+      <p class="mt-1 text-lg font-semibold text-ink">{{ establishment.name }}</p>
+      <p class="mt-1 text-sm text-ink-4">
         Code : <span class="font-mono">{{ establishment.code }}</span>
       </p>
     </div>
