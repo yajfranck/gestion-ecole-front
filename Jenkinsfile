@@ -2,7 +2,7 @@
 // Checkout sur built-in : le contrôleur fournit Git et l'accès au dépôt.
 // Agent node22 : Node.js 22 (>= 22.12), npm et Chrome/Chromium ; Git inutile.
 // Agent docker : Docker, tar, gzip et client SSH/SCP ; Git et Node inutiles.
-// Job Multibranch Pipeline ; adapter 'main' si la branche de livraison diffère.
+// Job Multibranch Pipeline ; déploiement sur toutes les branches, hors pull requests.
 // Credentials Jenkins : frontend-deploy-ssh (clé SSH),
 // frontend-known-hosts (fichier known_hosts vérifié).
 // Le serveur reçoit une archive .tar.gz ; aucun conteneur n'est démarré.
@@ -19,7 +19,7 @@ pipeline {
 
     parameters {
         string(name: 'CHECKOUT_AGENT', defaultValue: 'built-in', description: 'Nœud disposant de Git pour le checkout ; contrôleur par défaut.')
-        string(name: 'DEPLOY_HOST', defaultValue: '', description: 'Nom DNS ou IPv4 du serveur Linux.')
+        string(name: 'DEPLOY_HOST', defaultValue: '77.216.209.118', description: 'Nom DNS ou IPv4 du serveur Linux.')
         string(name: 'DEPLOY_PATH', defaultValue: '/opt/gestion-ecole/images', description: 'Répertoire serveur dans lequel déposer l’image Docker compressée.')
     }
 
@@ -102,10 +102,7 @@ pipeline {
             agent { label 'docker' }
             when {
                 beforeAgent true
-                allOf {
-                    branch 'main'
-                    not { changeRequest() }
-                }
+                not { changeRequest() }
             }
             steps {
                 deleteDir()
