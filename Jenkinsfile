@@ -47,7 +47,7 @@ pipeline {
                     env.IMAGE_ARCHIVE = "${env.IMAGE_NAME}-${version}.tar"
                 }
                 // Chaque agent a son workspace : seules les sources utiles sont transportées.
-                stash name: 'sources-front', includes: 'Dockerfile,package.json,package-lock.json,angular.json,tsconfig*.json,.postcssrc.json,src/**,public/**'
+                stash name: 'sources-front', includes: 'Dockerfile,package.json,package-lock.json,angular.json,karma.ci.conf.cjs,tsconfig*.json,.postcssrc.json,src/**,public/**'
             }
             post {
                 always {
@@ -87,8 +87,8 @@ pipeline {
                 unstash 'sources-front'
                 // Une nouvelle allocation peut viser un autre workspace ou un autre agent.
                 sh 'npm ci --no-audit --no-fund'
-                // Lanceur intégré à Angular 20 pour les agents CI sans sandbox Chrome utilisable.
-                sh 'npm test -- --watch=false --browsers=ChromeHeadlessNoSandbox --code-coverage'
+                // Configuration CI : Chrome sans sandbox et délais adaptés à l'agent Jenkins.
+                sh 'npm test -- --karma-config=karma.ci.conf.cjs --watch=false --browsers=ChromeHeadlessNoSandbox --code-coverage'
             }
             post {
                 always {
