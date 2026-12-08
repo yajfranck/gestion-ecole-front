@@ -19,8 +19,8 @@ pipeline {
 
     parameters {
         string(name: 'CHECKOUT_AGENT', defaultValue: 'built-in', description: 'Nœud disposant de Git pour le checkout ; contrôleur par défaut.')
-        string(name: 'DEPLOY_HOST', defaultValue: '77.216.209.118', description: 'Nom DNS ou IPv4 du serveur Linux.')
-        string(name: 'DEPLOY_PATH', defaultValue: '/opt/gestion-ecole/images', description: 'Répertoire serveur dans lequel déposer l’image Docker compressée.')
+        string(name: 'DEPLOY_HOST', defaultValue: '77.216.209.118', trim: true, description: 'Nom DNS ou IPv4 du serveur Linux.')
+        string(name: 'DEPLOY_PATH', defaultValue: '/opt/gestion-ecole/images', trim: true, description: 'Répertoire serveur dans lequel déposer l’image Docker compressée.')
     }
 
     environment {
@@ -108,11 +108,18 @@ pipeline {
                 deleteDir()
                 unstash 'front'
                 script {
-                    if (!(params.DEPLOY_HOST ==~ /[a-zA-Z0-9][a-zA-Z0-9.-]*/)
-                        || !(params.DEPLOY_PATH ==~ /\/[a-zA-Z0-9_\/.\-]+/)
-                        || params.DEPLOY_PATH.contains('..')) {
-                        error('Renseigner DEPLOY_HOST et un DEPLOY_PATH absolu sans espace ni ..')
+                    // Les anciens builds peuvent encore fournir des paramètres vides.
+                    def deployHost = params.DEPLOY_HOST?.trim() ?: '77.216.209.118'
+                    def deployPath = params.DEPLOY_PATH?.trim() ?: '/opt/gestion-ecole/images'
+                    if (!(deployHost ==~ /[a-zA-Z0-9][a-zA-Z0-9.-]*/)) {
+                        error('DEPLOY_HOST invalide : fournir un nom DNS ou une IPv4 sans protocole ni port.')
                     }
+                    if (!(deployPath ==~ /\/[a-zA-Z0-9_\/.\-]+/) || deployPath.contains('..')) {
+                        error('DEPLOY_PATH invalide : fournir un chemin absolu sans espace ni ..')
+                    }
+                    env.FRONTEND_DEPLOY_HOST = deployHost
+                    env.FRONTEND_DEPLOY_PATH = deployPath
+                    echo "Destination de déploiement : ${deployHost}:${deployPath}"
                 }
                 // Le contexte contient uniquement le Dockerfile et le build Angular.
                 sh 'docker build --pull -t "$RELEASE_IMAGE" .'
@@ -120,7 +127,7 @@ pipeline {
                     sshUserPrivateKey(credentialsId: 'frontend-deploy-ssh', keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER'),
                     file(credentialsId: 'frontend-known-hosts', variable: 'SSH_KNOWN_HOSTS')
                 ]) {
-                    withEnv(["DEPLOY_HOST=${params.DEPLOY_HOST}", "DEPLOY_PATH=${params.DEPLOY_PATH}"]) {
+                    withEnv(["DEPLOY_HOST=${env.FRONTEND_DEPLOY_HOST}", "DEPLOY_PATH=${env.FRONTEND_DEPLOY_PATH}"]) {
                         sh '''
                             set +x
                             set -eu
