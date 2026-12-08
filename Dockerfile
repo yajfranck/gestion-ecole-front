@@ -9,6 +9,8 @@ COPY dist/gestion_ecole_front/browser/ /usr/share/nginx/html/
 ENV NGINX_ENVSUBST_FILTER=API_UPSTREAM
 
 RUN <<'SHELL'
+set -eu
+mkdir -p /etc/nginx/templates
 cat > /etc/nginx/templates/default.conf.template <<'NGINX'
 map $http_x_forwarded_proto $forwarded_proto {
     default $scheme;
