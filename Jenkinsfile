@@ -20,7 +20,7 @@ pipeline {
     parameters {
         string(name: 'CHECKOUT_AGENT', defaultValue: 'built-in', description: 'Nœud disposant de Git pour le checkout ; contrôleur par défaut.')
         string(name: 'DEPLOY_HOST', defaultValue: '77.216.209.118', trim: true, description: 'Nom DNS ou IPv4 du serveur Linux.')
-        string(name: 'DEPLOY_PATH', defaultValue: '/opt/gestion-ecole/images/front', trim: true, description: 'Répertoire serveur dans lequel déposer l’image Docker compressée.')
+        string(name: 'DEPLOY_PATH', defaultValue: '/opt/gestion-ecole/images/frontend', trim: true, description: 'Répertoire serveur dans lequel déposer l’image Docker compressée.')
     }
 
     environment {
