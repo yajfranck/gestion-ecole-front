@@ -87,7 +87,8 @@ pipeline {
                 unstash 'sources-front'
                 // Une nouvelle allocation peut viser un autre workspace ou un autre agent.
                 sh 'npm ci --no-audit --no-fund'
-                sh 'npm test -- --watch=false --browsers=ChromeHeadless --code-coverage'
+                // Lanceur intégré à Angular 20 pour les agents CI sans sandbox Chrome utilisable.
+                sh 'npm test -- --watch=false --browsers=ChromeHeadlessNoSandbox --code-coverage'
             }
             post {
                 always {
