@@ -18,7 +18,7 @@ export class StudentFormComponent {
   private readonly destroyRef = inject(DestroyRef);
   readonly establishmentId = input.required<string>();
   readonly student = input<Student | null>(null);
-  readonly initialIdentity = input<{ firstName: string; lastName: string } | null>(null);
+  readonly initialIdentity = input<{ firstName: string; lastName: string; healthNotes?: string | null } | null>(null);
   readonly showDateOfBirth = input(true);
   readonly embedded = input(false);
   readonly submitLabel = input('');
@@ -32,19 +32,20 @@ export class StudentFormComponent {
   protected firstName = '';
   protected lastName = '';
   protected dateOfBirth = '';
+  protected healthNotes = '';
   protected readonly today = localDateKey;
 
   constructor() {
-    effect(() => { const initial = this.initialIdentity() ?? this.student(); if (initial) { this.firstName = initial.firstName; this.lastName = initial.lastName; } });
+    effect(() => { const initial = this.initialIdentity() ?? this.student(); if (initial) { this.firstName = initial.firstName; this.lastName = initial.lastName; this.healthNotes = initial.healthNotes ?? this.student()?.healthNotes ?? ''; } });
   }
 
-  snapshot(): { firstName: string; lastName: string } { return { firstName: this.firstName, lastName: this.lastName }; }
+  snapshot(): { firstName: string; lastName: string; healthNotes?: string } { return { firstName: this.firstName, lastName: this.lastName, ...(this.healthNotes || this.student()?.healthNotes ? {healthNotes:this.healthNotes} : {}) }; }
   submit(): void { this.save(); }
 
   canClose(): boolean {
     if (this.saving()) return false;
     const student = this.student();
-    if (student ? this.firstName.trim() === student.firstName && this.lastName.trim() === student.lastName : !(this.firstName.trim() || this.lastName.trim() || this.dateOfBirth)) return true;
+    if (student ? this.firstName.trim() === student.firstName && this.lastName.trim() === student.lastName && this.healthNotes.trim() === (student.healthNotes ?? '') : !(this.firstName.trim() || this.lastName.trim() || this.dateOfBirth || this.healthNotes)) return true;
     this.confirmation.confirm('Abandonner la saisie de cet élève ?', () => this.canceled.emit());
     return false;
   }
@@ -60,21 +61,23 @@ export class StudentFormComponent {
       this.error.set('Le prénom et le nom sont obligatoires, avec 100 caractères maximum chacun.'); return;
     }
     if (!existing && this.showDateOfBirth() && !isPastOrPresentDate(this.dateOfBirth)) { this.error.set('La date de naissance doit être une date valide, aujourd’hui ou dans le passé.'); return; }
-    const changes: Partial<Pick<Student, 'firstName' | 'lastName'>> = {};
+    if (this.healthNotes.length > 4000) { this.error.set('Le champ Santé est limité à 4 000 caractères.'); return; }
+    const changes: Partial<Pick<Student, 'firstName' | 'lastName' | 'healthNotes'>> = {};
     if (existing) {
       if (firstName !== existing.firstName) changes.firstName = firstName;
       if (lastName !== existing.lastName) changes.lastName = lastName;
+      if (this.healthNotes.trim() !== (existing.healthNotes ?? '')) changes.healthNotes = this.healthNotes.trim();
       if (!Object.keys(changes).length) { this.error.set(null); this.updated.emit(existing); return; }
     }
     this.saving.set(true); this.busyChange.emit(true); this.error.set(null);
     const request = existing
       ? this.api.updateStudent(this.establishmentId(), existing.id, changes)
-      : this.api.createStudent(this.establishmentId(), { firstName, lastName, ...(this.showDateOfBirth() && this.dateOfBirth ? { dateOfBirth: this.dateOfBirth } : {}) });
+      : this.api.createStudent(this.establishmentId(), { firstName, lastName, ...(this.healthNotes.trim() ? {healthNotes:this.healthNotes.trim()} : {}), ...(this.showDateOfBirth() && this.dateOfBirth ? { dateOfBirth: this.dateOfBirth } : {}) });
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (student) => {
         this.saving.set(false); this.busyChange.emit(false);
         if (existing) { this.updated.emit(student); }
-        else { this.firstName = ''; this.lastName = ''; this.dateOfBirth = ''; this.created.emit(student); }
+        else { this.firstName = ''; this.lastName = ''; this.dateOfBirth = ''; this.healthNotes = ''; this.created.emit(student); }
       },
       error: (error: unknown) => { this.saving.set(false); this.busyChange.emit(false); this.error.set(error instanceof HttpErrorResponse && error.status === 404 ? 'Cet établissement est absent ou inaccessible.' : apiError(error)); }
     });

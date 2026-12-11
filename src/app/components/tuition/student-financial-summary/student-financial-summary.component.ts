@@ -1,3 +1,6 @@
+import { OtherPaymentDescriptionComponent } from '../other-payment-description/other-payment-description.component';
+import { paymentDescriptionError } from '../../../shared/payment-description';
+import { PaymentOrderStatusComponent } from '../payment-order-status/payment-order-status.component';
 import { PaymentReceiptDownloadComponent } from '../payment-receipt-download/payment-receipt-download.component';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
@@ -11,7 +14,7 @@ import { PaymentScheduleService } from '../../../service/payment-schedule-servic
 import { PaymentOperation } from '../../../shared/payment-operation';
 import { apiError } from '../../../shared/api-error';
 
-@Component({ selector: 'app-student-financial-summary', imports: [PaymentReceiptDownloadComponent, FormsModule, CurrencyPipe, DatePipe], changeDetection: ChangeDetectionStrategy.OnPush,
+@Component({ selector: 'app-student-financial-summary', imports: [OtherPaymentDescriptionComponent, PaymentOrderStatusComponent, PaymentReceiptDownloadComponent, FormsModule, CurrencyPipe, DatePipe], changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './student-financial-summary.component.html', styleUrl: './student-financial-summary.component.css' })
 export class StudentFinancialSummaryComponent {
   readonly establishmentId = input.required<string>(); readonly academicYearId = input.required<string>(); readonly studentId = input.required<string>();
@@ -22,9 +25,10 @@ export class StudentFinancialSummaryComponent {
   protected readonly chargeId = signal(''); protected readonly currency = signal(''); protected readonly paymentId = signal('');
   protected readonly schedule = computed(() => this.data()?.schedules.find(item => item.schedule.chargeId === this.chargeId()) ?? this.data()?.schedules[0] ?? null);
   protected readonly payment = computed(() => this.data()?.payments.find(item => item.id === this.paymentId()) ?? null);
-  protected readonly unpaid = computed(() => this.data()?.schedules.filter(schedule => schedule.currency === this.currency()).flatMap(schedule => schedule.installments.filter(item => item.remaining > 0 && item.installment.lifecycle === 'ACTIVE').map(item => ({...item,feeName:schedule.name}))) ?? []);
+  protected readonly unpaid = computed(() => this.data()?.schedules.filter(schedule => schedule.currency === this.currency()).flatMap(schedule => schedule.installments.filter(item => item.remaining > 0 && item.installment.lifecycle === 'ACTIVE').map(item => ({...item,feeName:schedule.name,eligibility:schedule.paymentEligibility}))) ?? []);
+  protected readonly currencyBlocked = computed(() => this.unpaid().length > 0 && this.unpaid().every(item => item.eligibility?.blocked));
   protected readonly statusLabels = INSTALLMENT_STATUS_LABELS;
-  protected amount: number | null = null; protected method = ''; protected reference = ''; protected useCredit = false; protected acceptOverpayment = false; protected manual = false;
+  protected amount: number | null = null; protected method = ''; protected reference = ''; protected description = ''; protected useCredit = false; protected acceptOverpayment = false; protected manual = false;
   protected allocationAmounts: Record<string, number | null> = {};
   protected adjustmentKind: ScheduleAdjustment['kind'] = 'DEFER'; protected installmentId = ''; protected dueOn = ''; protected grace = 0;
   protected discount: number | null = null; protected reason = ''; protected replacements = [{label:'Nouvelle échéance',amount:null as number | null,dueOn:'',graceDays:0}];
@@ -49,13 +53,16 @@ export class StudentFinancialSummaryComponent {
       error:error=>{this.saving.set(false);this.error.set(apiError(error));}});
   }
   protected pay(): void {
+    if(this.loading() || this.currencyBlocked()) return;
+    if(this.manual && this.unpaid().some(item => item.eligibility?.blocked && Number(this.allocationAmounts[item.installment.id]) > 0)) { this.error.set('Réglez les prérequis avant de sélectionner un frais bloqué.'); return; }
     if(this.saving() || !this.amount || !this.currency())return;
+    const descriptionError = this.useCredit ? null : paymentDescriptionError(this.method,this.description); if(descriptionError){this.error.set(descriptionError);return;}
     const allocations=this.manual?this.unpaid().filter(item=>Number(this.allocationAmounts[item.installment.id])>0).map(item=>({installmentId:item.installment.id,amount:Number(this.allocationAmounts[item.installment.id])})):undefined;
     if(this.manual && (!allocations?.length || Math.round(allocations.reduce((total,item)=>total+item.amount,0)*100)!==Math.round(this.amount*100))){this.error.set('Les affectations manuelles doivent couvrir exactement le versement.');return;}
     const request: PaymentBatch={amount:this.amount,currency:this.currency(),paymentMethodCode:this.useCredit?undefined:this.method,reference:this.reference.trim() || undefined,
-      useCredit:this.useCredit,acceptOverpayment:this.acceptOverpayment,allocations};
+      ...(this.method==='OTHER' && !this.useCredit ? {description:this.description.trim()} : {}),useCredit:this.useCredit,acceptOverpayment:this.acceptOverpayment,allocations};
     const key=this.batchOperation.forRequest({scope:this.loadedScope,student:this.studentId(),request});
-    this.run(this.api.batch(this.establishmentId(),this.academicYearId(),this.studentId(),request,key),this.batchOperation,'Versement enregistré.',()=>{this.amount=null;this.allocationAmounts={};this.reference='';});
+    this.run(this.api.batch(this.establishmentId(),this.academicYearId(),this.studentId(),request,key),this.batchOperation,'Versement enregistré.',()=>{this.amount=null;this.allocationAmounts={};this.reference='';this.description='';});
   }
   protected addReplacement(): void { this.replacements=[...this.replacements,{label:`Échéance ${this.replacements.length+1}`,amount:null,dueOn:'',graceDays:0}]; }
   protected removeReplacement(index: number): void { this.replacements=this.replacements.filter((_,position)=>position!==index); }

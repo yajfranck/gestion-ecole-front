@@ -12,7 +12,9 @@
     @if (canView('history')) { <button class="border-b-2 px-3 py-2 text-sm font-semibold" type="button" (click)="selectView('history')" [class.border-brand-700]="activeView() === 'history'" [class.text-brand-700]="activeView() === 'history'" [class.border-transparent]="activeView() !== 'history'" [class.text-ink-4]="activeView() !== 'history'" [attr.aria-pressed]="activeView() === 'history'">Historique</button> }
     @if (canView('settings')) { <button class="border-b-2 px-3 py-2 text-sm font-semibold" type="button" (click)="selectView('settings')" [class.border-brand-700]="activeView() === 'settings'" [class.text-brand-700]="activeView() === 'settings'" [class.border-transparent]="activeView() !== 'settings'" [class.text-ink-4]="activeView() !== 'settings'" [attr.aria-pressed]="activeView() === 'settings'">Configuration</button> }
     @if (canView('installments')) { <button class="border-b-2 px-3 py-2 text-sm font-semibold" type="button" (click)="selectView('installments')" [class.border-brand-700]="activeView() === 'installments'" [class.text-brand-700]="activeView() === 'installments'" [class.border-transparent]="activeView() !== 'installments'" [attr.aria-pressed]="activeView() === 'installments'">Échéances</button> }
+    @if (canView('reports')) { <button class="border-b-2 px-3 py-2 text-sm font-semibold" type="button" (click)="selectView('reports')" [class.border-brand-700]="activeView() === 'reports'" [class.text-brand-700]="activeView() === 'reports'" [class.border-transparent]="activeView() !== 'reports'" [attr.aria-pressed]="activeView() === 'reports'">Rapports élèves</button> }
   </nav>
+  @if (activeView() === 'reports' && canView('reports')) { @defer { <app-student-report [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [classes]="classes()" [students]="students()" [feeTypes]="feeTypes()" [fees]="fees()" [methods]="paymentMethods()" /> } @loading { <p class="state-loading">Chargement des rapports…</p> } }
 
   @if (activeView() === 'installments' && canView('installments')) {
     <app-payment-schedule-workspace [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [students]="students()" [classes]="classes()" [feeTypes]="feeTypes()" [paymentMethods]="paymentMethods()" [initialStudentId]="initialStudentId()" />
@@ -49,6 +51,7 @@
         </div>
       </form>
 </ng-template></app-form-modal>
+      <app-payment-order-settings *appPermission="'can_tuition_fee_type_read'" [establishmentId]="establishmentId()" [catalogRevision]="feeTypeRevision()" (saved)="onPaymentOrderSaved()" />
       @if (feeTypes().length) {
         <div class="mt-4 overflow-x-auto">
           <table class="min-w-full text-left text-sm">
@@ -252,13 +255,14 @@
                   <td class="whitespace-nowrap px-3 py-3 font-semibold text-warning">{{ formatAmount(charge.balance, charge.currency) }}</td>
                   <td class="whitespace-nowrap px-3 py-3"><span class="text-ink-4">{{ charge.dueDate }}</span>@if (charge.overdue) { <span class="ml-2 rounded-full bg-danger-soft px-2 py-1 text-[11px] font-semibold text-danger">En retard</span> }</td>
                   <td class="px-3 py-3 text-right">
-<app-table-actions [label]="'Actions du solde de ' + studentName(charge)"><button *appPermission="{all: ['can_payment_record', 'can_tuition_read']}" type="button" (click)="startPayment(charge)" appTableAction="pay">{{ paymentChargeId() === charge.id ? 'Annuler' : 'Encaisser' }}</button></app-table-actions>
+<app-payment-order-status [eligibility]="charge.paymentEligibility" /><app-table-actions [label]="'Actions du solde de ' + studentName(charge)"><button *appPermission="{all: ['can_payment_record', 'can_tuition_read']}" type="button" (click)="startPayment(charge)" [disabled]="charge.paymentEligibility?.blocked || isLoadingCharges()" appTableAction="pay">{{ charge.paymentEligibility?.blocked ? '🔒 Bloqué' : paymentChargeId() === charge.id ? 'Annuler' : 'Encaisser' }}</button></app-table-actions>
 </td>
                 </tr>
                 @if (paymentChargeId() === charge.id) {
                   <tr><td class="p-0" colspan="6"><app-form-modal title="Enregistrer un paiement" [busy]="isSavingPaymentFor() === charge.id" (closed)="cancelPayment()" [showTrigger]="false" [open]="true"><ng-template>
 <form class="form-grid" (ngSubmit)="recordPayment(charge)" [attr.aria-busy]="isSavingPaymentFor() === charge.id">
                       <p class="form-title">Encaisser un paiement</p>
+                      <app-other-payment-description class="form-field-wide" [method]="paymentMethodCode" [(description)]="paymentDescription" [disabled]="isSavingPaymentFor() === charge.id" />
                       <div class="form-row">
                         <label class="form-field form-field-compact">
                           <span class="form-label is-required">Montant reçu</span>
@@ -332,7 +336,7 @@
                       <div class="mt-2 divide-y divide-line-soft">
                         @for (payment of charge.payments; track payment.id) {
                           <div class="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
-                            <span class="text-ink-2">{{ formatAmount(payment.amount, payment.currency) }} · {{ payment.receivedAt | date:'short' }} · {{ paymentMethodName(payment.paymentMethodCode) }}</span>
+                            <span class="text-ink-2">{{ formatAmount(payment.amount, payment.currency) }} · {{ payment.receivedAt | date:'short' }} · {{ paymentMethodName(payment.paymentMethodCode) }} @if (payment.description) { <span class="block">{{ payment.description }}</span> }</span>
                             <app-table-actions [label]="'Actions du reçu ' + payment.receiptNumber"><button *appPermission="'can_payment_receipt_read'" type="button" (click)="loadReceipt(payment)" [disabled]="loadingReceiptId() === payment.id" appTableAction="receipt">{{ loadingReceiptId() === payment.id ? 'Chargement…' : 'Reçu ' + payment.receiptNumber }}</button></app-table-actions>
                           </div>
                         }

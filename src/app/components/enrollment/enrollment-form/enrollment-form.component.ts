@@ -1,3 +1,5 @@
+import { OtherPaymentDescriptionComponent } from '../../tuition/other-payment-description/other-payment-description.component';
+import { paymentDescriptionError } from '../../../shared/payment-description';
 import { EnrollmentPaymentOptionsComponent, type EnrollmentFinanceState } from '../enrollment-payment-options/enrollment-payment-options.component';
 import type { EnrollmentFinancialSelection } from '../../../models/payment-schedule/payment-schedule.model';
 import { EnrollmentSelectionDraft } from '../../../models/enrollment/enrollment-draft.model';
@@ -19,12 +21,13 @@ import { EnrollmentService } from '../../../service/enrollment-service/enrollmen
 import { TuitionService } from '../../../service/tuition-service/tuition.service';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { PendingChangesService } from '../../../shared/pending-changes.service';
+import { paymentOrderError } from '../../../shared/payment-order-error';
 import { apiError } from '../../../shared/api-error';
 import { EnrollmentContextService } from '../../../service/enrollment-context-service/enrollment-context.service';
 
-interface FeeLine { fee: TuitionFee; balance: number; previouslyPaid: number; amount: number | null; method: string; reference: string; minimum?: number; configured?: boolean }
+interface FeeLine { fee: TuitionFee; balance: number; previouslyPaid: number; amount: number | null; method: string; reference: string; description: string; minimum?: number; configured?: boolean }
 
-@Component({ selector: 'app-enrollment-form', imports: [PermissionDirective, FormsModule, CurrencyPipe, EnrollmentPaymentOptionsComponent], templateUrl: './enrollment-form.component.html', styleUrl: './enrollment-form.component.css' })
+@Component({ selector: 'app-enrollment-form', imports: [OtherPaymentDescriptionComponent, PermissionDirective, FormsModule, CurrencyPipe, EnrollmentPaymentOptionsComponent], templateUrl: './enrollment-form.component.html', styleUrl: './enrollment-form.component.css' })
 export class EnrollmentFormComponent implements OnDestroy {
   readonly busyChange = output<boolean>();
   private readonly reportBusy = effect(() => this.busyChange.emit(this.saving()));
@@ -113,7 +116,7 @@ export class EnrollmentFormComponent implements OnDestroy {
     const initial = this.initialSelection();
     const restoring = (this.loading() || this.loadingRooms()) && initial?.schoolClassId === this.schoolClassId && initial.phase > 1;
     return { ...(this.financialSelections().length ? {financialSelections:this.financialSelections()} : {}), schoolClassId: this.schoolClassId, classroomId: this.classroomId || (restoring ? initial.classroomId : ''), phase: restoring ? initial.phase : this.step(), acceptAdvance: restoring ? initial.acceptAdvance : this.acceptAdvance,
-      payments: restoring && !this.lines().length ? initial.payments : this.lines().map(line => ({ feeId: line.fee.id, amount: line.amount, method: line.method, reference: line.reference })) };
+      payments: restoring && !this.lines().length ? initial.payments : this.lines().map(line => ({ feeId: line.fee.id, amount: line.amount, method: line.method, reference: line.reference, ...(line.description ? {description:line.description} : {}) })) };
   }
 
   continue(): void {
@@ -187,7 +190,7 @@ export class EnrollmentFormComponent implements OnDestroy {
     const initial = this.initialSelection();
     const restored = initial?.schoolClassId === this.schoolClassId && initial.classroomId === this.classroomId ? initial : null;
     const preserveCurrent = preservePayments && this.lines().length > 0;
-    const previous = new Map<string, { amount: number | null; method: string; reference: string }>(preserveCurrent ? this.lines().map(line => [line.fee.id, line]) : (restored?.payments ?? []).map(payment => [payment.feeId, payment]));
+    const previous = new Map<string, { amount: number | null; method: string; reference: string; description?: string }>(preserveCurrent ? this.lines().map(line => [line.fee.id, line]) : (restored?.payments ?? []).map(payment => [payment.feeId, payment]));
     if (restored && !preserveCurrent) this.acceptAdvance = restored.acceptAdvance;
     this.loading.set(true); this.error.set(null);
     const fees = this.context?.getTuitionFees(this.establishmentId(), this.academicYearId(), refresh) ?? this.tuition.getTuitionFees(this.establishmentId(), this.academicYearId());
@@ -207,7 +210,7 @@ export class EnrollmentFormComponent implements OnDestroy {
           const charge = charges.find((item) => item.feeId === fee.id && item.studentId === this.studentId && item.establishmentId === this.establishmentId());
           const balance = Math.max(0, charge?.balance ?? fee.amount);
           const saved = previous.get(fee.id);
-          return { fee, balance, previouslyPaid: charge?.totalPaid ?? 0, amount: balance === 0 ? null : saved ? saved.amount : balance, method: saved?.method ?? methods[0]?.code ?? '', reference: saved?.reference ?? '' };
+          return { fee, balance, previouslyPaid: charge?.totalPaid ?? 0, amount: balance === 0 ? null : saved ? saved.amount : balance, method: saved?.method ?? methods[0]?.code ?? '', reference: saved?.reference ?? '', description: saved?.description ?? '' };
         }));
         this.step.set(2); this.pending.dirty.set(true); this.loading.set(false);
       }, error: (error) => { if (version !== this.revision) return; this.error.set(apiError(error)); this.loading.set(false); }
@@ -224,7 +227,7 @@ export class EnrollmentFormComponent implements OnDestroy {
 
   protected payments(): EnrollmentPaymentRequest[] {
     return this.lines().filter((line) => Number(line.amount) > 0).map((line) => ({ feeId: line.fee.id, amount: Number(line.amount), paymentMethodCode: line.method,
-      ...(line.reference.trim() ? { reference: line.reference.trim() } : {}) }));
+      ...(line.reference.trim() ? { reference: line.reference.trim() } : {}), ...(line.method === 'OTHER' ? {description:line.description.trim()} : {}) }));
   }
 
   protected validPayments(): boolean {
@@ -240,6 +243,8 @@ export class EnrollmentFormComponent implements OnDestroy {
     }
     for (const line of lines) {
       const amount = Number(line.amount);
+      const descriptionError = amount > 0 ? paymentDescriptionError(line.method,line.description) : null;
+      if(descriptionError) { this.error.set(descriptionError); return false; }
       if (!Number.isFinite(amount) || amount < 0 || amount > line.balance || (amount > 0 && (!/^\d{1,10}(?:\.\d{1,2})?$/.test(String(amount)) || !this.methods().some((method) => method.code === line.method))) || line.reference.trim().length > 120) {
         this.error.set('Vérifiez les montants (deux décimales maximum, sans dépasser les soldes), les moyens de paiement et les références.'); return false;
       }
@@ -264,7 +269,9 @@ export class EnrollmentFormComponent implements OnDestroy {
       error: (error: unknown) => {
         this.saving.set(false);
         this.context?.invalidatePayments(this.establishmentId(), this.academicYearId(), this.studentId);
-        if (error instanceof HttpErrorResponse && error.error?.code === 'ENROLLMENT_PAYMENT_REQUIRED') {
+        const blocked = paymentOrderError(error);
+        if (blocked) { this.error.set(blocked); this.step.set(2); }
+        else if (error instanceof HttpErrorResponse && error.error?.code === 'ENROLLMENT_PAYMENT_REQUIRED') {
           this.unpaidFeeIds.set(Array.isArray(error.error.unpaidFeeIds) ? error.error.unpaidFeeIds.filter((id: unknown): id is string => typeof id === 'string') : []);
           this.step.set(2);
           this.error.set('Le règlement requis n’est pas satisfait. Aucun paiement ni inscription de cette tentative n’a été conservé. Corrigez et renvoyez l’ensemble des versements.');

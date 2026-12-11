@@ -1,3 +1,4 @@
+import type { PaymentEligibility } from '../tuition/payment-order.model';
 import type { TuitionFee, TuitionPayment } from '../tuition/tuition.model';
 
 export type PaymentMode = 'FULL' | 'INSTALLMENTS' | 'DEFERRED' | 'PERIODIC';
@@ -73,6 +74,7 @@ export interface ScheduleDetails {
   readonly terms: PaymentPlanTerms | null; readonly lifecycle: string;
 }
 export interface StudentPaymentSchedule {
+  readonly paymentEligibility?: PaymentEligibility;
   readonly schedule: ScheduleDetails; readonly name: string; readonly currency: string; readonly netAmount: number; readonly paid: number; readonly remaining: number;
   readonly currentlyDue: number; readonly futureAmount: number; readonly installments: readonly InstallmentView[];
 }
@@ -94,6 +96,7 @@ export interface StudentFinancialSummary {
   readonly reversals: readonly PaymentReversal[]; readonly credits: readonly FinancialCredit[];
 }
 export interface PaymentBatch {
+  readonly description?: string;
   readonly amount: number; readonly currency: string; readonly paymentMethodCode?: string; readonly reference?: string;
   readonly acceptOverpayment?: boolean; readonly useCredit?: boolean;
   readonly allocations?: readonly { readonly installmentId: string; readonly amount: number }[];

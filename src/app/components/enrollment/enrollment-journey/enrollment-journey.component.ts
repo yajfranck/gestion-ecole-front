@@ -98,7 +98,7 @@ export class EnrollmentJourneyComponent implements OnDestroy {
             this.context.setStudent(student);
             this.currentDraft.studentId = student.id;
             if (!draft?.studentId || draft.step !== 1 || !this.access.hasPermission('can_student_update', establishmentId)) {
-              this.currentDraft.identity = { firstName: student.firstName, lastName: student.lastName };
+              this.currentDraft.identity = { firstName: student.firstName, lastName: student.lastName, ...(student.healthNotes ? {healthNotes:student.healthNotes} : {}) };
             }
             this.identityInitial.set(structuredClone(this.currentDraft.identity));
             this.step.set(draft?.step === 1 ? 1 : 2);
@@ -137,9 +137,9 @@ export class EnrollmentJourneyComponent implements OnDestroy {
     this.unavailable.set(false);
     if (this.currentDraft) {
       this.currentDraft.studentId = student.id;
-      this.currentDraft.identity = { firstName: student.firstName, lastName: student.lastName };
+      this.currentDraft.identity = { firstName: student.firstName, lastName: student.lastName, ...(student.healthNotes ? {healthNotes:student.healthNotes} : {}) };
     }
-    this.identityInitial.set({ firstName: student.firstName, lastName: student.lastName });
+    this.identityInitial.set({ firstName: student.firstName, lastName: student.lastName, ...(student.healthNotes ? {healthNotes:student.healthNotes} : {}) });
     this.identityPending.set(false);
     this.guardianReady.set(false);
     this.step.set(2);
@@ -227,7 +227,7 @@ export class EnrollmentJourneyComponent implements OnDestroy {
     if (!this.currentDraft || this.destroyRef.destroyed) return false;
     if (this.step() === 1) this.currentDraft.identity = this.identityForm()?.snapshot() ?? this.currentDraft.identity;
     const student = this.student();
-    this.identityPending.set(!!student && (this.currentDraft.identity.firstName.trim() !== student.firstName || this.currentDraft.identity.lastName.trim() !== student.lastName));
+    this.identityPending.set(!!student && (this.currentDraft.identity.firstName.trim() !== student.firstName || this.currentDraft.identity.lastName.trim() !== student.lastName || (this.currentDraft.identity.healthNotes ?? '').trim() !== (student.healthNotes ?? '')));
     const guardians = this.step() === 2 ? this.guardianForm()?.snapshots() : undefined;
     if (guardians) {
       this.currentDraft.guardians = guardians;

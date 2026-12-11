@@ -28,7 +28,7 @@ export class StudentService {
 
   createStudent(
     establishmentId: string,
-    request: Pick<Student, 'firstName' | 'lastName'>
+    request: Pick<Student, 'firstName' | 'lastName' | 'healthNotes' | 'dateOfBirth'>
   ): Observable<Student> {
     return this.http.post<Student>(
       `${this.apiUrl}/establishments/${establishmentId}/students`,
@@ -39,7 +39,7 @@ export class StudentService {
   updateStudent(
     establishmentId: string,
     studentId: string,
-    request: Partial<Pick<Student, 'firstName' | 'lastName'>>
+    request: Partial<Pick<Student, 'firstName' | 'lastName' | 'healthNotes' | 'dateOfBirth'>>
   ): Observable<Student> {
     return this.http.patch<Student>(
       `${this.apiUrl}/establishments/${establishmentId}/students/${studentId}`,

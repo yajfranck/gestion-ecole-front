@@ -56,6 +56,7 @@ export const YEAR_NAVIGATION: PermissionNavItem[] = [
 ];
 
 export const FINANCE_VIEW_PERMISSIONS = {
+  reports: { all: ['can_student_report_read', 'can_student_read', 'can_tuition_read'] },
   installments: 'can_payment_schedule_read',
   payments: 'can_tuition_outstanding_read',
   fees: { any: ['can_tuition_read', { all: ['can_tuition_create', 'can_tuition_fee_type_read'] }] },

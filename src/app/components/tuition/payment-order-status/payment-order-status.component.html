@@ -1,0 +1,4 @@
+@if (eligibility(); as rule) { @if (rule.enabled) {
+  <p class="text-xs text-ink-4">Priorité {{ rule.priority }}</p>
+  @if (rule.blocked) { <div class="mt-1 text-sm text-danger" role="status"><p><span aria-hidden="true">🔒</span> Paiement bloqué — {{ rule.mode === 'FULL_PAYMENT' ? 'Régler intégralement' : 'Régler les échéances exigibles' }} :</p><ul class="list-inside list-disc">@for (fee of rule.blockingFees; track fee.chargeId) { <li>{{ fee.name }} : {{ fee.remainingDue | currency:fee.currency:'code' }} à régler</li> }</ul></div> }
+} }

@@ -1,6 +1,6 @@
 # Frais, règlements et échéanciers
 
-La page **Finances** propose la vue **Frais** pour configurer le tarif et son règlement, et la vue **Échéances** pour suivre les versements. L’ancien onglet **Modalités** a été retiré. Les types de frais système restent consultables ; les modifications et suppressions sont réservées aux types personnalisés.
+La page **Finances** propose la vue **Frais** pour configurer le tarif et son règlement, et la vue **Échéances** pour suivre les versements. L’ancien onglet **Modalités** a été retiré. Les types de frais système gardent leurs codes et libellés protégés ; leur priorité et leur caractère bloquant sont configurables comme pour les types personnalisés.
 
 ## Créer un frais et son règlement
 
@@ -74,3 +74,12 @@ Côté API, dans le projet `gestion-ecole` :
 - `README.md`, `doc-api.md` et `swagger.yaml` : documentation actualisée.
 
 Les chemins Java de production sont relatifs à `src/main/java/com/galactique/gestionecole`. Le front et l’API mis à jour doivent être utilisés ensemble. Aucun changement de schéma de base de données n’est nécessaire.
+
+
+## Ordre facultatif de paiement
+
+Dans **Finances > Paramètres > Types de frais**, le panneau **Priorité des paiements** permet d’activer l’obligation d’ordre, de déplacer chaque type avec les flèches et de choisir si le type bloque les suivants. Le rang est visible, y compris pour les types système. L’enregistrement demande confirmation. Le minimum obligatoire à l’inscription reste indépendant du caractère bloquant.
+
+La fonction est désactivée par défaut. Les modes proposés exigent soit le règlement intégral des frais précédents, soit le règlement de toutes leurs échéances actuellement exigibles. La configuration concerne l’établissement et ses années ; les contrôles financiers portent sur l’élève et l’année du versement. Les modifications nécessitent `can_tuition_fee_type_update` ; `can_tuition_fee_type_read` permet la consultation. Une version périmée exige de recharger avant de soumettre de nouveau.
+
+Les réponses serveur `paymentEligibility` alimentent les cadenas, les rangs et les motifs de blocage. Les encaissements simples et les affectations manuelles bloqués sont désactivés. Un versement automatique peut régler les prérequis puis les suivants dans la même transaction. Les échéanciers et créances sont rechargés après les paiements et corrections ; un remboursement peut rétablir un blocage. Les erreurs `PAYMENT_ORDER_BLOCKED` affichent les frais concernés et leurs montants restant exigibles, y compris pendant une inscription. Le backend reste l’autorité pour chaque tentative.

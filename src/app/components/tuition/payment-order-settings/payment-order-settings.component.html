@@ -1,0 +1,22 @@
+<section class="my-4 space-y-4 rounded-lg border border-line p-4" aria-label="Ordre de paiement" [attr.aria-busy]="busy()">
+  <h4 class="text-sm font-semibold text-ink-2">Priorité des paiements</h4>
+  <p class="form-hint">Cette fonction est facultative. Le caractère bloquant est indépendant du minimum obligatoire à l’inscription.</p>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p><button class="btn btn-secondary" type="button" (click)="load()">Recharger la configuration</button> }
+  @if (success()) { <p class="form-success" role="status">Configuration enregistrée.</p> }
+  @if (configuration(); as config) {
+    <fieldset class="space-y-4" [disabled]="busy() || !access.hasPermission('can_tuition_fee_type_update', establishmentId())">
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" [ngModel]="config.enabled" (ngModelChange)="setEnabled($event)">Obliger à respecter l’ordre de paiement</label>
+      <label class="form-field"><span class="form-label is-required">Validation des prérequis</span><select class="form-control" required [ngModel]="config.mode" (ngModelChange)="setMode($event)"><option value="FULL_PAYMENT">Règlement intégral des frais précédents</option><option value="DUE_INSTALLMENTS">Règlement de toutes les échéances exigibles</option></select></label>
+      <p class="form-hint">Les flèches permettent de réordonner les types, y compris les types système. Les frais non bloquants, annulés ou exonérés ne verrouillent pas les suivants.</p>
+      <ol class="divide-y divide-line-soft">@for (type of config.feeTypes; track type.feeTypeId; let index = $index) {
+        <li class="flex flex-wrap items-center gap-3 py-3"><span class="font-semibold text-brand-500">{{ type.priority }}.</span><span class="grow text-sm">{{ type.name }}</span>
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" [ngModel]="type.blocking" (ngModelChange)="setBlocking(type.feeTypeId, $event)" [attr.aria-label]="type.name + ' bloquant'">Bloquant</label>
+          <button type="button" class="btn btn-secondary" [disabled]="index === 0" [attr.aria-label]="'Monter ' + type.name" (click)="move(index, -1)">↑</button>
+          <button type="button" class="btn btn-secondary" [disabled]="index === config.feeTypes.length - 1" [attr.aria-label]="'Descendre ' + type.name" (click)="move(index, 1)">↓</button>
+        </li>
+      }</ol>
+      <p class="form-legend">* Champ obligatoire</p>
+      @if (access.hasPermission('can_tuition_fee_type_update', establishmentId())) { <button type="button" class="btn btn-primary" (click)="save()">{{ busy() ? 'Enregistrement…' : 'Enregistrer la configuration' }}</button> }
+    </fieldset>
+  } @else if (!error()) { <p class="state-loading" role="status">Chargement de l’ordre…</p> }
+</section>

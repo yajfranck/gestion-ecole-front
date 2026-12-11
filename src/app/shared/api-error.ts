@@ -1,9 +1,12 @@
+import { paymentOrderError } from './payment-order-error';
 import { HttpErrorResponse } from '@angular/common/http';
 import { LicenseBlockedError } from '../core/license.interceptor';
 
 export function apiError(error: unknown, licenseBlocked = false): string {
+  const blocked = paymentOrderError(error); if (blocked) return blocked;
   if (error instanceof LicenseBlockedError) return error.message;
   if (!(error instanceof HttpErrorResponse)) return 'Une erreur est survenue. Réessayez.';
+  if (error.error?.code === 'PAYMENT_DESCRIPTION_REQUIRED') return 'Renseignez une description de 1 à 500 caractères pour le moyen de paiement Autre.';
   if (error.status === 403) return licenseBlocked
     ? 'Opération bloquée par la licence de l’établissement.'
     : 'Accès refusé. Vos droits ou la licence ne permettent pas cette opération.';

@@ -5,4 +5,6 @@ export interface Student {
   firstName: string;
   lastName: string;
   enabled: boolean;
+  healthNotes?: string | null;
+  dateOfBirth?: string | null;
 }

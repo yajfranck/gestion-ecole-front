@@ -58,6 +58,9 @@ describe('TuitionWorkspaceComponent', () => {
     expect(fixture.nativeElement.querySelector('app-tuition-fee-wizard')).toBeNull();
 
     openTab(fixture, 3);
+    http.expectOne(request => request.url.endsWith('/tuition-fee-types/payment-order')).flush({enabled:false,mode:'FULL_PAYMENT',version:0,feeTypes:[{feeTypeId:FEE_TYPE.id,name:FEE_TYPE.name,priority:1,blocking:true}]});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Priorité des paiements');
     expect(fixture.nativeElement.textContent).toContain('Moyens de paiement');
     expect(fixture.nativeElement.textContent).toContain('Types de frais');
     expect(fixture.nativeElement.textContent).toContain('TUITION');

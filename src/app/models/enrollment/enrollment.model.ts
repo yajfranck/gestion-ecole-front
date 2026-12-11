@@ -16,6 +16,7 @@ export interface Enrollment {
 }
 
 export interface EnrollmentPaymentRequest {
+  description?: string;
   feeId: string;
   amount: number;
   paymentMethodCode: string;

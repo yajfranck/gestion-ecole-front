@@ -2,6 +2,7 @@ import type { EnrollmentFinancialSelection } from '../payment-schedule/payment-s
 import { LinkGuardianRequest } from '../guardian/guardian.model';
 
 export interface EnrollmentIdentity {
+  healthNotes?: string | null;
   firstName: string;
   lastName: string;
 }
@@ -12,7 +13,7 @@ export interface EnrollmentSelectionDraft {
   phase: number;
   acceptAdvance: boolean;
   financialSelections?: readonly EnrollmentFinancialSelection[];
-  payments: { feeId: string; amount: number | null; method: string; reference: string }[];
+  payments: { feeId: string; amount: number | null; method: string; reference: string; description?: string }[];
 }
 
 export interface EnrollmentDraft {

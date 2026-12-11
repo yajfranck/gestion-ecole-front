@@ -1,3 +1,9 @@
+import { OtherPaymentDescriptionComponent } from '../other-payment-description/other-payment-description.component';
+import { paymentDescriptionError } from '../../../shared/payment-description';
+import { StudentReportComponent } from '../../reporting/student-report/student-report.component';
+import { PaymentOrderSettingsComponent } from '../payment-order-settings/payment-order-settings.component';
+import { PaymentOrderStatusComponent } from '../payment-order-status/payment-order-status.component';
+import { paymentOrderError } from '../../../shared/payment-order-error';
 import { PaymentReceiptDownloadComponent } from '../payment-receipt-download/payment-receipt-download.component';
 import { PaymentScheduleWorkspaceComponent } from '../payment-schedule-workspace/payment-schedule-workspace.component';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
@@ -31,12 +37,12 @@ import { TuitionService } from '../../../service/tuition-service/tuition.service
 import { formatMoney } from '../../../shared/tuition';
 import { TuitionFeeWizardComponent } from '../tuition-fee-wizard/tuition-fee-wizard.component';
 
-type FinanceView = 'payments' | 'fees' | 'history' | 'settings' | 'installments';
+type FinanceView = 'payments' | 'fees' | 'history' | 'settings' | 'installments' | 'reports';
 
 @Component({
   selector: 'app-tuition-workspace',
   standalone: true,
-  imports: [PaymentReceiptDownloadComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucidePlus, TuitionFeeWizardComponent, PaymentScheduleWorkspaceComponent],
+  imports: [StudentReportComponent, OtherPaymentDescriptionComponent, PaymentOrderSettingsComponent, PaymentOrderStatusComponent, PaymentReceiptDownloadComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucidePlus, TuitionFeeWizardComponent, PaymentScheduleWorkspaceComponent],
   templateUrl: './tuition-workspace.component.html',
   styleUrl: './tuition-workspace.component.css'
 })
@@ -72,6 +78,7 @@ export class TuitionWorkspaceComponent implements OnInit {
   protected readonly deactivatingPaymentMethodCode = signal<string | null>(null);
   protected readonly methodsError = signal<string | null>(null);
   protected readonly feeTypes = signal<TuitionFeeType[]>([]);
+  protected readonly feeTypeRevision = computed(() => this.feeTypes().map(type => type.id).sort().join(','));
   protected readonly isLoadingFeeTypes = signal(true);
   protected readonly isSavingFeeType = signal(false);
   protected readonly feeTypesError = signal<string | null>(null);
@@ -110,13 +117,14 @@ export class TuitionWorkspaceComponent implements OnInit {
   protected paymentAmount: number | null = null;
   protected paymentMethodCode = '';
   protected paymentReference = '';
+  protected paymentDescription = '';
 
   protected canView(view: FinanceView): boolean {
     return this.access.allows(FINANCE_VIEW_PERMISSIONS[view], this.establishmentId());
   }
 
   ngOnInit(): void {
-    const views: FinanceView[] = ['payments', 'installments', 'fees', 'history', 'settings'];
+    const views: FinanceView[] = ['payments', 'installments', 'fees', 'history', 'settings', 'reports'];
     this.activeView.set(views.find((view) => this.canView(view)) ?? 'settings');
     const studentId = this.initialStudentId();
     if (studentId && this.canView('history') && this.students().some((student) => student.id === studentId)) {
@@ -431,12 +439,15 @@ export class TuitionWorkspaceComponent implements OnInit {
     });
   }
 
+  protected onPaymentOrderSaved(): void { this.cancelPayment(); this.loadFees(); this.loadOutstandingCharges(); if (this.historyStudentId()) this.loadStudentCharges(this.historyStudentId()); }
+
   protected startPayment(charge: StudentFeeCharge): void {
+    if (charge.paymentEligibility?.blocked) return;
     if (!this.access.hasAllPermissions(['can_payment_record', 'can_tuition_read'], this.establishmentId())) return;
     this.paymentChargeId.set(charge.id);
     this.paymentAmount = charge.balance;
     this.paymentMethodCode = this.paymentMethods()[0]?.code ?? '';
-    this.paymentReference = '';
+    this.paymentReference = ''; this.paymentDescription = '';
     this.paymentError.set(null);
   }
 
@@ -446,7 +457,10 @@ export class TuitionWorkspaceComponent implements OnInit {
   }
 
   protected recordPayment(charge: StudentFeeCharge): void {
+    if (charge.paymentEligibility?.blocked) return;
     if (!this.access.hasAllPermissions(['can_payment_record', 'can_tuition_read'], this.establishmentId())) return;
+    const descriptionError = paymentDescriptionError(this.paymentMethodCode, this.paymentDescription);
+    if (descriptionError) { this.paymentError.set(descriptionError); return; }
     const amount = Number(this.paymentAmount);
     if (!Number.isFinite(amount) || amount <= 0 || amount > charge.balance || !this.paymentMethodCode) {
       this.paymentError.set('Le montant doit être positif, ne pas dépasser le solde et utiliser un moyen configuré.');
@@ -464,6 +478,7 @@ export class TuitionWorkspaceComponent implements OnInit {
     this.tuitionService.recordPayment(this.establishmentId(), this.academicYearId(), charge.studentId, charge.id, {
       amount,
       paymentMethodCode: this.paymentMethodCode,
+      ...(this.paymentMethodCode === 'OTHER' ? {description:this.paymentDescription.trim()} : {}),
       ...(reference ? { reference } : {})
     }).subscribe({
       next: (payment) => {
@@ -560,7 +575,9 @@ export class TuitionWorkspaceComponent implements OnInit {
   }
 
   private errorFor(error: unknown, fallback: string, payment = false): string {
+    const blocked = paymentOrderError(error); if (blocked) return blocked;
     if (error instanceof HttpErrorResponse) {
+      if (error.error?.code === 'PAYMENT_DESCRIPTION_REQUIRED') return 'Une description est obligatoire pour le moyen de paiement Autre.';
       if (error.status === 400) return payment
         ? 'Montant ou moyen de paiement invalide. Vérifiez le solde et le mode choisi.'
         : 'Certaines données sont invalides. Vérifiez les champs puis réessayez.';

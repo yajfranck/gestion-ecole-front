@@ -32,6 +32,7 @@
           @if (line.balance > 0) {
             <label class="form-field">Versement ({{ line.fee.currency }})<input class="form-control" [name]="'amount-' + line.fee.id" type="number" min="0" [max]="line.balance" step="0.01" [(ngModel)]="line.amount" [disabled]="!canPay()"></label>
             <label class="form-field">Moyen de paiement<select class="form-control" [name]="'method-' + line.fee.id" [(ngModel)]="line.method" [disabled]="!canPay()"><option value="" disabled>Choisir un moyen</option>@for (method of methods(); track method.code) { <option [value]="method.code">{{ method.name }}</option> }</select></label>
+            <app-other-payment-description class="form-field-wide" [method]="line.method" [(description)]="line.description" [disabled]="!canPay()" />
             <label class="form-field">Référence (facultative)<input class="form-control" [name]="'reference-' + line.fee.id" [(ngModel)]="line.reference" maxlength="120" [disabled]="!canPay()"></label>
           } @else { <p class="form-success sm:col-span-3">Frais déjà soldé. Aucun nouvel encaissement.</p> }
         </fieldset>
@@ -46,7 +47,7 @@
   @if (step() === 3) {
     <h3 class="section-title">Vérifier l’inscription et les paiements</h3><dl class="my-4 grid gap-3 text-sm sm:grid-cols-3"><div><dt>Élève</dt><dd>{{ studentName() }}</dd></div><div><dt>Classe</dt><dd>{{ className() }}</dd></div><div><dt>Salle</dt><dd>{{ roomName() }}</dd></div></dl>
     <p class="text-sm">{{ canChoosePlans() && financeState().preview ? 'Règlement et échéancier vérifiés.' : acceptAdvance ? 'Avance explicitement acceptée.' : 'Règlement intégral des soldes applicables.' }}</p>
-    <ul class="my-4 space-y-2 text-sm">@for (line of lines(); track line.fee.id) { <li>{{ line.fee.name }} : {{ (line.amount || 0) | currency:line.fee.currency:'code' }} versés · Reste {{ (line.balance - (line.amount || 0)) | currency:line.fee.currency:'code' }}@if (line.amount && line.amount > 0) { <span class="block">{{ methodName(line.method) }} · {{ line.reference || 'Sans référence' }}</span> }</li> } @empty { <li>Aucun frais applicable.</li> }</ul>
+    <ul class="my-4 space-y-2 text-sm">@for (line of lines(); track line.fee.id) { <li>{{ line.fee.name }} : {{ (line.amount || 0) | currency:line.fee.currency:'code' }} versés · Reste {{ (line.balance - (line.amount || 0)) | currency:line.fee.currency:'code' }}@if (line.amount && line.amount > 0) { <span class="block">{{ methodName(line.method) }} @if (line.method === 'OTHER') { · {{ line.description }} } · {{ line.reference || 'Sans référence' }}</span> }</li> } @empty { <li>Aucun frais applicable.</li> }</ul>
     @if (!embedded()) { <p class="form-hint">La confirmation enregistre l’inscription et ses paiements ensemble. Un refus annule l’ensemble de cette tentative.</p> }
       @if (!embedded()) { <div class="form-actions mt-4"><button class="btn btn-secondary" type="button" (click)="back()" [disabled]="saving()">Modifier le règlement</button><button class="btn btn-primary" type="button" (click)="confirm()" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Confirmer l’inscription et les paiements' }}</button></div> }
   }

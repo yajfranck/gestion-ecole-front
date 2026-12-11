@@ -38,6 +38,7 @@
       [disabled]="saving()"
   /></label>
   }
+  <label class="form-field form-field-wide"><span class="form-label">Santé (facultatif)</span><textarea class="form-control min-h-28" name="studentHealthNotes" [(ngModel)]="healthNotes" maxlength="4000" rows="4" [disabled]="saving()" placeholder="Informations de santé utiles à l’établissement"></textarea></label>
   @if (error()) {
     <p class="form-error" role="alert">{{ error() }}</p>
   }

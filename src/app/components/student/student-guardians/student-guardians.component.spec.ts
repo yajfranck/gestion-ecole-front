@@ -25,7 +25,7 @@ describe('StudentGuardiansComponent', () => {
   });
   afterEach(() => http.verify());
   async function fill(firstName = 'Grace', lastName = 'Hopper', email = 'grace@example.org') {
-    const inputs = [...element.querySelectorAll<HTMLInputElement>('input:not([readonly])')].slice(-3);
+    const inputs = [...element.querySelectorAll<HTMLInputElement>('input[name^=guardianFirstName]:not([readonly]),input[name^=guardianLastName]:not([readonly]),input[name^=guardianEmail]:not([readonly])')].slice(-3);
     [firstName, lastName, email].forEach((value, index) => { inputs[index].value = value; inputs[index].dispatchEvent(new Event('input', { bubbles: true })); });
     fixture.detectChanges(); await fixture.whenStable();
   }
@@ -36,7 +36,7 @@ describe('StudentGuardiansComponent', () => {
     expect(element.textContent).toContain('Ajouter un tuteur');
     expect(element.textContent).not.toContain('Lier un tuteur');
     expect(element.textContent).not.toContain('Toute personne');
-    expect(element.querySelectorAll('input').length).toBe(3);
+    expect(element.querySelectorAll('input').length).toBe(5);
     expect(element.querySelector('button[aria-label="Supprimer le tuteur 1"] svg')).not.toBeNull();
   });
   it('normalise les champs et utilise la réponse sans nouvelle lecture API', async () => {
@@ -46,7 +46,7 @@ describe('StudentGuardiansComponent', () => {
     expect(element.querySelector('fieldset')!.disabled).toBeTrue();
     call.flush({ guardian, accessStatus: 'INVITATION_SENT' }); fixture.detectChanges(); await fixture.whenStable();
     expect(fixture.componentInstance.snapshots()).toEqual([]);
-    expect([...element.querySelectorAll<HTMLInputElement>('input')].map(input => input.value)).toEqual(['Grace', 'Hopper', 'grace@example.org']);
+    expect([...element.querySelectorAll<HTMLInputElement>('input[name^="guardianFirstName"],input[name^="guardianLastName"],input[name^="guardianEmail"]')].map(input => input.value)).toEqual(['Grace', 'Hopper', 'grace@example.org']);
     expect([...element.querySelectorAll<HTMLInputElement>('input')].every(input => input.readOnly)).toBeTrue();
     submit(); http.expectNone(() => true);
   });

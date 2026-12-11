@@ -12,11 +12,12 @@ import { ToastService } from '../../../service/toast-service/toast.service';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import { FormModalComponent } from '../../../shared/form-modal/form-modal.component';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
+import { GuardianContactEditorComponent } from '../guardian-contact-editor/guardian-contact-editor.component';
 import { GuardianFormComponent } from '../guardian-form/guardian-form.component';
 
 @Component({
   selector: 'app-student-guardians',
-  imports: [FormModalComponent, PermissionDirective, GuardianFormComponent],
+  imports: [GuardianContactEditorComponent, FormModalComponent, PermissionDirective, GuardianFormComponent],
   templateUrl: './student-guardians.component.html',
   styleUrl: './student-guardians.component.css'
 })
@@ -61,6 +62,11 @@ export class StudentGuardiansComponent implements OnInit {
   saveAndContinue(): void { if (!this.readOnly()) this.editor()?.submit(); }
   ngOnInit(): void { this.load(); }
 
+  protected onContactUpdated(guardian: Guardian): void {
+    this.guardians.update(items=>items.map(item=>item.id===guardian.id?guardian:item));
+    this.context?.setGuardians(this.establishmentId(),this.studentId(),this.guardians());
+    this.guardiansLoaded.emit(this.guardians());
+  }
   protected load(): void {
     this.isLoading.set(true); this.busyChange.emit(true); this.loadError.set(null);
     const student = this.context?.getStudent(this.establishmentId(), this.studentId()) ?? this.studentService.getStudent(this.establishmentId(), this.studentId());

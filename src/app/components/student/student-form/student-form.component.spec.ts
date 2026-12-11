@@ -78,4 +78,12 @@ describe('StudentFormComponent', () => {
     expect(api.updateStudent).toHaveBeenCalledTimes(1); expect(api.createStudent).not.toHaveBeenCalled();
     expect(edit().nativeElement.querySelector('form')).toBeNull();
   });
+  it('propose Santé en textarea et transmet les notes, puis leur effacement explicite', () => {
+    const fixture=edit();expect(fixture.nativeElement.querySelector('textarea[name=studentHealthNotes]')).not.toBeNull();
+    api.updateStudent.and.returnValue(of({...student,healthNotes:'Allergie'}));fixture.componentInstance['healthNotes']=' Allergie ';fixture.componentInstance['save']();
+    expect(api.updateStudent).toHaveBeenCalledWith('school','student',{healthNotes:'Allergie'});
+    fixture.componentRef.setInput('student',{...student,healthNotes:'Allergie'});fixture.detectChanges();fixture.componentInstance['healthNotes']='';
+    fixture.componentInstance['save']();expect(api.updateStudent.calls.mostRecent().args[2]).toEqual({healthNotes:''});
+  });
+
 });

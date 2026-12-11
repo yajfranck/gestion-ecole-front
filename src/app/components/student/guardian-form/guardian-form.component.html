@@ -17,6 +17,11 @@
               @if (!row.guardian && !row.editing && canLink()) { <button class="btn btn-secondary size-11! p-0!" type="button" (click)="edit(row)" [attr.aria-label]="'Modifier le tuteur ' + (index + 1)" title="Modifier la saisie du tuteur"><svg lucidePencil class="size-4" aria-hidden="true"></svg></button> }
               @if (row.guardian ? canUnlink() : canLink()) { <button class="btn btn-secondary size-11! p-0!" type="button" (click)="remove(row)" [attr.aria-label]="'Supprimer le tuteur ' + (index + 1)" title="Supprimer le tuteur"><svg lucideTrash2 class="size-4" aria-hidden="true"></svg></button> }
             </div>
+            <div class="col-span-full grid gap-3 sm:grid-cols-3">
+              <label class="form-field"><span class="form-label">Téléphone</span><input class="form-control" type="tel" [name]="'guardianPhone-' + row.key" [ngModel]="row.value.phone" (ngModelChange)="change(row, 'phone', $event)" maxlength="40" [readonly]="!row.editing || !canLink()"></label>
+              <label class="form-field"><span class="form-label">Boîte postale</span><input class="form-control" [name]="'guardianPostal-' + row.key" [ngModel]="row.value.postalAddress" (ngModelChange)="change(row, 'postalAddress', $event)" maxlength="254" [readonly]="!row.editing || !canLink()"></label>
+              <label class="form-field"><span class="form-label">Relation avec l’élève</span><select class="form-control" [name]="'guardianRelationship-' + row.key" [ngModel]="row.value.relationship ?? ''" (ngModelChange)="change(row, 'relationship', $event)" [disabled]="!row.editing || !canLink()"><option value="">Non renseignée</option>@for (item of relationships; track item[0]) { <option [value]="item[0]">{{ item[1] }}</option> }</select></label>
+            </div>
           </div>
         } @empty { <p class="col-span-full text-sm text-ink-4">Aucun tuteur renseigné.</p> }
       </div>

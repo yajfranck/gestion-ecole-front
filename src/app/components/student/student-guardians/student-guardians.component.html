@@ -27,3 +27,7 @@
   @if (!access.hasPermission('can_guardian_read', establishmentId())) { <p class="mt-2 text-sm text-ink-4">Votre compte ne permet pas de consulter les tuteurs de cet élève.</p> }
   @if (embedded() && actionError()) { <p class="form-error mt-4" role="alert">{{ actionError() }}</p> }
 }
+
+@if (!readOnly() && access.hasPermission('can_guardian_update', establishmentId())) {
+  @for (guardian of guardians(); track guardian.id) { <app-guardian-contact-editor [establishmentId]="establishmentId()" [studentId]="studentId()" [guardian]="guardian" (updated)="onContactUpdated($event)" /> }
+}

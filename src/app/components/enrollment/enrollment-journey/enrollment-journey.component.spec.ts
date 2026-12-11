@@ -286,7 +286,7 @@ describe('EnrollmentJourneyComponent', () => {
     const draft = store.create('school', 'year'); draft.studentId = student.id; draft.step = 2;
     const fixture = setup(draft); guardians([]); fixture.detectChanges(); await fixture.whenStable();
     async function fill(element: HTMLElement, firstName: string, lastName: string, email: string) {
-      const inputs = [...element.querySelectorAll<HTMLInputElement>('app-guardian-form input:not([readonly])')].slice(-3);
+      const inputs = [...element.querySelectorAll<HTMLInputElement>('app-guardian-form input[name^=guardianFirstName]:not([readonly]),app-guardian-form input[name^=guardianLastName]:not([readonly]),app-guardian-form input[name^=guardianEmail]:not([readonly])')].slice(-3);
       [firstName, lastName, email].forEach((value, index) => { inputs[index].value = value; inputs[index].dispatchEvent(new Event('input', { bubbles: true })); });
       await fixture.whenStable();
     }
@@ -299,14 +299,14 @@ describe('EnrollmentJourneyComponent', () => {
     fixture.componentInstance.saveAndClose(); const saved = store.list('school', 'year')[0]; fixture.destroy();
     expect(saved.guardians?.length).toBe(2);
     const resumed = setup(saved); guardians([]); resumed.detectChanges(); await resumed.whenStable();
-    expect([...resumed.nativeElement.querySelectorAll('app-guardian-form input')].map((input: unknown) => (input as HTMLInputElement).value)).toEqual(['Grace', 'Hopper', 'grace@example.org', 'Marie', 'Diallo', 'marie@example.org']);
+    expect([...resumed.nativeElement.querySelectorAll('app-guardian-form input[name^=guardianFirstName],app-guardian-form input[name^=guardianLastName],app-guardian-form input[name^=guardianEmail]')].map((input: unknown) => (input as HTMLInputElement).value)).toEqual(['Grace', 'Hopper', 'grace@example.org', 'Marie', 'Diallo', 'marie@example.org']);
     resumed.nativeElement.querySelector('footer .btn-primary').click();
     const first = http.expectOne(`${base}/students/student/guardians`); expect(first.request.body.email).toBe('grace@example.org'); first.flush({ guardian, accessStatus: 'INVITATION_SENT' });
     const second = http.expectOne(`${base}/students/student/guardians`); expect(second.request.body.email).toBe('marie@example.org'); second.flush({ guardian: { id: 'other', firstName: 'Marie', lastName: 'Diallo', email: 'marie@example.org' }, accessStatus: 'INVITATION_SENT' });
     resumed.detectChanges(); await resumed.whenStable();
     expect(resumed.componentInstance['step']()).toBe(3); expect(resumed.componentInstance.saving()).toBeFalse();
     resumed.nativeElement.querySelector('footer .btn-secondary').click(); resumed.detectChanges(); await resumed.whenStable();
-    expect(resumed.componentInstance['step']()).toBe(2); expect(resumed.nativeElement.querySelectorAll('app-guardian-form input').length).toBe(6);
+    expect(resumed.componentInstance['step']()).toBe(2); expect(resumed.nativeElement.querySelectorAll('app-guardian-form input[name^=guardianFirstName],app-guardian-form input[name^=guardianLastName],app-guardian-form input[name^=guardianEmail]').length).toBe(6);
     http.expectNone(() => true);
   });
 });

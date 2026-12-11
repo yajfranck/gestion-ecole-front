@@ -6,6 +6,9 @@
 // Credentials Jenkins : frontend-deploy-ssh (clé SSH),
 // frontend-known-hosts (fichier known_hosts vérifié).
 // Le serveur reçoit une archive .tar.gz ; aucun conteneur n'est démarré.
+// Le serveur ne conserve que les KEEP_ARCHIVES dernières archives : la purge est
+// faite par le pipeline, car buildDiscarder ne nettoie que Jenkins, pas la cible.
+// Le compte de déploiement doit donc pouvoir supprimer dans DEPLOY_PATH.
 pipeline {
     agent none
 
@@ -27,6 +30,8 @@ pipeline {
         CI = 'true'
         NG_CLI_ANALYTICS = 'false'
         IMAGE_NAME = 'gestion-ecole-front'
+        // Nombre d'archives conservées sur le serveur, aligné sur buildDiscarder.
+        KEEP_ARCHIVES = '10'
     }
 
     stages {
@@ -117,6 +122,12 @@ pipeline {
                     if (!(deployPath ==~ /\/[a-zA-Z0-9_\/.\-]+/) || deployPath.contains('..')) {
                         error('DEPLOY_PATH invalide : fournir un chemin absolu sans espace ni ..')
                     }
+                    // Une valeur vide, non entière ou nulle donnerait « tail -n +1 », donc la
+                    // suppression de toutes les archives, y compris celle de ce build.
+                    // Au moins une archive doit survivre à la purge.
+                    if (!(env.KEEP_ARCHIVES ==~ /[0-9]+/) || (env.KEEP_ARCHIVES as Integer) < 1) {
+                        error("KEEP_ARCHIVES doit être un entier supérieur ou égal à 1 ; valeur lue : ${env.KEEP_ARCHIVES}")
+                    }
                     env.FRONTEND_DEPLOY_HOST = deployHost
                     env.FRONTEND_DEPLOY_PATH = deployPath
                     echo "Destination de déploiement : ${deployHost}:${deployPath}"
@@ -145,6 +156,31 @@ pipeline {
                                 "$SSH_USER@$DEPLOY_HOST:$DEPLOY_PATH/${IMAGE_ARCHIVE}.gz.part"
                             # Rendre l'archive disponible uniquement après le transfert complet.
                             ssh_run "mv '$DEPLOY_PATH/${IMAGE_ARCHIVE}.gz.part' '$DEPLOY_PATH/${IMAGE_ARCHIVE}.gz'"
+
+                            # Purge après publication : une archive n'est supprimée qu'une fois la
+                            # nouvelle disponible, donc un transfert échoué ne retire jamais rien.
+                            # Tri par date de dépôt, car le sha de commit n'est pas chronologique ;
+                            # l'archive de ce build est la plus récente et reste donc conservée.
+                            # Le motif ne prend que « .tar.gz » : les transferts en cours, suffixés
+                            # « .part », et les autres fichiers du répertoire sont hors de portée.
+                            # Les noms viennent de ce pipeline (nom d'image, sha hexadécimal, numéro
+                            # de build) : sans espace ni retour à la ligne, le découpage est sûr ici.
+                            stale_archives=$(ssh_run "ls -1t '$DEPLOY_PATH/$IMAGE_NAME'-*.tar.gz 2>/dev/null | tail -n +$((KEEP_ARCHIVES + 1))")
+                            if [ -z "$stale_archives" ]; then
+                                echo "Purge : au plus $KEEP_ARCHIVES archives sur $DEPLOY_HOST, rien à supprimer."
+                            else
+                                echo "Purge des archives excédentaires sur $DEPLOY_HOST :"
+                                printf '%s\n' "$stale_archives"
+                                quoted_archives=""
+                                for stale_archive in $stale_archives; do
+                                    quoted_archives="$quoted_archives '$stale_archive'"
+                                done
+                                ssh_run "rm -f --$quoted_archives"
+                            fi
+
+                            # Un transfert interrompu laisse un « .part » orphelin. Au-delà d'un
+                            # jour, aucun transfert en cours ne peut être concerné.
+                            ssh_run "find '$DEPLOY_PATH' -maxdepth 1 -type f -name '*.tar.gz.part' -mtime +1 -delete"
                         '''
                     }
                 }

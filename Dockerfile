@@ -2,11 +2,16 @@
 # Le stage build de Jenkins produit dist avant la création de cette image.
 FROM nginx:1.28-alpine
 
-COPY dist/gestion_ecole_front/browser/ /usr/share/nginx/html/
+# L'origine du backend est lue au démarrage dans BACKEND_CONFIG_FILE, monté par
+# Docker Compose : elle change sans reconstruire ni republier l'image.
+# Fournir uniquement l'origine, sans chemin ni slash final,
+# ex. { "apiUpstream": "http://gestion-ecole-api:8080" }.
+# À défaut de fichier, la variable API_UPSTREAM de l'environnement est utilisée.
+ENV NGINX_ENVSUBST_FILTER=API_UPSTREAM \
+    BACKEND_CONFIG_FILE=/etc/gestion-ecole/backend.json
 
-# API_UPSTREAM est fourni par Docker Compose, ex. http://gestion-ecole-api:8080.
-# Fournir uniquement l'origine du backend, sans chemin ni slash final.
-ENV NGINX_ENVSUBST_FILTER=API_UPSTREAM
+# jq lit le fichier de configuration dans le hook d'entrypoint ci-dessous.
+RUN apk add --no-cache jq
 
 RUN <<'SHELL'
 set -eu
@@ -47,6 +52,62 @@ server {
 }
 NGINX
 SHELL
+
+RUN <<'SHELL'
+set -eu
+mkdir -p /docker-entrypoint.d
+# Suffixe .envsh : /docker-entrypoint.sh source ce fichier, donc API_UPSTREAM
+# survit jusqu'a 20-envsubst-on-templates.sh. Prefixe 05 : le tri est en
+# version (sort -V), ce hook passe donc avant la substitution du template.
+cat > /docker-entrypoint.d/05-api-upstream.envsh <<'HOOK'
+# Pas de « set -eu » ici : ce fichier est source, les options modifieraient le
+# shell de l'entrypoint. Chaque echec sort donc explicitement.
+
+config_file="${BACKEND_CONFIG_FILE:-/etc/gestion-ecole/backend.json}"
+
+if [ -f "$config_file" ]; then
+    api_upstream=$(jq -r 'if (.apiUpstream | type) == "string" then .apiUpstream else empty end' "$config_file")
+    if [ -z "$api_upstream" ]; then
+        echo "05-api-upstream: ERREUR : $config_file ne fournit pas de chaine « apiUpstream »." >&2
+        exit 1
+    fi
+elif [ -n "${API_UPSTREAM:-}" ]; then
+    api_upstream="$API_UPSTREAM"
+else
+    echo "05-api-upstream: ERREUR : ni $config_file ni la variable API_UPSTREAM ne fournissent l'origine du backend." >&2
+    exit 1
+fi
+
+# envsubst ne signale pas une valeur absente ou invalide : il laisse
+# « ${API_UPSTREAM} » ou produit « proxy_pass ; », et nginx echoue alors sur un
+# message sans rapport avec la configuration. Le controle a lieu donc ici.
+case "$api_upstream" in
+    http://*|https://*) ;;
+    *)
+        echo "05-api-upstream: ERREUR : apiUpstream doit commencer par http:// ou https:// ; valeur lue : $api_upstream" >&2
+        exit 1
+        ;;
+esac
+
+# Un chemin ou un slash final remplacerait le prefixe /api/ de la requete :
+# le backend recevrait /v1/... au lieu de /api/v1/...
+if printf '%s' "$api_upstream" | sed 's|^https\{0,1\}://||' | grep -q '/'; then
+    echo "05-api-upstream: ERREUR : apiUpstream doit se limiter a l'origine, sans chemin ni slash final ; valeur lue : $api_upstream" >&2
+    exit 1
+fi
+
+# Exporte : 20-envsubst-on-templates.sh est lance comme processus fils.
+export API_UPSTREAM="$api_upstream"
+echo "05-api-upstream: /api/ sera relaye vers $API_UPSTREAM"
+HOOK
+# Sans le bit executable, /docker-entrypoint.sh ignore le fichier en le
+# journalisant « not executable » et nginx demarre sans substitution.
+chmod +x /docker-entrypoint.d/05-api-upstream.envsh
+SHELL
+
+# Le build Angular change a chaque livraison : cette couche vient en dernier
+# pour que les couches de configuration ci-dessus restent dans le cache.
+COPY dist/gestion_ecole_front/browser/ /usr/share/nginx/html/
 
 EXPOSE 80
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \

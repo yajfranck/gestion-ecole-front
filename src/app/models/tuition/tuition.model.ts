@@ -1,3 +1,4 @@
+import type { PaymentEligibility } from './payment-order.model';
 import type { PaymentPlanTerms } from '../payment-schedule/payment-schedule.model';
 
 export interface TuitionPaymentMethod {
@@ -13,6 +14,8 @@ export interface RenamePaymentMethodRequest {
 
 export interface TuitionFeeType {
   system?: boolean;
+  paymentPriority?: number;
+  paymentBlocking?: boolean;
   id: string;
   establishmentId: string;
   code: string;
@@ -78,6 +81,7 @@ export interface ApplyTuitionFeeResponse {
 }
 
 export interface TuitionPayment {
+  description?: string | null;
   id: string;
   receiptNumber: string;
   amount: number;
@@ -89,6 +93,7 @@ export interface TuitionPayment {
 }
 
 export interface StudentFeeCharge {
+  paymentEligibility?: PaymentEligibility;
   id: string;
   feeId: string;
   establishmentId: string;
@@ -108,12 +113,14 @@ export interface StudentFeeCharge {
 }
 
 export interface RecordTuitionPaymentRequest {
+  description?: string | null;
   amount: number;
   paymentMethodCode: string;
   reference?: string;
 }
 
 export interface PaymentReceipt {
+  description?: string | null;
   receiptNumber: string;
   paymentId: string;
   establishmentId: string;

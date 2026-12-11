@@ -14,7 +14,7 @@ describe('GuardianFormComponent', () => {
   it('ajoute une ligne et permet de modifier la précédente avec un bouton SVG', async () => {
     const fixture = await setup(); const root = fixture.nativeElement as HTMLElement;
     [...root.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === 'Ajouter un tuteur')!.click(); fixture.detectChanges(); await fixture.whenStable();
-    expect(root.querySelectorAll('input').length).toBe(6);
+    expect(root.querySelectorAll('input').length).toBe(10);
     const first = root.querySelector<HTMLInputElement>('input')!; expect(first.readOnly).toBeTrue();
     const edit = root.querySelector<HTMLButtonElement>('button[aria-label="Modifier le tuteur 1"]')!;
     expect(edit.querySelector('svg')).not.toBeNull(); edit.click(); fixture.detectChanges();
@@ -35,7 +35,7 @@ describe('GuardianFormComponent', () => {
     fixture.componentRef.setInput('initialValues', [value, { firstName: 'Marie', lastName: '', email: '' }]);
     fixture.componentRef.setInput('canLink', true); fixture.detectChanges(); await fixture.whenStable();
     expect(fixture.componentInstance.snapshot()).toEqual([{ firstName: 'Marie', lastName: '', email: '' }]);
-    expect(fixture.nativeElement.querySelectorAll('input').length).toBe(6);
+    expect(fixture.nativeElement.querySelectorAll('input').length).toBe(10);
     expect(fixture.nativeElement.querySelector('button[aria-label="Modifier le tuteur 1"]')).toBeNull();
   });
   it('bloque les changements et les actions pendant l’enregistrement', async () => {
@@ -44,4 +44,11 @@ describe('GuardianFormComponent', () => {
     fixture.componentInstance.submit();
     expect(submitted).not.toHaveBeenCalled(); expect(fixture.nativeElement.querySelector('fieldset').disabled).toBeTrue();
   });
+  it('conserve les coordonnées et la relation dans la saisie transmise', async () => {
+    const contact={...value,phone:' +237 123 ',postalAddress:' BP 10 ',relationship:'AUNT' as const};
+    const fixture=await setup([contact]);const submitted=jasmine.createSpy('submitted');fixture.componentInstance.submitted.subscribe(submitted);
+    fixture.componentInstance.submit();expect(submitted).toHaveBeenCalledWith([{...value,phone:'+237 123',postalAddress:'BP 10',relationship:'AUNT'}]);
+    expect(fixture.nativeElement.querySelectorAll('select option').length).toBe(7);
+  });
+
 });

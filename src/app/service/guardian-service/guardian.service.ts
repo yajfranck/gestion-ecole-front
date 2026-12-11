@@ -23,6 +23,9 @@ export class GuardianService {
     return this.http.post<GuardianLink>(this.url(establishmentId, studentId), request);
   }
 
+  updateContact(school: string,student: string,guardian: string,request: Pick<Guardian,'phone' | 'postalAddress' | 'relationship'>): Observable<Guardian> {
+    return this.http.put<Guardian>(`${this.url(school,student)}/${guardian}`, request);
+  }
   unlinkGuardian(establishmentId: string, studentId: string, guardianId: string): Observable<void> {
     return this.http.delete<void>(`${this.url(establishmentId, studentId)}/${guardianId}`);
   }

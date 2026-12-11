@@ -1,7 +1,7 @@
 import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 import { FormControl, FormsModule, Validators } from '@angular/forms';
 import { LucidePencil, LucidePlus, LucideTrash2 } from '@lucide/angular';
-import { Guardian, LinkGuardianRequest } from '../../../models/guardian/guardian.model';
+import { GUARDIAN_RELATIONSHIPS, GuardianRelationship, Guardian, LinkGuardianRequest } from '../../../models/guardian/guardian.model';
 
 interface GuardianRow {
   key: string;
@@ -29,6 +29,7 @@ export class GuardianFormComponent {
   protected readonly error = signal<string | null>(null);
   private readonly drafts = signal<GuardianRow[]>([]);
   private nextId = 0;
+  protected readonly relationships = Object.entries(GUARDIAN_RELATIONSHIPS);
   protected readonly rows = computed<GuardianRow[]>(() => [
     ...this.guardians().map(guardian => ({ key: `saved-${guardian.id}`, value: guardian, guardian, editing: false })),
     ...this.drafts()
@@ -68,7 +69,8 @@ export class GuardianFormComponent {
 
   protected change(row: GuardianRow, field: keyof LinkGuardianRequest, value: string): void {
     if (this.disabled() || row.guardian || !row.editing || !this.canLink()) return;
-    row.value[field] = value;
+    if (field === 'relationship') { row.value.relationship = value ? value as GuardianRelationship : null; }
+    else row.value[field] = value;
     this.error.set(null);
     this.draftsChanged.emit();
   }
@@ -86,7 +88,7 @@ export class GuardianFormComponent {
 
   submit(): void {
     if (this.disabled()) return;
-    const requests = this.snapshot().filter(value => this.hasContent(value)).map(value => ({ firstName: value.firstName.trim(), lastName: value.lastName.trim(), email: value.email.trim().toLowerCase() }));
+    const requests = this.snapshot().filter(value => this.hasContent(value)).map(value => ({ firstName: value.firstName.trim(), lastName: value.lastName.trim(), email: value.email.trim().toLowerCase(), ...(value.phone?.trim() ? {phone:value.phone.trim()} : {}), ...(value.postalAddress?.trim() ? {postalAddress:value.postalAddress.trim()} : {}), ...(value.relationship ? {relationship:value.relationship} : {}) }));
     this.error.set(null);
     if (!requests.length && !this.guardians().length) { this.error.set('Renseignez au moins un tuteur.'); return; }
     if (requests.length && !this.canLink()) { this.error.set('Votre compte ne permet pas d’enregistrer ces tuteurs.'); return; }
@@ -97,9 +99,10 @@ export class GuardianFormComponent {
   }
 
   private row(value: LinkGuardianRequest): GuardianRow { return { key: `draft-${this.nextId++}`, value: { ...value }, guardian: null, editing: true }; }
-  private hasContent(value: LinkGuardianRequest): boolean { return !!(value.firstName.trim() || value.lastName.trim() || value.email.trim()); }
+  private hasContent(value: LinkGuardianRequest): boolean { return !!(value.firstName.trim() || value.lastName.trim() || value.email.trim() || value.phone?.trim() || value.postalAddress?.trim() || value.relationship); }
   private valid(value: LinkGuardianRequest): boolean {
     return !!value.firstName.trim() && value.firstName.trim().length <= 100 && !!value.lastName.trim() && value.lastName.trim().length <= 100
-      && !!value.email.trim() && value.email.trim().length <= 254 && !Validators.email(new FormControl(value.email.trim()));
+      && !!value.email.trim() && value.email.trim().length <= 254 && !Validators.email(new FormControl(value.email.trim())) && (value.phone?.length ?? 0) <= 40 && (value.postalAddress?.length ?? 0) <= 254
+      && (!value.relationship || value.relationship in GUARDIAN_RELATIONSHIPS);
   }
 }
