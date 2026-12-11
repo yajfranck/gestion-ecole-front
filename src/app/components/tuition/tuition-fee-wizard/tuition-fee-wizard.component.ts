@@ -23,7 +23,7 @@ import { CURRENCY_OPTIONS, formatMoney, validTuitionAmount } from '../../../shar
 import { FeePaymentEditorComponent } from '../fee-payment-editor/fee-payment-editor.component';
 import { newFeePayment, previewFeePayment } from '../../../shared/fee-payment';
 
-const NEW_TYPE_OPTION = '__new__';
+const DEFAULT_CURRENCY = 'XOF';
 const LAST_STEP = 3;
 
 @Component({
@@ -50,13 +50,13 @@ export class TuitionFeeWizardComponent {
   readonly feeTypeCreated = output<TuitionFeeType>();
   readonly closed = output<void>();
 
-  protected readonly newTypeOption = NEW_TYPE_OPTION;
   protected readonly currencyOptions = CURRENCY_OPTIONS;
   protected readonly step = signal(1);
   protected readonly name = signal('');
   protected readonly feeTypeId = signal('');
+  private readonly autoFeeTypeId = signal('');
   protected readonly amount = signal<number | null>(null);
-  protected readonly currency = signal<string>('XOF');
+  protected readonly currency = signal<string>(DEFAULT_CURRENCY);
   protected readonly paymentDraft = signal(newFeePayment());
   protected readonly paymentPreview = computed(() => previewFeePayment(this.paymentDraft(), this.amount(), this.academicYearStartsOn(), this.academicYearEndsOn()));
   protected readonly canConfigurePayments = computed(() => this.access.hasPermission('can_payment_plan_create', this.establishmentId()));
@@ -93,12 +93,17 @@ export class TuitionFeeWizardComponent {
   protected readonly steps = computed<StepperStep[]>(() => ['Tarif et élèves concernés', 'Règlement', 'Vérification']
     .map((label, index) => ({ label, disabled: this.isSaving() || index + 1 > this.reachableStep() })));
   protected readonly canCreateType = computed(() => this.access.hasPermission('can_tuition_fee_type_create', this.establishmentId()));
+  protected readonly canCreateFee = computed(() => this.access.hasAllPermissions(['can_tuition_create', 'can_tuition_fee_type_read'], this.establishmentId()));
 
   constructor() {
     effect(() => {
       const types = this.feeTypes();
       untracked(() => {
-        if (!this.feeTypeId() && types.length === 1) this.feeTypeId.set(types[0].id);
+        if (!this.feeTypeId() && types.length === 1) {
+          this.feeTypeId.set(types[0].id);
+          // Présélection automatique : elle ne compte pas comme une saisie à protéger.
+          this.autoFeeTypeId.set(types[0].id);
+        }
       });
     });
   }
@@ -147,16 +152,15 @@ export class TuitionFeeWizardComponent {
     this.selectedClassIds.set(this.selectedClassIds().length === all.length ? [] : all);
   }
 
-  protected onTypeChange(select: HTMLSelectElement): void {
-    if (select.value === NEW_TYPE_OPTION) {
-      select.value = this.feeTypeId();
-      if (this.canCreateType()) this.openTypeForm();
-      return;
-    }
-    this.feeTypeId.set(select.value);
+  protected selectType(id: string): void {
+    this.feeTypeId.set(id);
+    // Choisir un type existant abandonne la création en cours : sans cela le
+    // formulaire de nouveau type reste ouvert sous le sélecteur.
+    this.cancelTypeForm();
   }
 
   protected openTypeForm(): void {
+    if (!this.canCreateType()) return;
     this.newTypeCode.set('');
     this.newTypeName.set('');
     this.typeError.set(null);
@@ -199,7 +203,7 @@ export class TuitionFeeWizardComponent {
 
   protected submit(): void {
     if (this.isSaving() || ![1, 2, 3].every(step => this.isValid(step))) return;
-    if (!this.access.hasAllPermissions(['can_tuition_create', 'can_tuition_fee_type_read'], this.establishmentId())) return;
+    if (!this.canCreateFee()) return;
     const scope = this.scope();
     const request: CreateTuitionFeeRequest = {
       name: this.name().trim(),
@@ -250,7 +254,10 @@ export class TuitionFeeWizardComponent {
   }
 
   private hasInput(): boolean {
-    return this.step() > 1 || !!this.name().trim() || this.amount() !== null || JSON.stringify(this.paymentDraft()) !== JSON.stringify(newFeePayment());
+    return this.step() > 1 || !!this.name().trim() || this.amount() !== null
+      || this.feeTypeId() !== this.autoFeeTypeId() || this.currency() !== DEFAULT_CURRENCY
+      || this.scope() !== 'ACADEMIC_YEAR' || this.selectedClassIds().length > 0 || !!this.studentId()
+      || JSON.stringify(this.paymentDraft()) !== JSON.stringify(newFeePayment());
   }
 
   private typeErrorFor(error: unknown): string {

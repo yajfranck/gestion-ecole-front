@@ -13,19 +13,23 @@
             <input class="form-control" name="feeName" required maxlength="120" placeholder="Ex. Scolarité – Trimestre 1" [ngModel]="name()" (ngModelChange)="name.set($event)">
             <span class="form-hint">{{ name().length }}/120 · Le nom doit être unique pour l’année scolaire.</span>
           </label>
-          <label class="form-field form-field-wide">
-            <span class="form-label is-required">Type de frais</span>
-            <select class="form-control md:max-w-md" name="feeTypeId" required [value]="feeTypeId()" (change)="onTypeChange($any($event.target))">
-              <option value="" disabled>Choisir un type</option>
-              @for (type of feeTypes(); track type.id) { <option [value]="type.id">{{ type.name }} · {{ type.code }}</option> }
-              @if (canCreateType()) { <option [value]="newTypeOption">＋ Nouveau type de frais</option> }
-            </select>
+          <div class="form-field form-field-wide">
+            <label class="form-label is-required" for="feeTypeId">Type de frais</label>
+            <div class="flex flex-wrap items-center gap-3">
+              <select id="feeTypeId" class="form-control md:max-w-md" name="feeTypeId" required [ngModel]="feeTypeId()" (ngModelChange)="selectType($event)">
+                <option value="" disabled>Choisir un type</option>
+                @for (type of feeTypes(); track type.id) { <option [value]="type.id">{{ type.name }} · {{ type.code }}</option> }
+              </select>
+              @if (canCreateType()) {
+                <button class="text-sm font-semibold text-brand-500 underline" type="button" [disabled]="creatingType() || isSaving()" (click)="openTypeForm()">＋ Nouveau type de frais</button>
+              }
+            </div>
             @if (!feeTypes().length && !canCreateType()) {
               <span class="form-hint">Aucun type de frais actif. Demandez à un administrateur d’en créer un.</span>
             } @else if (!feeTypes().length) {
               <span class="form-hint">Aucun type de frais actif. Créez-en un avec « Nouveau type de frais ».</span>
             }
-          </label>
+          </div>
           @if (creatingType()) {
             <div class="rounded-lg border border-line bg-subtle p-4 md:col-span-2" role="group" aria-label="Nouveau type de frais">
               <p class="text-sm font-semibold text-ink-2">Nouveau type de frais</p>
@@ -138,6 +142,9 @@
             <svg lucideTriangleAlert [size]="18" class="mt-0.5 shrink-0" aria-hidden="true"></svg>
             <span>La création génère immédiatement les créances des élèves concernés. Un frais ne peut plus être modifié ensuite.</span>
           </p>
+          @if (!canCreateFee()) {
+            <p class="form-hint md:col-span-2">Votre compte ne dispose pas de la permission nécessaire pour créer un frais.</p>
+          }
           @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
         }
       }
@@ -149,7 +156,7 @@
       @if (step() < 3) {
         <button class="btn btn-primary" type="button" [disabled]="isSaving() || !isValid(step())" (click)="next()">Continuer</button>
       } @else {
-        <button class="btn btn-primary" type="button" [disabled]="isSaving() || !isValid(1) || !isValid(2)" (click)="submit()">{{ isSaving() ? 'Création…' : 'Créer le frais et ses créances' }}</button>
+        <button class="btn btn-primary" type="button" [disabled]="isSaving() || !canCreateFee() || !isValid(1) || !isValid(2)" (click)="submit()">{{ isSaving() ? 'Création…' : 'Créer le frais et ses créances' }}</button>
       }
     </footer>
   </div>

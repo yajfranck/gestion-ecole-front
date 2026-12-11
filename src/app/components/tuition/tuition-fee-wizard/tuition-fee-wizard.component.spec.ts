@@ -31,6 +31,9 @@ describe('TuitionFeeWizardComponent', () => {
     const http = TestBed.inject(HttpTestingController);
     const component = fixture.componentInstance;
     const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+    const buttons = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')];
+    const button = (label: string) => buttons().find(item => new RegExp(label).test(item.textContent ?? ''))!;
+    const select = (name: string) => (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(`select[name="${name}"]`)!;
     const fill = (overrides: { scope?: TuitionFeeScope } = {}) => {
       component['name'].set('Scolarité T1');
       component['feeTypeId'].set('fee-type-1');
@@ -39,7 +42,7 @@ describe('TuitionFeeWizardComponent', () => {
       if (overrides.scope) component['scope'].set(overrides.scope);
       fixture.detectChanges();
     };
-    return { fixture, http, component, text, fill };
+    return { fixture, http, component, text, fill, buttons, button, select };
   }
 
   it('commence à l’étape 1 et bloque la progression tant que le nom et le type manquent', () => {
@@ -301,17 +304,36 @@ describe('TuitionFeeWizardComponent', () => {
   });
 
   describe('création rapide d’un type de frais', () => {
-    it('ouvre le formulaire depuis le sélecteur sans changer le type courant', () => {
-      const { fixture, component } = create();
+    it('ouvre le formulaire depuis le bouton dédié sans changer le type courant', () => {
+      const { fixture, component, button } = create();
       component['feeTypeId'].set('fee-type-1');
       fixture.detectChanges();
-      const select = fixture.nativeElement.querySelector('select[name="feeTypeId"]') as HTMLSelectElement;
-      select.value = '__new__';
-      select.dispatchEvent(new Event('change'));
+      button('Nouveau type de frais').click();
       fixture.detectChanges();
       expect(component['creatingType']()).toBeTrue();
       expect(component['feeTypeId']()).toBe('fee-type-1');
       expect(fixture.nativeElement.querySelector('[aria-label="Nouveau type de frais"]')).not.toBeNull();
+    });
+
+    // NgModel ecrit la valeur du select sur une micro-tache : l'attente est necessaire.
+    it('réaffiche dans le sélecteur le type créé, et non le type précédent', async () => {
+      const { fixture, component, http, select } = create();
+      // Reproduit onFeeTypeCreated du workspace : la liste est complétée dans le même tour.
+      const types = [TYPE, { ...TYPE, id: 'fee-type-2', code: 'CANTEEN', name: 'Cantine' }];
+      component['feeTypeCreated'].subscribe((type: unknown) => {
+        types.push(type as typeof TYPE);
+        fixture.componentRef.setInput('feeTypes', [...types]);
+      });
+      component['openTypeForm']();
+      component['newTypeCode'].set('TRANSPORT');
+      component['newTypeName'].set('Transport');
+      component['saveType']();
+      const created = { ...TYPE, id: 'fee-type-3', code: 'TRANSPORT', name: 'Transport' };
+      http.expectOne(item => item.method === 'POST').flush(created);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(component['feeTypeId']()).toBe('fee-type-3');
+      expect(select('feeTypeId').value).toBe('fee-type-3');
     });
 
     it('crée le type, le présélectionne et le signale au parent', () => {
@@ -331,6 +353,36 @@ describe('TuitionFeeWizardComponent', () => {
       expect(component['creatingType']()).toBeFalse();
     });
 
+    it('ferme le formulaire quand un type existant est choisi dans le sélecteur', () => {
+      const { fixture, component, select } = create();
+      component['openTypeForm']();
+      component['newTypeCode'].set('TRANSPORT');
+      fixture.detectChanges();
+      expect(component['creatingType']()).toBeTrue();
+      const control = select('feeTypeId');
+      control.value = 'fee-type-2';
+      control.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(component['feeTypeId']()).toBe('fee-type-2');
+      expect(component['creatingType']()).toBeFalse();
+      expect(fixture.nativeElement.querySelector('[aria-label="Nouveau type de frais"]')).toBeNull();
+    });
+
+    it('conserve le formulaire pendant l’enregistrement du type', () => {
+      const { fixture, component, http, select } = create();
+      component['openTypeForm']();
+      component['newTypeCode'].set('TRANSPORT');
+      component['newTypeName'].set('Transport');
+      component['saveType']();
+      fixture.detectChanges();
+      const control = select('feeTypeId');
+      control.value = 'fee-type-2';
+      control.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(component['creatingType']()).toBeTrue();
+      http.expectOne(item => item.method === 'POST').flush({ ...TYPE, id: 'fee-type-3', code: 'TRANSPORT', name: 'Transport' });
+    });
+
     it('refuse un code invalide ou déjà existant sans appel API', () => {
       const { http, component } = create();
       component['openTypeForm']();
@@ -344,8 +396,9 @@ describe('TuitionFeeWizardComponent', () => {
       http.expectNone(item => item.method === 'POST');
     });
 
-    it('masque l’option de création sans permission', () => {
-      const { fixture, component } = create(['can_tuition_create', 'can_tuition_fee_type_read']);
+    it('masque le bouton de création sans permission', () => {
+      const { fixture, component, buttons } = create(['can_tuition_create', 'can_tuition_fee_type_read']);
+      expect(buttons().some(item => /Nouveau type de frais/.test(item.textContent ?? ''))).toBeFalse();
       expect(fixture.nativeElement.querySelector('option[value="__new__"]')).toBeNull();
       component['openTypeForm']();
       component['newTypeCode'].set('TRANSPORT');
@@ -361,5 +414,46 @@ describe('TuitionFeeWizardComponent', () => {
     component['closed'].subscribe(() => closed++);
     component['requestClose']();
     expect(closed).toBe(1);
+  });
+
+  it('ferme sans confirmation quand seul le type unique a été présélectionné', () => {
+    const { component } = create(undefined, [TYPE]);
+    let closed = 0;
+    component['closed'].subscribe(() => closed++);
+    component['requestClose']();
+    expect(closed).toBe(1);
+  });
+
+  it('demande confirmation pour le type, la devise, la portée, les classes et l’élève', () => {
+    const cas: ((component: TuitionFeeWizardComponent) => void)[] = [
+      component => component['feeTypeId'].set('fee-type-2'),
+      component => component['currency'].set('XAF'),
+      component => component['scope'].set('SCHOOL_CLASS'),
+      component => component['toggleClass']('class-1', true),
+      component => component['studentId'].set('student-1'),
+    ];
+    for (const saisir of cas) {
+      const { fixture, component } = create();
+      saisir(component);
+      fixture.detectChanges();
+      let closed = 0;
+      component['closed'].subscribe(() => closed++);
+      component['requestClose']();
+      expect(closed).toBe(0);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('désactive la création sans la permission, au lieu d’un bouton sans effet', () => {
+    const { fixture, component, http, button } = create(['can_tuition_fee_type_read']);
+    component['name'].set('Scolarité T1');
+    component['feeTypeId'].set('fee-type-1');
+    component['amount'].set(125000);
+    component['paymentDraft'].update(draft => ({ ...draft, dueDate: '2026-10-31' }));
+    component['step'].set(3);
+    fixture.detectChanges();
+    expect(button('Créer le frais').disabled).toBeTrue();
+    component['submit']();
+    http.expectNone(item => item.method === 'POST');
   });
 });
