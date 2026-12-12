@@ -14,12 +14,15 @@ export const FEATURE_PERMISSIONS = {
   permissions: 'can_permission_read',
   subjects: ['can_subject_read', 'can_subject_create'],
   classes: ['can_school_class_read', 'can_school_class_create'],
-  enrollments: { any: ['can_enrollment_read', { all: ['can_enrollment_create', 'can_student_read', 'can_school_class_read'] }, { all: ['can_student_create', 'can_student_read'] }, { all: ['can_guardian_link', 'can_guardian_read', 'can_student_read'] }] },
+  enrollments: { any: ['can_enrollment_read', 'can_tuition_outstanding_read', { all: ['can_enrollment_create', 'can_student_read', 'can_school_class_read'] }, { all: ['can_student_create', 'can_student_read'] }, { all: ['can_guardian_link', 'can_guardian_read', 'can_student_read'] }] },
   calendar: ['can_academic_period_read', 'can_academic_period_create', 'can_academic_year_update', 'can_academic_year_delete'],
-  finance: { any: ['can_payment_schedule_read', 'can_tuition_read', 'can_tuition_outstanding_read', 'can_tuition_fee_type_read', 'can_tuition_fee_type_create',
+  finance: { any: ['can_payment_schedule_read', 'can_tuition_read', 'can_tuition_fee_type_read', 'can_tuition_fee_type_create',
     { all: ['can_tuition_create', 'can_tuition_fee_type_read'] }] },
   attendance: { all: ['can_attendance_read', 'can_school_class_read'] },
   learning: { all: ['can_learning_content_read', 'can_school_class_read'] },
+  studentReports: { all: ['can_student_report_read', 'can_student_read', 'can_tuition_read'] },
+  // L'import CSV crée élèves, inscriptions et liens tuteurs : le backend exige les quatre droits.
+  studentImport: { all: ['can_student_import', 'can_student_create', 'can_enrollment_create', 'can_guardian_link'] },
   timetable: { all: ['can_timetable_read', 'can_school_class_read'] },
   license: 'can_license_read',
   password: 'can_user_change_password'
@@ -52,13 +55,13 @@ export const YEAR_NAVIGATION: PermissionNavItem[] = [
   { label: 'Présences et absences', permission: FEATURE_PERMISSIONS.attendance, path: ['attendance'] },
   { label: 'Cours et devoirs', permission: FEATURE_PERMISSIONS.learning, path: ['learning'] },
   { label: 'Calendrier', permission: FEATURE_PERMISSIONS.calendar, path: ['calendar'] },
-  { label: 'Finances', permission: FEATURE_PERMISSIONS.finance, path: ['finance'] }
+  { label: 'Finances', permission: FEATURE_PERMISSIONS.finance, path: ['finance'] },
+  { label: 'Rapports élèves', permission: FEATURE_PERMISSIONS.studentReports, path: ['reports'] },
+  { label: 'Import d’élèves', permission: FEATURE_PERMISSIONS.studentImport, path: ['student-imports'] }
 ];
 
 export const FINANCE_VIEW_PERMISSIONS = {
-  reports: { all: ['can_student_report_read', 'can_student_read', 'can_tuition_read'] },
   installments: 'can_payment_schedule_read',
-  payments: 'can_tuition_outstanding_read',
   fees: { any: ['can_tuition_read', { all: ['can_tuition_create', 'can_tuition_fee_type_read'] }] },
   history: { all: ['can_tuition_read', 'can_student_read'] },
   settings: ['can_tuition_fee_type_read', 'can_tuition_fee_type_create', 'can_tuition_read']

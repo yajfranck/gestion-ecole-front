@@ -1,3 +1,4 @@
+import { OutstandingChargesComponent } from '../../tuition/outstanding-charges/outstanding-charges.component';
 import { PaymentReceiptDownloadComponent } from '../../tuition/payment-receipt-download/payment-receipt-download.component';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
@@ -29,7 +30,7 @@ import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 
 @Component({
   selector: 'app-enrollment-workspace',
-  imports: [PaymentReceiptDownloadComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, RouterLink, EnrollmentJourneyComponent, DialogComponent, DatePipe],
+  imports: [OutstandingChargesComponent, PaymentReceiptDownloadComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, RouterLink, EnrollmentJourneyComponent, DialogComponent, DatePipe],
   templateUrl: './enrollment-workspace.component.html',
   styleUrl: './enrollment-workspace.component.css'
 })
@@ -40,6 +41,7 @@ export class EnrollmentWorkspaceComponent {
   protected readonly journeyOpen = signal(false);
   protected readonly activeDraft = signal<EnrollmentDraft | null>(null);
   protected readonly journey = viewChild<EnrollmentJourneyComponent>('journeyEditor');
+  private readonly outstandingCharges = viewChild(OutstandingChargesComponent);
   protected journeyTrigger: HTMLElement | null = null;
   protected readonly pendingDrafts = computed(() => this.drafts.list(this.establishmentId(), this.academicYearId()).filter(draft => !draft.studentId || !this.enrollments().some(enrollment => enrollment.studentId === draft.studentId)));
   protected readonly canStart = computed(() => this.access.hasPermission('can_student_read', this.establishmentId()) && this.access.hasAnyPermission(['can_student_create', 'can_enrollment_create', 'can_guardian_link'], this.establishmentId()));
@@ -162,6 +164,8 @@ export class EnrollmentWorkspaceComponent {
     this.lastEnrollment.set(enrollment);
     this.successMessage.set('L’inscription et ses règlements ont été enregistrés.');
     this.load();
+    // L'inscription crée ses créances : la liste des soldes doit refléter l'état du serveur.
+    this.outstandingCharges()?.reload();
   }
 
   protected onStudentSaved(student: Student): void {

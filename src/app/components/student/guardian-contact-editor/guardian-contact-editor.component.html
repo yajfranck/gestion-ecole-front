@@ -1,3 +1,22 @@
-<details class="mt-3 rounded-lg border border-line p-3"><summary class="cursor-pointer text-sm font-semibold">Modifier les coordonnées et la relation de {{ guardian().firstName }} {{ guardian().lastName }}</summary>
-<form class="form-grid mt-3" (ngSubmit)="save()"><label class="form-field"><span class="form-label">Téléphone</span><input class="form-control" name="phone" type="tel" maxlength="40" [(ngModel)]="phone" [disabled]="saving()"></label><label class="form-field"><span class="form-label">Boîte postale</span><input class="form-control" name="postalAddress" maxlength="254" [(ngModel)]="postalAddress" [disabled]="saving()"></label><label class="form-field"><span class="form-label">Relation avec l’élève</span><select class="form-control" name="relationship" [(ngModel)]="relationship" [disabled]="saving()"><option value="">Non renseignée</option>@for(item of relationships;track item[0]){<option [value]="item[0]">{{item[1]}}</option>}</select></label><p class="form-hint form-field-wide">L’email {{ guardian().email }} reste l’identifiant d’accès du tuteur.</p><div class="form-actions"><button class="btn btn-primary" [disabled]="saving()">Enregistrer</button></div></form>
-@if(error()){<p class="form-error" role="alert">{{error()}}</p>}@if(success()){<p class="form-success" role="status">Coordonnées enregistrées.</p>}</details>
+<details class="mt-3 rounded-lg border border-line p-3">
+  <summary class="cursor-pointer text-sm font-semibold">Modifier la fiche de {{ guardian().firstName }} {{ guardian().lastName }}</summary>
+  <form class="form-grid mt-3" (ngSubmit)="save()" [attr.aria-busy]="saving()">
+    <fieldset class="form-row min-w-0 border-0 p-0" [disabled]="saving()">
+      <p class="form-group-title md:col-span-2">Identité du tuteur</p>
+      <p class="form-hint md:col-span-2">Ces trois champs valent pour tous les enfants de ce tuteur. Un nouvel e-mail annule les invitations en attente et en envoie une à la nouvelle adresse.</p>
+      <label class="form-field"><span class="form-label is-required">Prénom</span><input class="form-control" name="guardianFirstName" maxlength="100" required [(ngModel)]="firstName"></label>
+      <label class="form-field"><span class="form-label is-required">Nom</span><input class="form-control" name="guardianLastName" maxlength="100" required [(ngModel)]="lastName"></label>
+      <label class="form-field form-field-wide"><span class="form-label is-required">E-mail</span><input class="form-control" name="guardianEmail" type="email" maxlength="254" required [(ngModel)]="email"><span class="form-hint">Identifiant de connexion du tuteur ; il peut être corrigé mais pas effacé.</span></label>
+    </fieldset>
+    <fieldset class="form-row min-w-0 border-0 p-0" [disabled]="saving()">
+      <p class="form-group-title md:col-span-2">Coordonnées pour cet élève</p>
+      <label class="form-field"><span class="form-label">Téléphone</span><input class="form-control" name="phone" type="tel" maxlength="40" [(ngModel)]="phone"></label>
+      <label class="form-field"><span class="form-label">Boîte postale</span><input class="form-control" name="postalAddress" maxlength="254" [(ngModel)]="postalAddress"></label>
+      <label class="form-field"><span class="form-label">Relation avec l’élève</span><select class="form-control" name="relationship" [(ngModel)]="relationship"><option value="">Non renseignée</option>@for (item of relationships; track item[0]) { <option [value]="item[0]">{{ item[1] }}</option> }</select></label>
+      <p class="form-hint md:col-span-2">Le téléphone, l’adresse et la relation ne concernent que cet élève ; les vider les efface.</p>
+    </fieldset>
+    <div class="form-actions"><button class="btn btn-primary" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button></div>
+  </form>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+  @if (success()) { <p class="form-success" role="status">Fiche du tuteur enregistrée.</p> }
+</details>

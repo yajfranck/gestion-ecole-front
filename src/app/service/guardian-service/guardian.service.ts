@@ -7,7 +7,8 @@ import {
   Guardian,
   GuardianChild,
   GuardianLink,
-  LinkGuardianRequest
+  LinkGuardianRequest,
+  UpdateGuardianRequest
 } from '../../models/guardian/guardian.model';
 
 @Injectable({ providedIn: 'root' })
@@ -23,8 +24,9 @@ export class GuardianService {
     return this.http.post<GuardianLink>(this.url(establishmentId, studentId), request);
   }
 
-  updateContact(school: string,student: string,guardian: string,request: Pick<Guardian,'phone' | 'postalAddress' | 'relationship'>): Observable<Guardian> {
-    return this.http.put<Guardian>(`${this.url(school,student)}/${guardian}`, request);
+  /** PATCH partiel : identité commune au tuteur, coordonnées et relation propres à cet élève. */
+  updateGuardian(school: string, student: string, guardian: string, request: UpdateGuardianRequest): Observable<Guardian> {
+    return this.http.patch<Guardian>(`${this.url(school, student)}/${guardian}`, request);
   }
   unlinkGuardian(establishmentId: string, studentId: string, guardianId: string): Observable<void> {
     return this.http.delete<void>(`${this.url(establishmentId, studentId)}/${guardianId}`);

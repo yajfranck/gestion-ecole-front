@@ -15,3 +15,21 @@ export function apiError(error: unknown, licenseBlocked = false): string {
   if (error.status === 400 || error.status === 413 || error.status === 415) return 'Données invalides. Vérifiez les champs, les dates et les fichiers envoyés.';
   return 'Impossible de joindre le service. Réessayez.';
 }
+
+/**
+ * Avec `responseType: 'blob'`, le corps d'une erreur arrive aussi en Blob : le lire avant
+ * d'en extraire `detail`. Les en-têtes de la réponse ne sont pas lisibles entre origines.
+ */
+export async function blobApiError(error: unknown, fallback?: string): Promise<string> {
+  if (error instanceof HttpErrorResponse && error.error instanceof Blob) {
+    try {
+      const text = await error.error.text();
+      const body = text ? JSON.parse(text) as { detail?: string; title?: string } : null;
+      if (body?.detail) return body.detail;
+      if (body?.title) return body.title;
+    } catch {
+      // Corps absent ou non JSON : on retombe sur le message générique.
+    }
+  }
+  return fallback ?? apiError(error);
+}

@@ -102,6 +102,10 @@
   }
 </section>
 
+@if (access.hasPermission('can_tuition_outstanding_read', establishmentId())) {
+  <app-outstanding-charges class="mt-5" [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" />
+}
+
 @if (journeyOpen()) {
   <app-dialog title="Inscrire un élève" size="extra-wide" [busy]="journey()?.saving() ?? false" [returnFocusTo]="journeyTrigger" (dismiss)="journey()?.saveAndClose()">
     <app-enrollment-journey #journeyEditor [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [students]="students()" [classes]="classes()" [enrollments]="enrollments()" [draft]="activeDraft()" [initialStudentId]="studentId" [initialClassId]="schoolClassId" [initialClassroomId]="requestedClassroomId" (created)="onCreated($event)" (studentSaved)="onStudentSaved($event)" (closed)="journeyOpen.set(false); activeDraft.set(null); studentId = ''; schoolClassId = ''" />

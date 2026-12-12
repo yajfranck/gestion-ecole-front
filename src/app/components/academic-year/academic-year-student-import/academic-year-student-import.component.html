@@ -1,0 +1,116 @@
+<section class="space-y-5" aria-label="Import d’élèves">
+  <header class="page-header">
+    <div>
+      <h1 class="page-heading">Import d’élèves</h1>
+      <p class="page-subtitle">Un fichier CSV crée les élèves, les inscrit dans l’année et les relie à leur tuteur. L’import est tout ou rien : une seule erreur annule le fichier entier et aucun élève n’est enregistré.</p>
+    </div>
+  </header>
+
+  @if (!allowed()) {
+    <p class="state-error" role="status">Votre compte ne dispose pas des droits nécessaires à l’import (création d’élèves, d’inscriptions et de liens tuteurs).</p>
+  } @else {
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Fichier à déposer</h2>
+          <p class="section-hint">{{ maxRows }} élèves et 1 Mo maximum. Séparateur « ; », « , » ou tabulation. Une colonne inconnue est refusée.</p>
+        </div>
+        <button class="btn btn-secondary" type="button" (click)="downloadTemplate()">Télécharger un modèle</button>
+      </div>
+
+      <div class="section-body space-y-4">
+        <label class="form-field">
+          <span class="form-label">Fichier CSV</span>
+          <input class="form-control py-2" type="file" accept=".csv,text/csv" [disabled]="busy()" (change)="chooseFile($event)">
+        </label>
+        @if (file(); as chosen) {
+          <p class="form-hint">{{ chosen.name }} · {{ chosen.size / 1024 | number:'1.0-0' }} Ko</p>
+        }
+        @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+      </div>
+
+      <div class="form-actions px-5 pb-5 sm:px-6">
+        <button class="btn btn-secondary" type="button" (click)="reset()" [disabled]="busy()">Réinitialiser</button>
+        <button class="btn btn-primary" type="button" (click)="submit()" [disabled]="!file() || busy()">{{ submitting() ? 'Envoi…' : 'Lancer l’import' }}</button>
+      </div>
+    </section>
+
+    @if (result(); as state) {
+      <section class="section" [attr.aria-busy]="running()">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Suivi de l’import</h2>
+            <p class="section-hint" role="status">{{ statuses[state.status] }}@if (state.totalRows) { · {{ state.totalRows }} ligne(s) lue(s) }</p>
+          </div>
+        </div>
+
+        <div class="section-body space-y-4">
+          @if (running()) {
+            <p class="state-loading" role="status">Import en cours. Le suivi s’actualise toutes les 2 secondes.</p>
+          }
+          @if (timedOut()) {
+            <p class="form-error" role="alert">Le suivi a été interrompu après plusieurs minutes. Rechargez la page pour consulter l’état de cet import.</p>
+          }
+
+          @if (state.status === 'COMPLETED') {
+            <p class="form-success" role="status">{{ state.importedCount }} élève(s) enregistré(s) et inscrit(s). Les frais applicables sont créés et restent dus.</p>
+            <dl class="grid gap-4 rounded-lg border border-line p-4 sm:grid-cols-3">
+              <div><dt class="form-hint">Élèves enregistrés</dt><dd class="mt-0.5 text-sm font-semibold text-ink">{{ state.importedCount }}</dd></div>
+              <div><dt class="form-hint">Invitations envoyées</dt><dd class="mt-0.5 text-sm font-semibold text-ink">{{ state.invitationCount }}</dd></div>
+              <div><dt class="form-hint">Invitations en échec</dt><dd class="mt-0.5 text-sm font-semibold text-ink">{{ state.failedInvitationCount }}</dd></div>
+            </dl>
+            <p class="form-hint">Le nombre d’invitations en échec peut encore évoluer : les e-mails partent une fois les élèves enregistrés.</p>
+          }
+
+          @if (state.status === 'FAILED' && state.failureCode) {
+            <p class="form-error" role="alert">{{ failures[state.failureCode] }}</p>
+          }
+        </div>
+
+        @if (state.errors.length) {
+          <div class="table-wrap border-t border-line-soft">
+            <table class="min-w-full text-left text-sm">
+              <caption class="sr-only">Lignes du fichier à corriger</caption>
+              <thead class="table-head"><tr><th class="p-3">Ligne</th><th class="p-3">Colonne</th><th class="p-3">Cause</th><th class="p-3">Détail du serveur</th></tr></thead>
+              <tbody class="divide-y divide-line-soft">
+                @for (failure of state.errors; track failure.line + ':' + (failure.column ?? '') + ':' + failure.code) {
+                  <tr>
+                    <td class="p-3 whitespace-nowrap">{{ failure.line }}</td>
+                    <td class="p-3 whitespace-nowrap">{{ failure.column ?? 'Toute la ligne' }}</td>
+                    <td class="p-3">{{ errorLabels[failure.code] }}</td>
+                    <td class="p-3">{{ failure.message }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="form-hint px-5 py-3 sm:px-6">Le numéro de ligne compte l’en-tête du fichier. Corrigez puis déposez à nouveau le fichier complet.</p>
+        }
+      </section>
+    }
+
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Colonnes attendues</h2>
+          <p class="section-hint">La classe accepte une salle (« Sixième A ») ou une classe si elle n’a qu’une seule salle active.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="min-w-full text-left text-sm">
+          <caption class="sr-only">Colonnes du fichier d’import</caption>
+          <thead class="table-head"><tr><th class="p-3">Colonne</th><th class="p-3">Obligatoire</th><th class="p-3">Règles</th></tr></thead>
+          <tbody class="divide-y divide-line-soft">
+            @for (column of columns; track column.name) {
+              <tr>
+                <td class="p-3 whitespace-nowrap font-mono text-xs">{{ column.name }}</td>
+                <td class="p-3 whitespace-nowrap">{{ column.required ? 'Oui' : 'Non' }}</td>
+                <td class="p-3">{{ column.rule }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</section>

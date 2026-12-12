@@ -26,9 +26,9 @@
         required
     /></label>
   </fieldset>
-  @if (showDateOfBirth() && !student()) {
+  @if (showDateOfBirth()) {
   <label class="form-field"
-    ><span class="form-label">Date de naissance (facultative)</span
+    ><span class="form-label">{{ student()?.dateOfBirth ? 'Date de naissance' : 'Date de naissance (facultative)' }}</span
     ><input
       class="form-control"
       type="date"
@@ -36,7 +36,7 @@
       [(ngModel)]="dateOfBirth"
       [max]="today()"
       [disabled]="saving()"
-  /></label>
+  />@if (student()?.dateOfBirth) { <span class="form-hint">Corrigible, mais pas effaçable.</span> }</label>
   }
   <label class="form-field form-field-wide"><span class="form-label">Santé (facultatif)</span><textarea class="form-control min-h-28" name="studentHealthNotes" [(ngModel)]="healthNotes" maxlength="4000" rows="4" [disabled]="saving()" placeholder="Informations de santé utiles à l’établissement"></textarea></label>
   @if (error()) {

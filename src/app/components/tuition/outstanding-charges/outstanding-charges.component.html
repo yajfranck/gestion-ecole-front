@@ -1,0 +1,90 @@
+<section class="section" aria-labelledby="outstanding-title">
+  <div class="section-header">
+    <div>
+      <h2 id="outstanding-title" class="section-title">Créances et soldes à régler</h2>
+      <p class="section-hint">Un paiement peut être partiel, mais ne peut pas dépasser le solde.</p>
+    </div>
+    <button class="state-retry" type="button" (click)="reload()" [disabled]="isLoading()">Actualiser</button>
+  </div>
+
+  @if (isLoading()) {
+    <p class="state-loading" aria-live="polite">Chargement des soldes…</p>
+  } @else if (loadError()) {
+    <div class="state-error" role="alert"><p>{{ loadError() }}</p><button class="state-retry" type="button" (click)="reload()">Réessayer</button></div>
+  } @else if (outstandingCharges().length) {
+    <div class="table-wrap" role="region" aria-labelledby="outstanding-title" tabindex="0">
+      <table class="w-full min-w-[48rem] text-left text-sm">
+        <caption class="sr-only">Créances impayées de l’année</caption>
+        <thead class="table-head">
+          <tr>
+            <th scope="col" class="px-4 py-3 font-semibold sm:pl-6">Élève</th>
+            <th scope="col" class="px-4 py-3 font-semibold">Frais</th>
+            <th scope="col" class="px-4 py-3 font-semibold">Payé</th>
+            <th scope="col" class="px-4 py-3 font-semibold">Solde</th>
+            <th scope="col" class="px-4 py-3 font-semibold">Échéance</th>
+            <th scope="col" class="px-4 py-3 text-right font-semibold sm:pr-6">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line-soft">
+          @for (charge of outstandingCharges(); track charge.id) {
+            <tr class="hover:bg-subtle">
+              <th scope="row" class="px-4 py-4 text-left font-semibold text-ink sm:pl-6">
+                {{ studentName(charge) }}<span class="mt-0.5 block font-mono text-xs font-normal text-ink-4">{{ charge.studentNumber }}</span>
+              </th>
+              <td class="px-4 py-4 text-ink-3">{{ charge.name }}</td>
+              <td class="whitespace-nowrap px-4 py-4 tabular-nums text-ink-4">{{ formatAmount(charge.totalPaid, charge.currency) }} / {{ formatAmount(charge.amount, charge.currency) }}</td>
+              <td class="whitespace-nowrap px-4 py-4 font-semibold tabular-nums text-warning">{{ formatAmount(charge.balance, charge.currency) }}</td>
+              <td class="whitespace-nowrap px-4 py-4">
+                <span class="text-ink-4">{{ charge.dueDate }}</span>
+                @if (charge.overdue) { <span class="ml-2 inline-flex rounded-full border border-danger-line bg-danger-soft px-2 py-0.5 text-[11px] font-semibold text-danger">En retard</span> }
+              </td>
+              <td class="px-4 py-3 text-right sm:pr-6">
+                <app-payment-order-status [eligibility]="charge.paymentEligibility" />
+                <app-table-actions [label]="'Actions du solde de ' + studentName(charge)">
+                  <button *appPermission="{ all: ['can_payment_record', 'can_tuition_read'] }" type="button" appTableAction="pay"
+                    [disabled]="charge.paymentEligibility?.blocked || isLoading()" (click)="startPayment(charge)">{{ charge.paymentEligibility?.blocked ? '🔒 Bloqué' : paymentChargeId() === charge.id ? 'Annuler' : 'Encaisser' }}</button>
+                </app-table-actions>
+
+                @if (paymentChargeId() === charge.id) {
+                  <app-form-modal title="Encaisser un paiement" [busy]="savingChargeId() === charge.id" [showTrigger]="false" [open]="true" (closed)="cancelPayment()"><ng-template>
+                    <form class="form-grid" (ngSubmit)="recordPayment(charge)" [attr.aria-busy]="savingChargeId() === charge.id">
+                      <p class="form-title">{{ studentName(charge) }} · {{ charge.name }}</p>
+                      <app-other-payment-description class="form-field-wide" [method]="paymentMethodCode" [(description)]="paymentDescription" [disabled]="savingChargeId() === charge.id" />
+                      <div class="form-row">
+                        <label class="form-field form-field-compact">
+                          <span class="form-label is-required">Montant reçu</span>
+                          <input class="form-control" [name]="'paymentAmount' + charge.id" type="number" min="0.01" [max]="charge.balance" step="0.01" [(ngModel)]="paymentAmount" required>
+                          <span class="form-hint">Solde restant : {{ formatAmount(charge.balance, charge.currency) }}.</span>
+                        </label>
+                        <label class="form-field">
+                          <span class="form-label is-required">Mode de paiement</span>
+                          <select class="form-control" [name]="'paymentMethod' + charge.id" [(ngModel)]="paymentMethodCode" required>
+                            <option value="" disabled>Choisir un mode</option>
+                            @for (method of paymentMethods(); track method.code) { <option [value]="method.code">{{ method.name }}</option> }
+                          </select>
+                        </label>
+                      </div>
+                      <label class="form-field form-field-wide">
+                        <span class="form-label">Référence <span class="font-normal text-ink-4">(facultative)</span></span>
+                        <input class="form-control md:max-w-md" [name]="'paymentReference' + charge.id" [(ngModel)]="paymentReference" maxlength="120">
+                      </label>
+                      @if (paymentError()) { <p class="form-error" role="alert">{{ paymentError() }}</p> }
+                      @if (!paymentMethods().length) { <p class="form-error">Configurez au moins un moyen de paiement avant l’encaissement.</p> }
+                      <p class="form-legend">* Champ obligatoire</p>
+                      <div class="form-actions">
+                        <button class="btn btn-secondary" type="button" (click)="cancelPayment()">Annuler</button>
+                        <button class="btn btn-primary" type="submit" [disabled]="savingChargeId() === charge.id || !paymentMethods().length">{{ savingChargeId() === charge.id ? 'Enregistrement…' : 'Enregistrer le paiement' }}</button>
+                      </div>
+                    </form>
+                  </ng-template></app-form-modal>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="state-empty">Aucun solde impayé pour cette année.</p>
+  }
+</section>

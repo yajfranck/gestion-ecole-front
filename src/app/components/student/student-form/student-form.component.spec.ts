@@ -49,12 +49,33 @@ describe('StudentFormComponent', () => {
     const updated = jasmine.createSpy('updated'); component.updated.subscribe(updated);
     expect(component.snapshot()).toEqual({ firstName: 'Ada', lastName: 'Lovelace' });
     expect(fixture.nativeElement.textContent).toContain('Modification du dossier STU-1');
-    expect(fixture.nativeElement.querySelector('input[type="date"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('input[type="date"]')).toBeTruthy();
     api.updateStudent.and.returnValue(of({ ...student, firstName: 'Augusta' }));
     component['firstName'] = ' Augusta '; component['save']();
     expect(api.updateStudent).toHaveBeenCalledOnceWith('school', 'student', { firstName: 'Augusta' });
     expect(api.createStudent).not.toHaveBeenCalled();
     expect(updated).toHaveBeenCalledWith({ ...student, firstName: 'Augusta' });
+  });
+
+  it('corrige la date de naissance sans permettre de l’effacer', () => {
+    const dated: Student = { ...student, dateOfBirth: '2015-03-01' };
+    const fixture = TestBed.createComponent(StudentFormComponent);
+    fixture.componentRef.setInput('establishmentId', 'school');
+    fixture.componentRef.setInput('student', dated);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(component['dateOfBirth']).toBe('2015-03-01');
+
+    component['dateOfBirth'] = '';
+    component['save']();
+    fixture.detectChanges();
+    expect(api.updateStudent).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('pas effacée');
+
+    api.updateStudent.and.returnValue(of(dated));
+    component['dateOfBirth'] = '2015-03-02';
+    component['save']();
+    expect(api.updateStudent).toHaveBeenCalledOnceWith('school', 'student', { dateOfBirth: '2015-03-02' });
   });
 
   it('continue sans écriture lorsque l’identité est inchangée', () => {

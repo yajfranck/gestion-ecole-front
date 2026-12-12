@@ -31,6 +31,9 @@ export function requestPermissions(method: string, path: string, body: unknown):
   if (path.endsWith('/payment-batches') && Array.isArray(request['allocations']) && request['allocations'].length) permissions.push('can_payment_allocate');
   if (rule.permission === 'can_payment_schedule_update' && ['DISCOUNT', 'WAIVE', 'CANCEL'].includes(String(request['kind']))) permissions.push('can_payment_schedule_override');
   if (rule.permission === 'can_enrollment_cancel') permissions.push('can_payment_schedule_override');
+  // Import CSV : création de l'élève, inscription et lien tuteur sont exigés ensemble par le backend.
+  if (rule.permission === 'can_student_import' && method === 'POST') permissions.push('can_student_create', 'can_enrollment_create', 'can_guardian_link');
+  if (rule.permission === 'can_student_report_read') permissions.push('can_student_read', 'can_tuition_read');
   if (['can_employee_create', 'can_employee_assign_roles'].includes(rule.permission)) {
     const roles = request[method === 'POST' ? 'directRoleCodes' : 'roleCodes'];
     if (Array.isArray(roles) && roles.includes('ESTABLISHMENT_ADMIN')) permissions.push('can_employee_assign_administrator');

@@ -7,14 +7,11 @@
 
 
   <nav class="flex flex-wrap gap-1 border-b border-line" aria-label="Rubriques financières">
-    @if (canView('payments')) { <button class="border-b-2 px-3 py-2 text-sm font-semibold" type="button" (click)="selectView('payments')" [class.border-brand-700]="activeView() === 'payments'" [class.text-brand-700]="activeView() === 'payments'" [class.border-transparent]="activeView() !== 'payments'" [class.text-ink-4]="activeView() !== 'payments'" [attr.aria-pressed]="activeView() === 'payments'">Encaissements</button> }
     @if (canView('fees')) { <button class="border-b-2 px-3 py-2 text-sm font-semibold" type="button" (click)="selectView('fees')" [class.border-brand-700]="activeView() === 'fees'" [class.text-brand-700]="activeView() === 'fees'" [class.border-transparent]="activeView() !== 'fees'" [class.text-ink-4]="activeView() !== 'fees'" [attr.aria-pressed]="activeView() === 'fees'">Frais</button> }
     @if (canView('history')) { <button class="border-b-2 px-3 py-2 text-sm font-semibold" type="button" (click)="selectView('history')" [class.border-brand-700]="activeView() === 'history'" [class.text-brand-700]="activeView() === 'history'" [class.border-transparent]="activeView() !== 'history'" [class.text-ink-4]="activeView() !== 'history'" [attr.aria-pressed]="activeView() === 'history'">Historique</button> }
     @if (canView('settings')) { <button class="border-b-2 px-3 py-2 text-sm font-semibold" type="button" (click)="selectView('settings')" [class.border-brand-700]="activeView() === 'settings'" [class.text-brand-700]="activeView() === 'settings'" [class.border-transparent]="activeView() !== 'settings'" [class.text-ink-4]="activeView() !== 'settings'" [attr.aria-pressed]="activeView() === 'settings'">Configuration</button> }
     @if (canView('installments')) { <button class="border-b-2 px-3 py-2 text-sm font-semibold" type="button" (click)="selectView('installments')" [class.border-brand-700]="activeView() === 'installments'" [class.text-brand-700]="activeView() === 'installments'" [class.border-transparent]="activeView() !== 'installments'" [attr.aria-pressed]="activeView() === 'installments'">Échéances</button> }
-    @if (canView('reports')) { <button class="border-b-2 px-3 py-2 text-sm font-semibold" type="button" (click)="selectView('reports')" [class.border-brand-700]="activeView() === 'reports'" [class.text-brand-700]="activeView() === 'reports'" [class.border-transparent]="activeView() !== 'reports'" [attr.aria-pressed]="activeView() === 'reports'">Rapports élèves</button> }
   </nav>
-  @if (activeView() === 'reports' && canView('reports')) { @defer { <app-student-report [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [classes]="classes()" [students]="students()" [feeTypes]="feeTypes()" [fees]="fees()" [methods]="paymentMethods()" /> } @loading { <p class="state-loading">Chargement des rapports…</p> } }
 
   @if (activeView() === 'installments' && canView('installments')) {
     <app-payment-schedule-workspace [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [students]="students()" [classes]="classes()" [feeTypes]="feeTypes()" [paymentMethods]="paymentMethods()" [initialStudentId]="initialStudentId()" />
@@ -226,79 +223,6 @@
       </div>
     } @else {
       <p class="mt-3 text-sm text-ink-4">Aucun frais n’est défini pour cette année.</p>
-    }
-  </section>
-  }
-
-  @if (activeView() === 'payments' && canView('payments')) {
-  <section class="border-t border-line pt-5" aria-labelledby="outstanding-title">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div><h3 id="outstanding-title" class="text-sm font-semibold text-ink-2">Créances et soldes à régler</h3><p class="mt-1 text-xs text-ink-4">Un paiement peut être partiel, mais ne peut pas dépasser le solde.</p></div>
-      <button class="min-h-9 text-sm font-semibold text-brand-500 underline" type="button" (click)="loadOutstandingCharges()">Actualiser</button>
-    </div>
-    @if (isLoadingCharges()) {
-      <p class="mt-3 text-sm text-ink-4" aria-live="polite">Chargement des soldes…</p>
-    } @else if (chargesError()) {
-      <p class="mt-3 text-sm text-danger" role="alert">{{ chargesError() }}</p>
-    } @else if (outstandingCharges().length) {
-      <div class="mt-3 divide-y divide-line-soft">
-        <div class="overflow-x-auto">
-          <table class="min-w-max w-full text-left text-sm">
-            <caption class="sr-only">Créances impayées de l’année</caption>
-            <thead class="table-head"><tr><th class="px-3 py-2 font-semibold">Élève</th><th class="px-3 py-2 font-semibold">Frais</th><th class="px-3 py-2 font-semibold">Payé</th><th class="px-3 py-2 font-semibold">Solde</th><th class="px-3 py-2 font-semibold">Échéance</th><th class="px-3 py-2 text-right font-semibold">Actions</th></tr></thead>
-            <tbody class="divide-y divide-line-soft">
-              @for (charge of outstandingCharges(); track charge.id) {
-                <tr>
-                  <td class="px-3 py-3"><p class="font-medium text-ink-2">{{ studentName(charge) }}</p><p class="mt-0.5 font-mono text-xs text-ink-4">{{ charge.studentNumber }}</p></td>
-                  <td class="px-3 py-3 text-ink-3">{{ charge.name }}</td>
-                  <td class="whitespace-nowrap px-3 py-3 text-ink-4">{{ formatAmount(charge.totalPaid, charge.currency) }} / {{ formatAmount(charge.amount, charge.currency) }}</td>
-                  <td class="whitespace-nowrap px-3 py-3 font-semibold text-warning">{{ formatAmount(charge.balance, charge.currency) }}</td>
-                  <td class="whitespace-nowrap px-3 py-3"><span class="text-ink-4">{{ charge.dueDate }}</span>@if (charge.overdue) { <span class="ml-2 rounded-full bg-danger-soft px-2 py-1 text-[11px] font-semibold text-danger">En retard</span> }</td>
-                  <td class="px-3 py-3 text-right">
-<app-payment-order-status [eligibility]="charge.paymentEligibility" /><app-table-actions [label]="'Actions du solde de ' + studentName(charge)"><button *appPermission="{all: ['can_payment_record', 'can_tuition_read']}" type="button" (click)="startPayment(charge)" [disabled]="charge.paymentEligibility?.blocked || isLoadingCharges()" appTableAction="pay">{{ charge.paymentEligibility?.blocked ? '🔒 Bloqué' : paymentChargeId() === charge.id ? 'Annuler' : 'Encaisser' }}</button></app-table-actions>
-</td>
-                </tr>
-                @if (paymentChargeId() === charge.id) {
-                  <tr><td class="p-0" colspan="6"><app-form-modal title="Enregistrer un paiement" [busy]="isSavingPaymentFor() === charge.id" (closed)="cancelPayment()" [showTrigger]="false" [open]="true"><ng-template>
-<form class="form-grid" (ngSubmit)="recordPayment(charge)" [attr.aria-busy]="isSavingPaymentFor() === charge.id">
-                      <p class="form-title">Encaisser un paiement</p>
-                      <app-other-payment-description class="form-field-wide" [method]="paymentMethodCode" [(description)]="paymentDescription" [disabled]="isSavingPaymentFor() === charge.id" />
-                      <div class="form-row">
-                        <label class="form-field form-field-compact">
-                          <span class="form-label is-required">Montant reçu</span>
-                          <input class="form-control" [name]="'paymentAmount' + charge.id" type="number" min="0.01" [max]="charge.balance" step="0.01" [(ngModel)]="paymentAmount" required>
-                          <span class="form-hint">Solde restant : {{ formatAmount(charge.balance, charge.currency) }}.</span>
-                        </label>
-                        <label class="form-field">
-                          <span class="form-label is-required">Mode de paiement</span>
-                          <select class="form-control" [name]="'paymentMethod' + charge.id" [(ngModel)]="paymentMethodCode" required>
-                            <option value="" disabled>Choisir un mode</option>
-                            @for (method of paymentMethods(); track method.code) { <option [value]="method.code">{{ method.name }}</option> }
-                          </select>
-                        </label>
-                      </div>
-                      <label class="form-field form-field-wide">
-                        <span class="form-label">Référence <span class="font-normal text-ink-4">(facultative)</span></span>
-                        <input class="form-control md:max-w-md" [name]="'paymentReference' + charge.id" [(ngModel)]="paymentReference" maxlength="120">
-                      </label>
-                      @if (paymentError()) { <p class="form-error" role="alert">{{ paymentError() }}</p> }
-                      @if (!paymentMethods().length) { <p class="form-error">Configurez au moins un moyen de paiement avant l’encaissement.</p> }
-                      <p class="form-legend">* Champ obligatoire</p>
-                      <div class="form-actions">
-                        <button class="btn btn-secondary" type="button" (click)="cancelPayment()">Annuler</button>
-                        <button class="btn btn-primary" type="submit" [disabled]="isSavingPaymentFor() === charge.id || !paymentMethods().length">{{ isSavingPaymentFor() === charge.id ? 'Enregistrement…' : 'Enregistrer le paiement' }}</button>
-                      </div>
-                    </form>
-</ng-template></app-form-modal>
-                  </td></tr>
-                }
-              }
-            </tbody>
-          </table>
-        </div>
-      </div>
-    } @else {
-      <p class="mt-3 text-sm text-ink-4">Aucun solde impayé pour cette année.</p>
     }
   </section>
   }

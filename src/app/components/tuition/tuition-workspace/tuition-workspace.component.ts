@@ -1,8 +1,4 @@
-import { OtherPaymentDescriptionComponent } from '../other-payment-description/other-payment-description.component';
-import { paymentDescriptionError } from '../../../shared/payment-description';
-import { StudentReportComponent } from '../../reporting/student-report/student-report.component';
 import { PaymentOrderSettingsComponent } from '../payment-order-settings/payment-order-settings.component';
-import { PaymentOrderStatusComponent } from '../payment-order-status/payment-order-status.component';
 import { paymentOrderError } from '../../../shared/payment-order-error';
 import { PaymentReceiptDownloadComponent } from '../payment-receipt-download/payment-receipt-download.component';
 import { PaymentScheduleWorkspaceComponent } from '../payment-schedule-workspace/payment-schedule-workspace.component';
@@ -37,12 +33,12 @@ import { TuitionService } from '../../../service/tuition-service/tuition.service
 import { formatMoney } from '../../../shared/tuition';
 import { TuitionFeeWizardComponent } from '../tuition-fee-wizard/tuition-fee-wizard.component';
 
-type FinanceView = 'payments' | 'fees' | 'history' | 'settings' | 'installments' | 'reports';
+type FinanceView = 'fees' | 'history' | 'settings' | 'installments';
 
 @Component({
   selector: 'app-tuition-workspace',
   standalone: true,
-  imports: [StudentReportComponent, OtherPaymentDescriptionComponent, PaymentOrderSettingsComponent, PaymentOrderStatusComponent, PaymentReceiptDownloadComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucidePlus, TuitionFeeWizardComponent, PaymentScheduleWorkspaceComponent],
+  imports: [PaymentOrderSettingsComponent, PaymentReceiptDownloadComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucidePlus, TuitionFeeWizardComponent, PaymentScheduleWorkspaceComponent],
   templateUrl: './tuition-workspace.component.html',
   styleUrl: './tuition-workspace.component.css'
 })
@@ -51,7 +47,6 @@ export class TuitionWorkspaceComponent implements OnInit {
 
   constructor() {
     this.toast.connect(this.successMessage, 'success');
-    this.toast.connect(this.paymentError, 'error');
   }
 
   private readonly confirmation = inject(ConfirmationDialogService);
@@ -68,7 +63,7 @@ export class TuitionWorkspaceComponent implements OnInit {
   protected readonly availableClasses = computed(() => this.classes().filter((schoolClass) => schoolClass.enabled &&
     schoolClass.establishmentId === this.establishmentId()));
 
-  protected readonly activeView = signal<FinanceView>('payments');
+  protected readonly activeView = signal<FinanceView>('fees');
   protected readonly paymentMethods = signal<TuitionPaymentMethod[]>([]);
   protected readonly isLoadingMethods = signal(true);
   protected readonly isAddingPaymentMethod = signal(false);
@@ -92,12 +87,6 @@ export class TuitionWorkspaceComponent implements OnInit {
   protected readonly applyingFeeId = signal<string | null>(null);
   protected readonly feesError = signal<string | null>(null);
 
-  protected readonly outstandingCharges = signal<StudentFeeCharge[]>([]);
-  protected readonly isLoadingCharges = signal(true);
-  protected readonly chargesError = signal<string | null>(null);
-  protected readonly paymentChargeId = signal<string | null>(null);
-  protected readonly isSavingPaymentFor = signal<string | null>(null);
-  protected readonly paymentError = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);
 
   protected readonly historyStudentId = signal('');
@@ -114,17 +103,13 @@ export class TuitionWorkspaceComponent implements OnInit {
   protected newPaymentMethodCode = '';
   protected newPaymentMethodName = '';
   protected paymentMethodEditName = '';
-  protected paymentAmount: number | null = null;
-  protected paymentMethodCode = '';
-  protected paymentReference = '';
-  protected paymentDescription = '';
 
   protected canView(view: FinanceView): boolean {
     return this.access.allows(FINANCE_VIEW_PERMISSIONS[view], this.establishmentId());
   }
 
   ngOnInit(): void {
-    const views: FinanceView[] = ['payments', 'installments', 'fees', 'history', 'settings', 'reports'];
+    const views: FinanceView[] = ['installments', 'fees', 'history', 'settings'];
     this.activeView.set(views.find((view) => this.canView(view)) ?? 'settings');
     const studentId = this.initialStudentId();
     if (studentId && this.canView('history') && this.students().some((student) => student.id === studentId)) {
@@ -134,7 +119,6 @@ export class TuitionWorkspaceComponent implements OnInit {
     this.loadPaymentMethods();
     this.loadFeeTypes();
     this.loadFees();
-    this.loadOutstandingCharges();
   }
 
   protected selectView(view: FinanceView): void {
@@ -256,7 +240,6 @@ export class TuitionWorkspaceComponent implements OnInit {
         this.paymentMethods.set(remainingMethods);
         this.deactivatingPaymentMethodCode.set(null);
         this.successMessage.set(`Moyen de paiement « ${method.name} » désactivé.`);
-        if (this.paymentMethodCode === method.code) this.paymentMethodCode = remainingMethods[0]?.code ?? '';
       },
       error: (error: unknown) => {
         this.methodsError.set(this.errorFor(error, 'Impossible de désactiver ce moyen de paiement.'));
@@ -396,7 +379,6 @@ export class TuitionWorkspaceComponent implements OnInit {
     this.feeWizardOpen.set(false);
     this.successMessage.set(`Frais « ${fee.name} » créé ; ${chargesCreated} créance(s) générée(s).`);
     this.loadFees();
-    this.loadOutstandingCharges();
   }
 
   protected onFeeTypeCreated(feeType: TuitionFeeType): void {
@@ -414,7 +396,6 @@ export class TuitionWorkspaceComponent implements OnInit {
       next: ({ chargesCreated }) => {
         this.applyingFeeId.set(null);
         this.successMessage.set(`${chargesCreated} nouvelle(s) créance(s) créée(s) pour « ${fee.name} ».`);
-        this.loadOutstandingCharges();
       },
       error: (error: unknown) => {
         this.feesError.set(this.errorFor(error, 'Impossible d’appliquer ce frais.'));
@@ -423,78 +404,7 @@ export class TuitionWorkspaceComponent implements OnInit {
     });
   }
 
-  protected loadOutstandingCharges(): void {
-    if (!this.access.hasPermission('can_tuition_outstanding_read', this.establishmentId())) { this.isLoadingCharges.set(false); return; }
-    this.isLoadingCharges.set(true);
-    this.chargesError.set(null);
-    this.tuitionService.getOutstandingCharges(this.establishmentId(), this.academicYearId()).subscribe({
-      next: (charges) => {
-        this.outstandingCharges.set(charges);
-        this.isLoadingCharges.set(false);
-      },
-      error: (error: unknown) => {
-        this.chargesError.set(this.errorFor(error, 'Impossible de charger les soldes impayés.'));
-        this.isLoadingCharges.set(false);
-      }
-    });
-  }
-
-  protected onPaymentOrderSaved(): void { this.cancelPayment(); this.loadFees(); this.loadOutstandingCharges(); if (this.historyStudentId()) this.loadStudentCharges(this.historyStudentId()); }
-
-  protected startPayment(charge: StudentFeeCharge): void {
-    if (charge.paymentEligibility?.blocked) return;
-    if (!this.access.hasAllPermissions(['can_payment_record', 'can_tuition_read'], this.establishmentId())) return;
-    this.paymentChargeId.set(charge.id);
-    this.paymentAmount = charge.balance;
-    this.paymentMethodCode = this.paymentMethods()[0]?.code ?? '';
-    this.paymentReference = ''; this.paymentDescription = '';
-    this.paymentError.set(null);
-  }
-
-  protected cancelPayment(): void {
-    this.paymentChargeId.set(null);
-    this.paymentError.set(null);
-  }
-
-  protected recordPayment(charge: StudentFeeCharge): void {
-    if (charge.paymentEligibility?.blocked) return;
-    if (!this.access.hasAllPermissions(['can_payment_record', 'can_tuition_read'], this.establishmentId())) return;
-    const descriptionError = paymentDescriptionError(this.paymentMethodCode, this.paymentDescription);
-    if (descriptionError) { this.paymentError.set(descriptionError); return; }
-    const amount = Number(this.paymentAmount);
-    if (!Number.isFinite(amount) || amount <= 0 || amount > charge.balance || !this.paymentMethodCode) {
-      this.paymentError.set('Le montant doit être positif, ne pas dépasser le solde et utiliser un moyen configuré.');
-      return;
-    }
-    const reference = this.paymentReference.trim();
-    if (reference.length > 120) {
-      this.paymentError.set('La référence ne peut pas dépasser 120 caractères.');
-      return;
-    }
-
-    this.paymentError.set(null);
-    this.isSavingPaymentFor.set(charge.id);
-    this.successMessage.set(null);
-    this.tuitionService.recordPayment(this.establishmentId(), this.academicYearId(), charge.studentId, charge.id, {
-      amount,
-      paymentMethodCode: this.paymentMethodCode,
-      ...(this.paymentMethodCode === 'OTHER' ? {description:this.paymentDescription.trim()} : {}),
-      ...(reference ? { reference } : {})
-    }).subscribe({
-      next: (payment) => {
-        this.paymentChargeId.set(null);
-        this.isSavingPaymentFor.set(null);
-        this.successMessage.set(`Paiement enregistré. Reçu ${payment.receiptNumber}.`);
-        this.loadOutstandingCharges();
-        this.loadStudentCharges(this.historyStudentId() || charge.studentId);
-        this.loadReceipt(payment.id);
-      },
-      error: (error: unknown) => {
-        this.paymentError.set(this.errorFor(error, 'Impossible d’enregistrer le paiement.', true));
-        this.isSavingPaymentFor.set(null);
-      }
-    });
-  }
+  protected onPaymentOrderSaved(): void { this.loadFees(); if (this.historyStudentId()) this.loadStudentCharges(this.historyStudentId()); }
 
   protected loadStudentCharges(studentId: string): void {
     if (!this.access.hasPermission('can_tuition_read', this.establishmentId())) return;
@@ -549,10 +459,6 @@ export class TuitionWorkspaceComponent implements OnInit {
       return student ? `Élève : ${student.firstName} ${student.lastName}` : 'Élève spécifique';
     }
     return 'Toute l’année';
-  }
-
-  protected studentName(charge: StudentFeeCharge): string {
-    return `${charge.studentFirstName} ${charge.studentLastName}`;
   }
 
   protected paymentMethodName(code: string): string {

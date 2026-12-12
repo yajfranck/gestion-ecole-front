@@ -115,4 +115,13 @@ describe('Permissions financières conditionnelles', () => {
     expect(requestPermissions('POST','/establishments/school/school-years/year/enrollments/enrollment/cancellation',{}))
       .toEqual(['can_enrollment_cancel','can_payment_schedule_override']);
   });
+  it('traduit les expressions composées de l’import d’élèves et des rapports', () => {
+    const imports = '/establishments/school/school-years/year/student-imports';
+    expect(requestPermissions('POST', imports, null))
+      .toEqual(['can_student_import','can_student_create','can_enrollment_create','can_guardian_link']);
+    // Le suivi ne demande que le droit d'import.
+    expect(requestPermissions('GET', `${imports}/import`, null)).toEqual(['can_student_import']);
+    expect(requestPermissions('GET', '/establishments/school/school-years/year/reports/students/export/pdf', null))
+      .toEqual(['can_student_report_read','can_student_read','can_tuition_read']);
+  });
 });

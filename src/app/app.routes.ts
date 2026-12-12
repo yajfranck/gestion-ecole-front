@@ -90,6 +90,8 @@ export const routes: Routes = [
 							{ path: 'enrollments', loadComponent: () => import('./components/enrollment/enrollment-workspace/enrollment-workspace.component').then(module => module.EnrollmentWorkspaceComponent), data: { permissionRule: features.enrollments }, canDeactivate: [pendingChangesGuard], runGuardsAndResolvers: 'always' },
 							{ path: 'calendar', component: AcademicYearCalendarComponent, data: { permissionRule: features.calendar } },
 							{ path: 'finance', loadComponent: () => import('./components/academic-year/academic-year-finance/academic-year-finance.component').then(module => module.AcademicYearFinanceComponent), data: { permissionRule: features.finance } },
+							{ path: 'reports', loadComponent: () => import('./components/academic-year/academic-year-reports/academic-year-reports.component').then(module => module.AcademicYearReportsComponent), data: { permissionRule: features.studentReports } },
+							{ path: 'student-imports', loadComponent: () => import('./components/academic-year/academic-year-student-import/academic-year-student-import.component').then(module => module.AcademicYearStudentImportComponent), data: { permissionRule: features.studentImport } },
 							{ path: '', redirectTo: 'classes', pathMatch: 'full' }
 						]
 					}

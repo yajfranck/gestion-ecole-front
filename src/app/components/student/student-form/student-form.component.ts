@@ -36,7 +36,7 @@ export class StudentFormComponent {
   protected readonly today = localDateKey;
 
   constructor() {
-    effect(() => { const initial = this.initialIdentity() ?? this.student(); if (initial) { this.firstName = initial.firstName; this.lastName = initial.lastName; this.healthNotes = initial.healthNotes ?? this.student()?.healthNotes ?? ''; } });
+    effect(() => { const initial = this.initialIdentity() ?? this.student(); if (initial) { this.firstName = initial.firstName; this.lastName = initial.lastName; this.healthNotes = initial.healthNotes ?? this.student()?.healthNotes ?? ''; this.dateOfBirth = this.student()?.dateOfBirth ?? ''; } });
   }
 
   snapshot(): { firstName: string; lastName: string; healthNotes?: string } { return { firstName: this.firstName, lastName: this.lastName, ...(this.healthNotes || this.student()?.healthNotes ? {healthNotes:this.healthNotes} : {}) }; }
@@ -45,7 +45,7 @@ export class StudentFormComponent {
   canClose(): boolean {
     if (this.saving()) return false;
     const student = this.student();
-    if (student ? this.firstName.trim() === student.firstName && this.lastName.trim() === student.lastName && this.healthNotes.trim() === (student.healthNotes ?? '') : !(this.firstName.trim() || this.lastName.trim() || this.dateOfBirth || this.healthNotes)) return true;
+    if (student ? this.firstName.trim() === student.firstName && this.lastName.trim() === student.lastName && this.healthNotes.trim() === (student.healthNotes ?? '') && this.dateOfBirth === (student.dateOfBirth ?? '') : !(this.firstName.trim() || this.lastName.trim() || this.dateOfBirth || this.healthNotes)) return true;
     this.confirmation.confirm('Abandonner la saisie de cet élève ?', () => this.canceled.emit());
     return false;
   }
@@ -60,13 +60,16 @@ export class StudentFormComponent {
     if (!firstName || !lastName || firstName.length > 100 || lastName.length > 100) {
       this.error.set('Le prénom et le nom sont obligatoires, avec 100 caractères maximum chacun.'); return;
     }
-    if (!existing && this.showDateOfBirth() && !isPastOrPresentDate(this.dateOfBirth)) { this.error.set('La date de naissance doit être une date valide, aujourd’hui ou dans le passé.'); return; }
+    if (this.showDateOfBirth() && !isPastOrPresentDate(this.dateOfBirth)) { this.error.set('La date de naissance doit être une date valide, aujourd’hui ou dans le passé.'); return; }
+    // Le contrat autorise la correction de la date de naissance, jamais son effacement.
+    if (existing && this.showDateOfBirth() && existing.dateOfBirth && !this.dateOfBirth) { this.error.set('La date de naissance peut être corrigée, mais pas effacée.'); return; }
     if (this.healthNotes.length > 4000) { this.error.set('Le champ Santé est limité à 4 000 caractères.'); return; }
-    const changes: Partial<Pick<Student, 'firstName' | 'lastName' | 'healthNotes'>> = {};
+    const changes: Partial<Pick<Student, 'firstName' | 'lastName' | 'healthNotes' | 'dateOfBirth'>> = {};
     if (existing) {
       if (firstName !== existing.firstName) changes.firstName = firstName;
       if (lastName !== existing.lastName) changes.lastName = lastName;
       if (this.healthNotes.trim() !== (existing.healthNotes ?? '')) changes.healthNotes = this.healthNotes.trim();
+      if (this.showDateOfBirth() && this.dateOfBirth && this.dateOfBirth !== (existing.dateOfBirth ?? '')) changes.dateOfBirth = this.dateOfBirth;
       if (!Object.keys(changes).length) { this.error.set(null); this.updated.emit(existing); return; }
     }
     this.saving.set(true); this.busyChange.emit(true); this.error.set(null);

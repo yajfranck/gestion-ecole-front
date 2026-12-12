@@ -28,7 +28,11 @@ for source in sorted(root.rglob('*Controller.java')):
         mapping = re.search(r'@(Get|Post|Put|Patch|Delete)Mapping(?:\(([^\n]*)\))?', block)
         if not mapping:
             continue
-        value = (mapping[2] or '').split(',')[0].removeprefix('value = ').strip()
+        attributes = mapping[2] or ''
+        named = re.search(r'\b(?:value|path)\s*=\s*([^,]+)', attributes)
+        first = attributes.split(',')[0].strip()
+        # Un mapping sans chemin explicite (consumes, produces seuls) reste sur la route de base.
+        value = named[1].strip() if named else ('' if '=' in first else first)
         parts = re.findall(r'"([^"]*)"|(\b[A-Z][A-Z_]+\b)', value)
         path = base + ''.join(constants[name] if name else literal for literal, name in parts)
         expression = re.search(r'@PreAuthorize\(((?:"[^"]*"\s*\+?\s*)+)\)', block)
@@ -37,12 +41,14 @@ for source in sorted(root.rglob('*Controller.java')):
                      'expression': expression, 'controller': str(source.relative_to(root))})
 assert rows and all(row['path'].startswith('/') for row in rows)
 assert len({(r['method'], r['path']) for r in rows}) == len(rows), 'Endpoints en doublon'
+# Expressions `and` traduites explicitement dans requestPermissions (permission.interceptor.ts).
+COMPOSED_PERMISSIONS = ('can_enrollment_cancel', 'can_student_import', 'can_student_report_read')
 entries = []
 for row in rows:
     permissions = re.findall(r"hasAuthority\('(can_\w+)'\)", row['expression'])
     if not permissions:
         continue
-    assert len(permissions) == 1 or '#request.' in row['expression'] or '#r.' in row['expression'] or permissions[0] == 'can_enrollment_cancel', 'Expression composée à traduire explicitement'
+    assert len(permissions) == 1 or '#request.' in row['expression'] or '#r.' in row['expression'] or permissions[0] in COMPOSED_PERMISSIONS, 'Expression composée à traduire explicitement'
     entries.append(f"  [{json.dumps(row['method'])}, {json.dumps(row['path'])}, {json.dumps(permissions[0])}],")
 catalog = """// Source : annotations @PreAuthorize des controllers Spring Boot.
 // Actualisation : python3 scripts/audit-permissions.py --backend /chemin/backend --write

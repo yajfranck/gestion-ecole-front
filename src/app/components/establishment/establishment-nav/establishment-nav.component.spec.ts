@@ -200,4 +200,30 @@ describe('EstablishmentNavComponent', () => {
 
     expect(router.url).toBe('/establishments/school-1/school-years/year-2/finance');
   });
+  it('place les rapports élèves parmi les rubriques de l’année scolaire', () => {
+    spyOn(TestBed.inject(WorkspaceAccessService), 'hasPermission').and.returnValue(true);
+    const context = TestBed.inject(WorkspaceContextService);
+    context.selectEstablishment(school);
+    context.setAcademicYears([year('year-1')]);
+    context.selectAcademicYear(year('year-1'));
+    const fixture = create();
+    const panel = fixture.nativeElement.querySelector('#context-year-panel') as HTMLElement;
+
+    expect(labels(panel)).toContain('Rapports élèves');
+    expect(labels(panel)).toContain('Import d’élèves');
+    expect(panel.querySelector('a[href$="/school-years/year-1/reports"]')).toBeTruthy();
+    expect(panel.querySelector('a[href$="/school-years/year-1/student-imports"]')).toBeTruthy();
+  });
+
+  it('masque les rapports élèves sans la permission de lecture dédiée', () => {
+    const context = TestBed.inject(WorkspaceContextService);
+    context.selectEstablishment(school);
+    context.setAcademicYears([year('year-1')]);
+    context.selectAcademicYear(year('year-1'));
+    const fixture = create();
+
+    expect(labels(fixture.nativeElement)).toContain('Finances');
+    expect(labels(fixture.nativeElement)).not.toContain('Rapports élèves');
+    expect(labels(fixture.nativeElement)).not.toContain('Import d’élèves');
+  });
 });

@@ -12,7 +12,7 @@ import { StudentReportService } from '../../../service/student-report-service/st
 import { ClassroomService } from '../../../service/classroom-service/classroom.service';
 import { FileDownloadService } from '../../../service/file-download-service/file-download.service';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
-import { apiError } from '../../../shared/api-error';
+import { apiError, blobApiError } from '../../../shared/api-error';
 
 @Component({selector:'app-student-report',imports:[FormsModule,CurrencyPipe],changeDetection:ChangeDetectionStrategy.OnPush,
   templateUrl:'./student-report.component.html',styleUrl:'./student-report.component.css'})
@@ -21,7 +21,7 @@ export class StudentReportComponent {
   readonly students=input<Student[]>([]);readonly feeTypes=input<TuitionFeeType[]>([]);readonly fees=input<TuitionFee[]>([]);readonly methods=input<TuitionPaymentMethod[]>([]);
   private readonly api=inject(StudentReportService);private readonly classroomApi=inject(ClassroomService);private readonly download=inject(FileDownloadService);
   protected readonly access=inject(WorkspaceAccessService);private readonly destroy=inject(DestroyRef);
-  protected readonly data=signal<StudentReportPage|null>(null);protected readonly loading=signal(false);protected readonly exporting=signal(false);protected readonly error=signal<string|null>(null);protected readonly rooms=signal<Classroom[]>([]);
+  protected readonly data=signal<StudentReportPage|null>(null);protected readonly loading=signal(false);protected readonly exporting=signal<'csv'|'pdf'|null>(null);protected readonly error=signal<string|null>(null);protected readonly rooms=signal<Classroom[]>([]);
   protected filters:StudentReportFilter={};private applied:StudentReportFilter={};private readonly requests=new Subject<{school:string;year:string;filter:StudentReportFilter}>();private roomRevision=0;
   protected readonly statuses=[['UNPAID','Non réglé'],['PARTIALLY_PAID','Partiellement réglé'],['PAID','Soldé / exonéré'],['OVERDUE','En retard'],['NO_FEES','Sans frais']];
   protected readonly labels:Record<string,string>={UNPAID:'Non réglé',PARTIALLY_PAID:'Partiellement réglé',PAID:'Soldé / exonéré',NO_FEES:'Sans frais'};
@@ -44,8 +44,14 @@ export class StudentReportComponent {
     if(!this.filters.schoolClassId || !this.access.hasPermission('can_school_class_read',this.establishmentId()))return;
     this.classroomApi.list(this.establishmentId(),this.academicYearId(),this.filters.schoolClassId).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:rooms=>{if(revision===this.roomRevision)this.rooms.set(rooms);},error:error=>{if(revision===this.roomRevision)this.error.set(apiError(error));}});
   }
-  protected export():void {
-    if(this.loading()||this.exporting()||!this.data())return;this.exporting.set(true);const school=this.establishmentId(),year=this.academicYearId();
-    this.api.export(school,year,this.applied).pipe(takeUntilDestroyed(this.destroy)).subscribe({next:blob=>{this.exporting.set(false);this.download.save(blob,'rapport-eleves.csv');},error:()=>{this.exporting.set(false);this.error.set('Export impossible. Réduisez les filtres à 10 000 lignes maximum puis réessayez.');}});
+  protected export(format:'csv'|'pdf'='csv'):void {
+    if(this.loading()||this.exporting()||!this.data())return;
+    this.exporting.set(format);this.error.set(null);
+    const school=this.establishmentId(),year=this.academicYearId();
+    const request=format==='pdf'?this.api.exportPdf(school,year,this.applied):this.api.export(school,year,this.applied);
+    request.pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      // Content-Disposition n'est pas lisible entre origines : le nom du fichier est choisi ici.
+      next:blob=>{this.exporting.set(null);this.download.save(blob,`rapport-eleves.${format}`);},
+      error:error=>{this.exporting.set(null);void blobApiError(error,'Export impossible. Réduisez les filtres à 10 000 lignes maximum puis réessayez.').then(message=>this.error.set(message));}});
   }
 }
