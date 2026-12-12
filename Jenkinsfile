@@ -30,8 +30,9 @@ pipeline {
         CI = 'true'
         NG_CLI_ANALYTICS = 'false'
         IMAGE_NAME = 'gestion-ecole-front'
-        // Nombre d'archives conservées sur le serveur, aligné sur buildDiscarder.
-        KEEP_ARCHIVES = '10'
+        // Nombre d'archives conservées sur le serveur de déploiement, indépendant
+        // des builds gardés par buildDiscarder : seul l'espace disque de la cible compte.
+        KEEP_ARCHIVES = '2'
     }
 
     stages {
