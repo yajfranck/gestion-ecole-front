@@ -1,1 +1,7 @@
 /* Styles communs et Tailwind. */
+
+/* Hôte transparent : sans description à saisir, le composant n'occupe aucune cellule
+   de la grille du formulaire et n'y laisse donc pas de ligne vide. */
+:host {
+  display: contents;
+}

@@ -190,7 +190,7 @@
                 <p class="form-error form-field-wide" role="alert">Une dérogation est nécessaire et votre compte ne permet pas de l’accorder. Encaissez au moins {{ money(expected()) }} ou adressez-vous à une personne habilitée.</p>
               }
             }
-            <app-other-payment-description class="form-field-wide" [method]="method()" [(description)]="methodDescription" [disabled]="saving()" />
+            <app-other-payment-description [method]="method()" [(description)]="methodDescription" [disabled]="saving()" />
             <label class="form-field form-field-wide">
               <span class="form-label">Référence (facultative)</span>
               <input class="form-control md:max-w-md" name="collectionReference" maxlength="120" [ngModel]="reference()" (ngModelChange)="reference.set($event)" [disabled]="saving()">

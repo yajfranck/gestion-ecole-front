@@ -13,6 +13,8 @@ describe('OutstandingChargesComponent', () => {
     amount: 100, currency: 'XAF', dueDate: '2027-01-15', totalPaid: 30, balance: 70, overdue: false, payments: []
   };
 
+  const secondCharge: StudentFeeCharge = { ...charge, id: 'charge-2', feeId: 'fee-2', name: 'Cantine T1', amount: 40, dueDate: '2027-02-10', totalPaid: 0, balance: 40 };
+
   function mount(permissions = ['can_tuition_read', 'can_tuition_outstanding_read', 'can_payment_record']) {
     TestBed.configureTestingModule({
       imports: [OutstandingChargesComponent],
@@ -41,6 +43,54 @@ describe('OutstandingChargesComponent', () => {
     http.verify();
   });
 
+  it('demande le frais à régler avant d’afficher le formulaire de paiement', () => {
+    const { fixture, http } = mount();
+    settle(http, [charge, secondCharge]);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    component['startPayment'](charge);
+    fixture.detectChanges();
+
+    // Étape 1 : les deux créances de l'élève sont proposées, aucun champ de paiement n'est affiché.
+    expect(component['paymentStep']()).toBe('fee');
+    expect(component['studentCharges']().map((item) => item.id)).toEqual(['charge-1', 'charge-2']);
+    expect(fixture.nativeElement.textContent).toContain('Quel frais souhaitez-vous encaisser');
+    expect(fixture.nativeElement.textContent).not.toContain('Montant reçu');
+
+    // Changer de frais met à jour le montant proposé, puis le formulaire apparaît.
+    component['selectFee'](secondCharge);
+    expect(component['paymentChargeId']()).toBe('charge-2');
+    expect(component['paymentAmount']).toBe(40);
+    component['confirmFee']();
+    fixture.detectChanges();
+    expect(component['paymentStep']()).toBe('payment');
+    expect(fixture.nativeElement.textContent).toContain('Montant reçu');
+    expect(fixture.nativeElement.textContent).toContain('Cantine T1');
+
+    // Le retour en arrière conserve la fenêtre ouverte sur le même élève.
+    component['backToFee']();
+    expect(component['paymentStep']()).toBe('fee');
+    expect(component['paymentStudentId']()).toBe('student-1');
+    component['cancelPayment']();
+    http.verify();
+  });
+
+  it('ne propose pas un frais bloqué par l’ordre de paiement', () => {
+    const { fixture, http } = mount();
+    const blocked: StudentFeeCharge = { ...secondCharge, paymentEligibility: { enabled: true, mode: 'FULL_PAYMENT', priority: 2, blocked: true, blockingFees: [{ chargeId: 'charge-1', name: 'Scolarité T1', priority: 1, remainingDue: 70, remainingTotal: 70, currency: 'XAF' }] } };
+    settle(http, [charge, blocked]);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    component['startPayment'](charge);
+    component['selectFee'](blocked);
+
+    expect(component['paymentChargeId']()).toBe('charge-1');
+    expect(component['chargeSummary'](blocked)).toContain('réglez d’abord Scolarité T1');
+    http.verify();
+  });
+
   it('enregistre un paiement puis recharge les créances', () => {
     const { fixture, http } = mount();
     settle(http);
@@ -48,6 +98,7 @@ describe('OutstandingChargesComponent', () => {
 
     const component = fixture.componentInstance;
     component['startPayment'](charge);
+    component['confirmFee']();
     expect(component['paymentAmount']).toBe(70);
     expect(component['paymentMethodCode']).toBe('CASH');
 
@@ -62,6 +113,7 @@ describe('OutstandingChargesComponent', () => {
     settle(http, [{ ...charge, totalPaid: 50, balance: 50 }]);
     fixture.detectChanges();
     expect(component['paymentChargeId']()).toBeNull();
+    expect(component['paymentStudentId']()).toBeNull();
     http.verify();
   });
 
@@ -72,6 +124,7 @@ describe('OutstandingChargesComponent', () => {
 
     const component = fixture.componentInstance;
     component['startPayment'](charge);
+    component['confirmFee']();
     component['paymentAmount'] = 71;
     component['recordPayment'](charge);
 
@@ -93,7 +146,7 @@ describe('OutstandingChargesComponent', () => {
     const { fixture, http } = mount(['can_tuition_read', 'can_tuition_outstanding_read', 'can_payment_record', 'can_payment_schedule_override']);
     settle(http);
     const component = fixture.componentInstance;
-    component['startPayment'](charge); component['paymentAmount'] = 20; component['recordPayment'](charge);
+    component['startPayment'](charge); component['confirmFee'](); component['paymentAmount'] = 20; component['recordPayment'](charge);
     const url = (request: { url: string }) => request.url.endsWith('/charge-1/payments');
     http.expectOne(url).flush({ code: 'PAYMENT_DEROGATION_REQUIRED', expectedAmount: 50, currency: 'XAF' }, { status: 409, statusText: 'Conflict' });
     expect(component['derogationRequired']()).toBeTrue();

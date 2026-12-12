@@ -32,7 +32,7 @@
           @if (line.balance > 0) {
             <label class="form-field">Versement ({{ line.fee.currency }})<input class="form-control" [name]="'amount-' + line.fee.id" type="number" min="0" [max]="line.balance" step="0.01" [(ngModel)]="line.amount" [disabled]="!canPay()"></label>
             <label class="form-field">Moyen de paiement<select class="form-control" [name]="'method-' + line.fee.id" [(ngModel)]="line.method" [disabled]="!canPay()"><option value="" disabled>Choisir un moyen</option>@for (method of methods(); track method.code) { <option [value]="method.code">{{ method.name }}</option> }</select></label>
-            <app-other-payment-description class="form-field-wide" [method]="line.method" [(description)]="line.description" [disabled]="!canPay()" />
+            <app-other-payment-description [method]="line.method" [(description)]="line.description" [disabled]="!canPay()" />
             <label class="form-field">Référence (facultative)<input class="form-control" [name]="'reference-' + line.fee.id" [(ngModel)]="line.reference" maxlength="120" [disabled]="!canPay()"></label>
           } @else { <p class="form-success sm:col-span-3">Frais déjà soldé. Aucun nouvel encaissement.</p> }
         </fieldset>

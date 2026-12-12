@@ -42,47 +42,9 @@
                 <app-payment-order-status [eligibility]="charge.paymentEligibility" />
                 <app-table-actions [label]="'Actions du solde de ' + studentName(charge)">
                   <button *appPermission="{ all: ['can_payment_record', 'can_tuition_read'] }" type="button" appTableAction="pay"
-                    [disabled]="charge.paymentEligibility?.blocked || isLoading()" (click)="startPayment(charge)">{{ charge.paymentEligibility?.blocked ? '🔒 Bloqué' : paymentChargeId() === charge.id ? 'Annuler' : 'Encaisser' }}</button>
+                    [disabled]="charge.paymentEligibility?.blocked || isLoading()" (click)="startPayment(charge)">{{ charge.paymentEligibility?.blocked ? '🔒 Bloqué' : 'Encaisser' }}</button>
                 </app-table-actions>
 
-                @if (paymentChargeId() === charge.id) {
-                  <app-form-modal title="Encaisser un paiement" [busy]="savingChargeId() === charge.id" [showTrigger]="false" [open]="true" (closed)="cancelPayment()"><ng-template>
-                    <form class="form-grid" (ngSubmit)="recordPayment(charge)" [attr.aria-busy]="savingChargeId() === charge.id">
-                      <p class="form-title">{{ studentName(charge) }} · {{ charge.name }}</p>
-                      <app-other-payment-description class="form-field-wide" [method]="paymentMethodCode" [(description)]="paymentDescription" [disabled]="savingChargeId() === charge.id" />
-                      <div class="form-row">
-                        <label class="form-field form-field-compact">
-                          <span class="form-label is-required">Montant reçu</span>
-                          <input class="form-control" [name]="'paymentAmount' + charge.id" type="number" min="0.01" [max]="charge.balance" step="0.01" [(ngModel)]="paymentAmount" required>
-                          <span class="form-hint">Solde restant : {{ formatAmount(charge.balance, charge.currency) }}.</span>
-                        </label>
-                        <label class="form-field">
-                          <span class="form-label is-required">Mode de paiement</span>
-                          <select class="form-control" [name]="'paymentMethod' + charge.id" [(ngModel)]="paymentMethodCode" required>
-                            <option value="" disabled>Choisir un mode</option>
-                            @for (method of paymentMethods(); track method.code) { <option [value]="method.code">{{ method.name }}</option> }
-                          </select>
-                        </label>
-                      </div>
-                      <label class="form-field form-field-wide">
-                        <span class="form-label">Référence <span class="font-normal text-ink-4">(facultative)</span></span>
-                        <input class="form-control md:max-w-md" [name]="'paymentReference' + charge.id" [(ngModel)]="paymentReference" maxlength="120">
-                      </label>
-                      @if (derogationRequired()) {
-                        @if (access.hasPermission('can_payment_schedule_override', establishmentId())) {
-                          <label class="form-field form-field-wide"><span class="form-label is-required">Motif de la dérogation</span><textarea class="form-control min-h-20" [name]="'derogationReason' + charge.id" [(ngModel)]="derogationReason" maxlength="1000" rows="3" required></textarea></label>
-                        } @else { <p class="form-hint form-field-wide">Votre compte ne permet pas d’accorder cette dérogation. Encaissez le montant attendu ou adressez-vous à une personne habilitée.</p> }
-                      }
-                      @if (paymentError()) { <p class="form-error" role="alert">{{ paymentError() }}</p> }
-                      @if (!paymentMethods().length) { <p class="form-error">Configurez au moins un moyen de paiement avant l’encaissement.</p> }
-                      <p class="form-legend">* Champ obligatoire</p>
-                      <div class="form-actions">
-                        <button class="btn btn-secondary" type="button" (click)="cancelPayment()">Annuler</button>
-                        <button class="btn btn-primary" type="submit" [disabled]="savingChargeId() === charge.id || !paymentMethods().length">{{ savingChargeId() === charge.id ? 'Enregistrement…' : 'Enregistrer le paiement' }}</button>
-                      </div>
-                    </form>
-                  </ng-template></app-form-modal>
-                }
               </td>
             </tr>
           }
@@ -93,3 +55,73 @@
     <p class="state-empty">Aucun solde impayé pour cette année.</p>
   }
 </section>
+
+@if (selectedCharge(); as charge) {
+  <app-form-modal [title]="paymentStep() === 'fee' ? 'Choisir le frais à régler' : 'Encaisser un paiement'" [busy]="savingChargeId() === charge.id" [showTrigger]="false" [open]="true" (closed)="cancelPayment()"><ng-template>
+    <div class="px-5 pt-5 sm:px-6">
+      <app-stepper [steps]="paymentSteps" [current]="paymentStep() === 'fee' ? 1 : 2" label="Étapes de l’encaissement" (selected)="$event === 1 ? backToFee() : confirmFee()" />
+    </div>
+
+    @if (paymentStep() === 'fee') {
+      <div class="form-grid">
+        <p class="form-title">{{ studentName(charge) }} <span class="font-mono text-xs font-normal text-ink-4">{{ charge.studentNumber }}</span></p>
+        <p class="form-hint form-field-wide">Quel frais souhaitez-vous encaisser ? Un frais bloqué par l’ordre de paiement ne peut pas être choisi.</p>
+        <div class="grid gap-3 sm:grid-cols-2 md:col-span-2" role="radiogroup" aria-label="Frais à régler">
+          @for (item of studentCharges(); track item.id) {
+            <app-option-card [title]="item.name" [description]="chargeSummary(item)" [selected]="paymentChargeId() === item.id"
+              [disabled]="item.paymentEligibility?.blocked ?? false" (chosen)="selectFee(item)"><svg lucideReceipt [size]="18" aria-hidden="true"></svg></app-option-card>
+          }
+        </div>
+        @if (paymentError()) { <p class="form-error" role="alert">{{ paymentError() }}</p> }
+        <div class="form-actions">
+          <button class="btn btn-secondary" type="button" (click)="cancelPayment()">Annuler</button>
+          <button class="btn btn-primary" type="button" [disabled]="!selectedCharge()" (click)="confirmFee()">Continuer vers le paiement</button>
+        </div>
+      </div>
+    } @else {
+      <form class="form-grid" (ngSubmit)="recordPayment(charge)" [attr.aria-busy]="savingChargeId() === charge.id">
+        <div class="form-title justify-between">
+          <span>{{ studentName(charge) }} · {{ charge.name }}</span>
+          <button class="text-sm font-semibold text-brand-500 underline" type="button" [disabled]="savingChargeId() === charge.id" (click)="backToFee()">Changer de frais</button>
+        </div>
+        <div class="form-row">
+          <label class="form-field">
+            <span class="form-label is-required">Montant reçu</span>
+            <input class="form-control" [name]="'paymentAmount' + charge.id" type="number" min="0.01" [max]="charge.balance" step="0.01" [(ngModel)]="paymentAmount" required>
+            <span class="form-hint">Solde restant : {{ formatAmount(charge.balance, charge.currency) }}.</span>
+          </label>
+          <label class="form-field">
+            <span class="form-label is-required">Mode de paiement</span>
+            <select class="form-control" [name]="'paymentMethod' + charge.id" [(ngModel)]="paymentMethodCode" required>
+              <option value="" disabled>Choisir un mode</option>
+              @for (method of paymentMethods(); track method.code) { <option [value]="method.code">{{ method.name }}</option> }
+            </select>
+            <span class="form-hint">Le mode « Autre » demande une description.</span>
+          </label>
+        </div>
+        <!-- La description du mode « Autre » suit immédiatement le choix du mode. -->
+        <app-other-payment-description [method]="paymentMethodCode" [(description)]="paymentDescription" [disabled]="savingChargeId() === charge.id" />
+        <label class="form-field">
+          <span class="form-label">Référence <span class="font-normal text-ink-4">(facultative)</span></span>
+          <input class="form-control" [name]="'paymentReference' + charge.id" [(ngModel)]="paymentReference" maxlength="120">
+          <span class="form-hint">Numéro de chèque, de bordereau ou de transaction.</span>
+        </label>
+        @if (derogationRequired()) {
+          @if (access.hasPermission('can_payment_schedule_override', establishmentId())) {
+            <label class="form-field form-field-wide">
+              <span class="form-label is-required">Motif de la dérogation</span>
+              <textarea class="form-control min-h-20" [name]="'derogationReason' + charge.id" [(ngModel)]="derogationReason" maxlength="1000" rows="3" required></textarea>
+            </label>
+          } @else { <p class="form-hint form-field-wide">Votre compte ne permet pas d’accorder cette dérogation. Encaissez le montant attendu ou adressez-vous à une personne habilitée.</p> }
+        }
+        @if (paymentError()) { <p class="form-error" role="alert">{{ paymentError() }}</p> }
+        @if (!paymentMethods().length) { <p class="form-error">Configurez au moins un moyen de paiement avant l’encaissement.</p> }
+        <p class="form-legend">* Champ obligatoire</p>
+        <div class="form-actions">
+          <button class="btn btn-secondary" type="button" (click)="cancelPayment()">Annuler</button>
+          <button class="btn btn-primary" type="submit" [disabled]="savingChargeId() === charge.id || !paymentMethods().length">{{ savingChargeId() === charge.id ? 'Enregistrement…' : 'Enregistrer le paiement' }}</button>
+        </div>
+      </form>
+    }
+  </ng-template></app-form-modal>
+}

@@ -1,17 +1,20 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { LucideReceipt } from '@lucide/angular';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import type { StudentFeeCharge, TuitionPaymentMethod } from '../../../models/tuition/tuition.model';
 import { TuitionService } from '../../../service/tuition-service/tuition.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { FormModalComponent } from '../../../shared/form-modal/form-modal.component';
+import { OptionCardComponent } from '../../../shared/option-card/option-card.component';
 import { defaultPaymentMethod, paymentDescriptionError } from '../../../shared/payment-description';
 import { paymentOrderError } from '../../../shared/payment-order-error';
 import { paymentRuleCode, paymentRuleError } from '../../../shared/payment-rule-error';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
+import { StepperComponent } from '../../../shared/stepper/stepper.component';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { formatMoney } from '../../../shared/tuition';
 import { OtherPaymentDescriptionComponent } from '../other-payment-description/other-payment-description.component';
@@ -20,7 +23,7 @@ import { PaymentOrderStatusComponent } from '../payment-order-status/payment-ord
 /** Créances impayées de l'année et encaissement d'un règlement, affichés sous le formulaire d'encaissement. */
 @Component({
   selector: 'app-outstanding-charges',
-  imports: [FormsModule, FormModalComponent, OtherPaymentDescriptionComponent, PaymentOrderStatusComponent, PermissionDirective, TableActionDirective, TableActionsComponent],
+  imports: [FormsModule, FormModalComponent, LucideReceipt, OptionCardComponent, OtherPaymentDescriptionComponent, PaymentOrderStatusComponent, PermissionDirective, StepperComponent, TableActionDirective, TableActionsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './outstanding-charges.component.html',
   styleUrl: './outstanding-charges.component.css'
@@ -38,10 +41,26 @@ export class OutstandingChargesComponent {
   protected readonly paymentMethods = signal<TuitionPaymentMethod[]>([]);
   protected readonly isLoading = signal(true);
   protected readonly loadError = signal<string | null>(null);
+  /** Élève dont on encaisse un règlement ; la fenêtre reste ouverte même en changeant de frais. */
+  protected readonly paymentStudentId = signal<string | null>(null);
   protected readonly paymentChargeId = signal<string | null>(null);
+  /** Le frais à régler est choisi avant que le formulaire de paiement apparaisse. */
+  protected readonly paymentStep = signal<'fee' | 'payment'>('fee');
+  protected readonly paymentSteps = [{ label: 'Frais à régler', shortLabel: 'Frais' }, { label: 'Paiement' }];
   protected readonly savingChargeId = signal<string | null>(null);
   protected readonly paymentError = signal<string | null>(null);
   private revision = 0;
+
+  /** Créances impayées de l'élève en cours d'encaissement, choix de l'étape 1. */
+  protected readonly studentCharges = computed(() => {
+    const student = this.paymentStudentId();
+    return student ? this.outstandingCharges().filter((charge) => charge.studentId === student) : [];
+  });
+
+  protected readonly selectedCharge = computed(() => {
+    const id = this.paymentChargeId();
+    return id ? this.studentCharges().find((charge) => charge.id === id) ?? null : null;
+  });
 
   /** Le modèle de paiement de la créance a exigé une dérogation. */
   protected readonly derogationRequired = signal(false);
@@ -65,7 +84,7 @@ export class OutstandingChargesComponent {
   reload(): void {
     const version = ++this.revision;
     this.outstandingCharges.set([]);
-    this.paymentChargeId.set(null);
+    this.closePayment();
     this.paymentError.set(null);
     this.loadError.set(null);
     const school = this.establishmentId();
@@ -99,13 +118,21 @@ export class OutstandingChargesComponent {
     });
   }
 
+  /** Ouvre l'encaissement sur le choix du frais, la créance cliquée étant proposée par défaut. */
   protected startPayment(charge: StudentFeeCharge): void {
     if (charge.paymentEligibility?.blocked) return;
     if (!this.access.hasAllPermissions(['can_payment_record', 'can_tuition_read'], this.establishmentId())) return;
-    if (this.paymentChargeId() === charge.id) { this.cancelPayment(); return; }
+    this.paymentStudentId.set(charge.studentId);
+    this.paymentStep.set('fee');
+    this.paymentMethodCode = defaultPaymentMethod(this.paymentMethods());
+    this.selectFee(charge);
+  }
+
+  /** Change le frais retenu : le montant proposé suit toujours le solde de ce frais. */
+  protected selectFee(charge: StudentFeeCharge): void {
+    if (charge.paymentEligibility?.blocked) return;
     this.paymentChargeId.set(charge.id);
     this.paymentAmount = charge.balance;
-    this.paymentMethodCode = defaultPaymentMethod(this.paymentMethods());
     this.paymentReference = '';
     this.paymentDescription = '';
     this.derogationReason = '';
@@ -113,9 +140,38 @@ export class OutstandingChargesComponent {
     this.paymentError.set(null);
   }
 
-  protected cancelPayment(): void {
-    this.paymentChargeId.set(null);
+  /** Passe au formulaire de paiement une fois le frais choisi. */
+  protected confirmFee(): void {
+    if (!this.selectedCharge()) { this.paymentError.set('Choisissez le frais à régler.'); return; }
     this.paymentError.set(null);
+    this.paymentStep.set('payment');
+  }
+
+  /** Revient au choix du frais sans fermer la fenêtre. */
+  protected backToFee(): void {
+    if (this.savingChargeId()) return;
+    this.paymentError.set(null);
+    this.paymentStep.set('fee');
+  }
+
+  protected cancelPayment(): void {
+    this.closePayment();
+    this.paymentError.set(null);
+  }
+
+  private closePayment(): void {
+    this.paymentStudentId.set(null);
+    this.paymentChargeId.set(null);
+    this.paymentStep.set('fee');
+  }
+
+  /** Résumé d'une créance proposée à l'étape 1 : solde, échéance et blocage éventuel. */
+  protected chargeSummary(charge: StudentFeeCharge): string {
+    const parts = [`Solde ${this.formatAmount(charge.balance, charge.currency)}`, `échéance ${charge.dueDate}`];
+    if (charge.overdue) parts.push('en retard');
+    const blocking = charge.paymentEligibility?.blocked ? charge.paymentEligibility.blockingFees : [];
+    if (blocking.length) parts.push(`🔒 réglez d’abord ${blocking.map((fee) => fee.name).join(', ')}`);
+    return parts.join(' · ');
   }
 
   protected recordPayment(charge: StudentFeeCharge): void {
@@ -153,7 +209,7 @@ export class OutstandingChargesComponent {
       next: (payment) => {
         if (version !== this.revision) return;
         this.savingChargeId.set(null);
-        this.paymentChargeId.set(null);
+        this.closePayment();
         this.toast.success(`Paiement enregistré. Reçu ${payment.receiptNumber}.`);
         this.reload();
       },
