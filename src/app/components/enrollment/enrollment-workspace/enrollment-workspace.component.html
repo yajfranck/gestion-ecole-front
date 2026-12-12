@@ -4,7 +4,8 @@
       <h2 id="enrollments-title" class="section-title">Inscriptions</h2>
       <p class="section-hint">De l’identité de l’élève à l’encaissement : préparez, reprenez et finalisez les inscriptions de l’année scolaire.</p>
     </div>
-    @if (canStart()) { <button class="btn btn-primary" type="button" [disabled]="isLoading()" aria-haspopup="dialog" (click)="startJourney($event)">Nouvelle inscription</button> }
+    <div class="flex flex-wrap gap-2"><a class="btn btn-secondary" [routerLink]="['/establishments', establishmentId(), 'school-years', academicYearId(), 'finance']">Retour à l’encaissement</a>
+    @if (canStart()) { <button class="btn btn-primary" type="button" [disabled]="isLoading()" aria-haspopup="dialog" (click)="startJourney($event)">Nouvelle inscription</button> }</div>
   </div>
 
   @if (isLoading()) {
@@ -101,10 +102,6 @@
 
   }
 </section>
-
-@if (access.hasPermission('can_tuition_outstanding_read', establishmentId())) {
-  <app-outstanding-charges class="mt-5" [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" />
-}
 
 @if (journeyOpen()) {
   <app-dialog title="Inscrire un élève" size="extra-wide" [busy]="journey()?.saving() ?? false" [returnFocusTo]="journeyTrigger" (dismiss)="journey()?.saveAndClose()">

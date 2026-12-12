@@ -2,7 +2,7 @@
   <div class="section-header">
     <div>
       <h2 id="outstanding-title" class="section-title">Créances et soldes à régler</h2>
-      <p class="section-hint">Un paiement peut être partiel, mais ne peut pas dépasser le solde.</p>
+      <p class="section-hint">Un paiement ne peut pas dépasser le solde. Le modèle de paiement décide si un versement partiel est accepté.</p>
     </div>
     <button class="state-retry" type="button" (click)="reload()" [disabled]="isLoading()">Actualiser</button>
   </div>
@@ -68,6 +68,11 @@
                         <span class="form-label">Référence <span class="font-normal text-ink-4">(facultative)</span></span>
                         <input class="form-control md:max-w-md" [name]="'paymentReference' + charge.id" [(ngModel)]="paymentReference" maxlength="120">
                       </label>
+                      @if (derogationRequired()) {
+                        @if (access.hasPermission('can_payment_schedule_override', establishmentId())) {
+                          <label class="form-field form-field-wide"><span class="form-label is-required">Motif de la dérogation</span><textarea class="form-control min-h-20" [name]="'derogationReason' + charge.id" [(ngModel)]="derogationReason" maxlength="1000" rows="3" required></textarea></label>
+                        } @else { <p class="form-hint form-field-wide">Votre compte ne permet pas d’accorder cette dérogation. Encaissez le montant attendu ou adressez-vous à une personne habilitée.</p> }
+                      }
                       @if (paymentError()) { <p class="form-error" role="alert">{{ paymentError() }}</p> }
                       @if (!paymentMethods().length) { <p class="form-error">Configurez au moins un moyen de paiement avant l’encaissement.</p> }
                       <p class="form-legend">* Champ obligatoire</p>

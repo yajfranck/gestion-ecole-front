@@ -124,4 +124,13 @@ describe('Permissions financières conditionnelles', () => {
     expect(requestPermissions('GET', '/establishments/school/school-years/year/reports/students/export/pdf', null))
       .toEqual(['can_student_report_read','can_student_read','can_tuition_read']);
   });
+  it('ajoute aux encaissements les droits du frais « Autres » et de la dérogation', () => {
+    const year = '/establishments/school/school-years/year';
+    expect(requestPermissions('GET', `${year}/fee-collections/form`, null)).toEqual(['can_payment_record','can_tuition_read']);
+    expect(requestPermissions('POST', `${year}/fee-collections`, { feeId: 'fee' })).toEqual(['can_payment_record']);
+    expect(requestPermissions('POST', `${year}/fee-collections`, { otherFee: { description: 'Tenue' }, derogationReason: 'Accord' }))
+      .toEqual(['can_payment_record','can_tuition_create','can_payment_schedule_override']);
+    expect(requestPermissions('POST', `${year}/students/student/tuition-fees/charge/payments`, { derogationReason: 'Accord' }))
+      .toEqual(['can_payment_record','can_payment_schedule_override']);
+  });
 });

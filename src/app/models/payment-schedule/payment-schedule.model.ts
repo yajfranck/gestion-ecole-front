@@ -7,7 +7,12 @@ export type InstallmentStatus = 'PENDING' | 'PARTIALLY_PAID' | 'PAID' | 'CANCELL
 export interface PlanValue { readonly amount?: number | null; readonly percentage?: number | null; readonly basis?: 'TOTAL' | 'BALANCE_AFTER_DEPOSIT' | null }
 export interface PlanDate { readonly anchor: PaymentAnchor; readonly date?: string | null; readonly offsetDays?: number | null }
 export interface PlanItem { readonly label: string; readonly value?: PlanValue | null; readonly due: PlanDate; readonly requiredAtEnrollment?: boolean; readonly graceDays?: number }
+/** Traitement d'un versement inférieur à la tranche attendue. */
+export type PartialPaymentPolicy = 'ALLOWED' | 'DEROGATION_REQUIRED' | 'REFUSED';
+export interface DiscountOffer { readonly label: string; readonly value: PlanValue; readonly validUntil?: string | null; readonly derogationRequired?: boolean }
 export interface PaymentPlanTerms {
+  readonly partialPaymentPolicy?: PartialPaymentPolicy;
+  readonly discountOffer?: DiscountOffer | null;
   readonly mode: PaymentMode;
   readonly chargeMode: 'ANNUAL' | 'RECURRING';
   readonly deposit?: PlanValue | null;
@@ -30,6 +35,8 @@ export interface CreatePaymentPlan {
   readonly feeId?: string | null;
   readonly academicYearId?: string | null;
   readonly schoolClassId?: string | null;
+  readonly schoolClassIds?: readonly string[];
+  readonly studentIds?: readonly string[];
   readonly enrollmentType?: 'NEW' | 'RENEWAL' | null;
   readonly name: string;
   readonly defaultPlan?: boolean;
@@ -42,7 +49,7 @@ export interface PaymentPlan extends CreatePaymentPlan {
 }
 export interface EnrollmentFinancialSelection {
   readonly feeId: string; readonly paymentPlanId?: string | null; readonly discountAmount?: number;
-  readonly approveDeferral?: boolean; readonly overrideMinimum?: boolean; readonly reason?: string;
+  readonly approveDeferral?: boolean; readonly overrideMinimum?: boolean; readonly reason?: string; readonly applyProposedDiscount?: boolean;
 }
 export interface CalculatedInstallment {
   readonly order: number; readonly label: string; readonly amount: number; readonly dueOn: string | null;
@@ -96,6 +103,7 @@ export interface StudentFinancialSummary {
   readonly reversals: readonly PaymentReversal[]; readonly credits: readonly FinancialCredit[];
 }
 export interface PaymentBatch {
+  readonly derogationReason?: string;
   readonly description?: string;
   readonly amount: number; readonly currency: string; readonly paymentMethodCode?: string; readonly reference?: string;
   readonly acceptOverpayment?: boolean; readonly useCredit?: boolean;

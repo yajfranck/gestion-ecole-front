@@ -1,5 +1,4 @@
 import { Component, computed, DestroyRef, effect, HostListener, inject, input, OnDestroy, output, signal, untracked, viewChild } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { EnrollmentDraft, EnrollmentIdentity } from '../../../models/enrollment/enrollment-draft.model';
 import { Enrollment, EnrollmentCreation } from '../../../models/enrollment/enrollment.model';
@@ -13,11 +12,12 @@ import { PendingChangesService } from '../../../shared/pending-changes.service';
 import { StudentFormComponent } from '../../student/student-form/student-form.component';
 import { StudentGuardiansComponent } from '../../student/student-guardians/student-guardians.component';
 import { EnrollmentFormComponent } from '../enrollment-form/enrollment-form.component';
+import { StudentAutocompleteComponent } from '../../../shared/student-autocomplete/student-autocomplete.component';
 import { StepperComponent, StepperStep } from '../../../shared/stepper/stepper.component';
 
 @Component({
   selector: 'app-enrollment-journey',
-  imports: [FormsModule, StudentFormComponent, StudentGuardiansComponent, EnrollmentFormComponent, StepperComponent],
+  imports: [StudentFormComponent, StudentGuardiansComponent, EnrollmentFormComponent, StepperComponent, StudentAutocompleteComponent],
   providers: [EnrollmentContextService],
   templateUrl: './enrollment-journey.component.html',
   styleUrl: './enrollment-journey.component.css'
@@ -53,8 +53,7 @@ export class EnrollmentJourneyComponent implements OnDestroy {
   protected readonly guardiansInitial = signal<LinkGuardianRequest[]>([]);
   protected readonly selectionInitial = signal<EnrollmentDraft['selection'] | null>(null);
   protected readonly unavailable = signal(false);
-  protected existingId = '';
-  protected existingSearch = '';
+  protected readonly existing = signal<Student | null>(null);
   private currentDraft: EnrollmentDraft | null = null;
   private completed = false;
   private restoreStep = 1;
@@ -111,10 +110,6 @@ export class EnrollmentJourneyComponent implements OnDestroy {
   }
 
   protected enrolled(id: string): boolean { return this.enrollments().some(enrollment => enrollment.studentId === id); }
-  protected matchingStudents(): Student[] {
-    const search = this.existingSearch.trim().toLocaleLowerCase('fr');
-    return this.students().filter(student => student.enabled && (!search || `${student.firstName} ${student.lastName} ${student.studentNumber}`.toLocaleLowerCase('fr').includes(search)));
-  }
 
   protected switchMode(mode: 'new' | 'existing'): void {
     if (this.saving()) return;
@@ -124,8 +119,8 @@ export class EnrollmentJourneyComponent implements OnDestroy {
   }
 
   protected chooseExisting(): void {
-    const student = this.students().find(student => student.id === this.existingId && student.enabled && student.establishmentId === this.establishmentId());
-    if (!student || this.enrolled(student.id)) return;
+    const student = this.existing();
+    if (!student || !student.enabled || student.establishmentId !== this.establishmentId() || this.enrolled(student.id)) return;
     this.acceptStudent(student);
     this.persist();
   }
@@ -180,7 +175,7 @@ export class EnrollmentJourneyComponent implements OnDestroy {
 
   protected canContinue(): boolean {
     if (this.saving()) return false;
-    if (this.step() === 1) return !!this.student() || (this.mode() === 'new' ? this.access.hasPermission('can_student_create', this.establishmentId()) : !!this.existingId);
+    if (this.step() === 1) return !!this.student() || (this.mode() === 'new' ? this.access.hasPermission('can_student_create', this.establishmentId()) : !!this.existing() && !this.enrolled(this.existing()!.id));
     if (this.step() === 2) return this.guardianForm()?.canContinue() ?? false;
     return this.enrollmentForm()?.canContinue() ?? false;
   }
@@ -246,7 +241,7 @@ export class EnrollmentJourneyComponent implements OnDestroy {
 
   saveAndClose(): void {
     if (this.saving() || !this.persist()) return;
-    if (this.hasContent()) this.toast.info('Parcours enregistré. Vous pourrez le reprendre depuis les inscriptions.');
+    if (this.hasContent()) this.toast.info('Parcours enregistré. Vous pourrez le reprendre depuis Finances, onglet Encaissement, « Inscriptions et dossiers en cours ».');
     this.pending.dirty.set(false);
     this.closed.emit();
   }

@@ -64,9 +64,9 @@ describe('StudentListComponent', () => {
     expect(fixture.nativeElement.querySelector('dialog')).not.toBeNull();
   });
 
-  it('oriente les nouveaux dossiers vers les inscriptions lorsque le catalogue est vide', () => {
+  it('oriente les nouveaux dossiers vers l’encaissement lorsque le catalogue est vide', () => {
     const fixture = create([]);
     expect(fixture.nativeElement.textContent).toContain('Aucun élève enregistré');
-    expect(fixture.nativeElement.textContent).toContain('menu Inscriptions');
+    expect(fixture.nativeElement.textContent).toContain('Finances, onglet Encaissement');
   });
 });

@@ -57,6 +57,7 @@ export interface TuitionFee {
   schoolClassIds: string[];
   studentId: string | null;
   createdAt: string;
+  description?: string | null;
 }
 
 export interface CreateTuitionFeeRequest {
@@ -69,6 +70,7 @@ export interface CreateTuitionFeeRequest {
   schoolClassIds?: string[] | null;
   studentId?: string | null;
   paymentTerms?: PaymentPlanTerms;
+  description?: string;
 }
 
 export interface FeeCreationResponse {
@@ -112,7 +114,11 @@ export interface StudentFeeCharge {
   payments: TuitionPayment[];
 }
 
+/** Code du type de frais système regroupant les achats divers (tenues, APE…). */
+export const OTHER_FEE_TYPE_CODE = 'AUTRES';
+
 export interface RecordTuitionPaymentRequest {
+  derogationReason?: string;
   description?: string | null;
   amount: number;
   paymentMethodCode: string;

@@ -1,6 +1,6 @@
 <section class="section" aria-labelledby="students-title">
   <header class="section-header">
-    <div><h2 id="students-title" class="section-title">Élèves</h2><p class="section-hint">Recherchez un dossier et consultez l’identité de l’élève ainsi que ses tuteurs. Les nouveaux dossiers se créent depuis le menu Inscriptions.</p></div>
+    <div><h2 id="students-title" class="section-title">Élèves</h2><p class="section-hint">Recherchez un dossier et consultez l’identité de l’élève ainsi que ses tuteurs. Les nouveaux dossiers se créent depuis Finances, onglet Encaissement.</p></div>
   </header>
   @if (!access.hasPermission('can_student_read', establishmentId())) {
     <p class="state-empty">La consultation des élèves n’est pas autorisée pour votre compte.</p>
@@ -13,7 +13,7 @@
       <p class="text-sm text-ink-4" aria-live="polite">{{ pageInfo().totalElements }} élève{{ pageInfo().totalElements > 1 ? 's' : '' }}</p>
       <label class="form-field sm:w-80"><span class="form-label">Rechercher dans cette page</span><input type="search" class="form-control" name="studentSearch" placeholder="Nom, prénom ou numéro d’élève" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)"></label>
     </div>
-    @if (!students().length) { <p class="state-empty">Aucun élève enregistré. Commencez un parcours dans le menu Inscriptions.</p> }
+    @if (!students().length) { <p class="state-empty">Aucun élève enregistré. Commencez un parcours depuis Finances, onglet Encaissement.</p> }
     @else if (!filteredStudents().length) { <div class="state-empty"><p>Aucun élève ne correspond à votre recherche.</p><button class="state-retry" type="button" (click)="searchTerm.set('')">Effacer la recherche</button></div> }
     @else {
       <div class="table-wrap"><table class="w-full min-w-[36rem] text-left text-sm">

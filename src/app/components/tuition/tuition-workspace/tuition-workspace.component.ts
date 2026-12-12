@@ -12,7 +12,7 @@ import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, input, OnInit, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucidePlus } from '@lucide/angular';
 import { SchoolClass } from '../../../models/school-class/school-class.model';
@@ -31,14 +31,19 @@ import {
 } from '../../../models/tuition/tuition.model';
 import { TuitionService } from '../../../service/tuition-service/tuition.service';
 import { formatMoney } from '../../../shared/tuition';
+import { FeeCollectionComponent } from '../fee-collection/fee-collection.component';
+import { OutstandingChargesComponent } from '../outstanding-charges/outstanding-charges.component';
+import { PaymentPlanManagerComponent } from '../payment-plan-manager/payment-plan-manager.component';
+import { PaymentScheduleService } from '../../../service/payment-schedule-service/payment-schedule.service';
+import type { PaymentPlan } from '../../../models/payment-schedule/payment-schedule.model';
 import { TuitionFeeWizardComponent } from '../tuition-fee-wizard/tuition-fee-wizard.component';
 
-type FinanceView = 'fees' | 'history' | 'settings' | 'installments';
+type FinanceView = 'collections' | 'models' | 'fees' | 'history' | 'settings' | 'installments';
 
 @Component({
   selector: 'app-tuition-workspace',
   standalone: true,
-  imports: [PaymentOrderSettingsComponent, PaymentReceiptDownloadComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucidePlus, TuitionFeeWizardComponent, PaymentScheduleWorkspaceComponent],
+  imports: [FeeCollectionComponent, OutstandingChargesComponent, PaymentPlanManagerComponent, PaymentOrderSettingsComponent, PaymentReceiptDownloadComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucidePlus, TuitionFeeWizardComponent, PaymentScheduleWorkspaceComponent],
   templateUrl: './tuition-workspace.component.html',
   styleUrl: './tuition-workspace.component.css'
 })
@@ -52,6 +57,8 @@ export class TuitionWorkspaceComponent implements OnInit {
   private readonly confirmation = inject(ConfirmationDialogService);
   protected readonly access = inject(WorkspaceAccessService);
   private readonly tuitionService = inject(TuitionService);
+  private readonly paymentSchedules = inject(PaymentScheduleService);
+  private readonly outstandingCharges = viewChild(OutstandingChargesComponent);
 
   readonly establishmentId = input.required<string>();
   readonly academicYearId = input.required<string>();
@@ -84,6 +91,7 @@ export class TuitionWorkspaceComponent implements OnInit {
   protected readonly fees = signal<TuitionFee[]>([]);
   protected readonly isLoadingFees = signal(true);
   protected readonly feeWizardOpen = signal(false);
+  protected readonly paymentPlans = signal<PaymentPlan[]>([]);
   protected readonly applyingFeeId = signal<string | null>(null);
   protected readonly feesError = signal<string | null>(null);
 
@@ -109,7 +117,7 @@ export class TuitionWorkspaceComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const views: FinanceView[] = ['installments', 'fees', 'history', 'settings'];
+    const views: FinanceView[] = ['collections', 'installments', 'fees', 'models', 'history', 'settings'];
     this.activeView.set(views.find((view) => this.canView(view)) ?? 'settings');
     const studentId = this.initialStudentId();
     if (studentId && this.canView('history') && this.students().some((student) => student.id === studentId)) {
@@ -372,6 +380,21 @@ export class TuitionWorkspaceComponent implements OnInit {
       }
     });
 
+    });
+  }
+
+  /** Un encaissement modifie les soldes et peut créer un frais « Autres ». */
+  protected onCollected(): void {
+    this.outstandingCharges()?.reload();
+    this.loadFees();
+  }
+
+  protected openFeeWizard(): void {
+    if (!this.access.hasPermission('can_payment_plan_read', this.establishmentId())) { this.feeWizardOpen.set(true); return; }
+    // Sans cette liste, l'assistant ignorerait le modèle du type et imposerait un règlement propre au frais.
+    this.paymentSchedules.plans(this.establishmentId()).subscribe({
+      next: plans => { this.paymentPlans.set(plans); this.feeWizardOpen.set(true); },
+      error: (error: unknown) => this.toast.error(this.errorFor(error, 'Impossible de charger les modèles de paiement.'))
     });
   }
 

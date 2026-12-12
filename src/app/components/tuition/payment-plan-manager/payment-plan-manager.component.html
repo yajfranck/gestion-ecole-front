@@ -1,0 +1,204 @@
+<section class="section" aria-labelledby="payment-models-title">
+  <div class="section-header">
+    <div>
+      <h3 id="payment-models-title" class="section-title">Modèles de paiement</h3>
+      <p class="section-hint">Un modèle fixe les tranches, les versements partiels et la remise d’un type de frais. L’encaissement s’y conforme.</p>
+    </div>
+    <button *appPermission="'can_payment_plan_create'" class="btn btn-primary" type="button" aria-haspopup="dialog" (click)="create()">Nouveau modèle</button>
+  </div>
+
+  @if (loading()) {
+    <p class="state-loading" aria-live="polite">Chargement des modèles…</p>
+  } @else if (loadError()) {
+    <div class="state-error" role="alert"><p>{{ loadError() }}</p><button class="state-retry" type="button" (click)="load()">Réessayer</button></div>
+  } @else if (!activePlans().length) {
+    <p class="state-empty">Aucun modèle. Les frais se règlent en une fois et tout versement partiel est accepté.</p>
+  } @else {
+    <div class="table-wrap" role="region" aria-labelledby="payment-models-title" tabindex="0">
+      <table class="w-full min-w-[52rem] text-left text-sm">
+        <caption class="sr-only">Modèles de paiement actifs</caption>
+        <thead class="table-head"><tr><th scope="col" class="px-4 py-3 font-semibold sm:pl-6">Modèle</th><th scope="col" class="px-4 py-3 font-semibold">Type de frais</th><th scope="col" class="px-4 py-3 font-semibold">Règles</th><th scope="col" class="px-4 py-3 font-semibold">S’applique à</th><th scope="col" class="px-4 py-3 text-right font-semibold sm:pr-6">Actions</th></tr></thead>
+        <tbody class="divide-y divide-line-soft">
+          @for (plan of activePlans(); track plan.id) {
+            <tr class="hover:bg-subtle">
+              <th scope="row" class="px-4 py-4 font-semibold text-ink sm:pl-6">{{ plan.name }}<span class="mt-0.5 block text-xs font-normal text-ink-4">{{ plan.defaultPlan ? 'Par défaut · ' : '' }}version {{ plan.version }}</span></th>
+              <td class="px-4 py-4 text-ink-3">{{ typeName(plan.feeTypeId) }}</td>
+              <td class="px-4 py-4 text-xs leading-5 text-ink-3">{{ summary(plan.terms) }}<span class="block">{{ policyLabels[plan.terms.partialPaymentPolicy ?? 'ALLOWED'] }}</span>@if (plan.terms.discountOffer; as offer) { <span class="block">Remise « {{ offer.label }} »{{ offer.derogationRequired ? ' sur dérogation' : '' }}</span> }</td>
+              <td class="px-4 py-4 text-xs leading-5 text-ink-4">{{ scope(plan) }}</td>
+              <td class="px-4 py-3 text-right sm:pr-6">
+                <app-table-actions [label]="'Actions du modèle ' + plan.name">
+                  <button *appPermission="'can_payment_plan_create'" type="button" appTableAction="edit" (click)="edit(plan)">Modifier</button>
+                  <button *appPermission="'can_payment_plan_delete'" type="button" appTableAction="power" actionDanger [disabled]="!!disablingId()" (click)="disable(plan)">Désactiver</button>
+                </app-table-actions>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+@if (draft()) {
+  <app-form-modal [title]="editedPlanId() ? 'Modifier le modèle de paiement' : 'Créer un modèle de paiement'" [open]="true" [showTrigger]="false" [busy]="saving()" [error]="error()" (closed)="close()"><ng-template>
+    @if (draft(); as model) {
+      <form class="form-grid" (ngSubmit)="save()" [attr.aria-busy]="saving()" novalidate>
+        @if (editedPlanId()) { <p class="form-hint form-field-wide">Les échéanciers déjà créés gardent leurs règles. La modification vaut pour les prochains encaissements et inscriptions.</p> }
+        <label class="form-field">
+          <span class="form-label is-required">Nom du modèle</span>
+          <input class="form-control" name="modelName" required maxlength="120" placeholder="Ex. Scolarité en 3 tranches" [ngModel]="model.name" (ngModelChange)="patch({ name: $event })">
+        </label>
+        <label class="form-field">
+          <span class="form-label is-required">Type de frais</span>
+          <select class="form-control" name="modelFeeType" required [disabled]="!!editedPlanId()" [ngModel]="model.feeTypeId" (ngModelChange)="patch({ feeTypeId: $event })">
+            <option value="" disabled>Choisir un type</option>
+            @for (type of feeTypes(); track type.id) { <option [value]="type.id">{{ type.name }}</option> }
+          </select>
+        </label>
+
+        <p class="form-title md:col-span-2">Tranches et délais</p>
+        @if (model.keptTerms; as kept) {
+          <p class="form-hint form-field-wide">Ce modèle utilise des règles avancées ({{ modeLabels[kept.mode] }}) qui sont conservées. Pour les remplacer, désactivez-le puis créez un nouveau modèle.</p>
+        } @else {
+          <fieldset class="form-field form-field-wide m-0 min-w-0 border-0 p-0">
+            <legend class="form-label is-required">Paiement par tranches ?</legend>
+            <div class="mt-2 flex gap-5 text-sm text-ink-2">
+              <label class="flex items-center gap-2"><input type="radio" name="modelInstallments" [checked]="model.inInstallments" (change)="setInstallments(true)">Oui</label>
+              <label class="flex items-center gap-2"><input type="radio" name="modelInstallments" [checked]="!model.inInstallments" (change)="setInstallments(false)">Non, en une fois</label>
+            </div>
+          </fieldset>
+          @if (model.inInstallments) {
+            <label class="form-field">
+              <span class="form-label is-required">Nombre de tranches</span>
+              <input class="form-control" type="number" name="modelCount" required min="2" [max]="maxInstallments" step="1" [ngModel]="model.rows.length" (ngModelChange)="setCount($event)">
+              <span class="form-hint">De 2 à {{ maxInstallments }}. Changer ce nombre répartit à nouveau les pourcentages.</span>
+            </label>
+            <label class="form-field">
+              <span class="form-label is-required">Valeur des tranches</span>
+              <select class="form-control" name="modelUnit" [ngModel]="model.unit" (ngModelChange)="setUnit($event)">
+                <option value="percentage">Pourcentage du frais</option><option value="amount">Montant fixe</option>
+              </select>
+              @if (model.unit === 'amount') { <span class="form-hint">La somme doit être égale au montant du frais : réservez ce choix à un tarif unique.</span> }
+            </label>
+          }
+          <label class="form-field">
+            <span class="form-label is-required">Délais de paiement</span>
+            <select class="form-control" name="modelDue" [ngModel]="model.due" (ngModelChange)="setDue($event)">
+              @if (!model.inInstallments) { <option value="FEE">Date limite du frais</option> }
+              <option value="ENROLLMENT">Jours après l’inscription ou l’encaissement</option>
+              <option value="SCHOOL_START">Jours après la rentrée</option>
+              <option value="FIXED">Dates fixes</option>
+            </select>
+          </label>
+          <label class="form-field">
+            <span class="form-label is-required">Délai de grâce (jours)</span>
+            <input class="form-control" type="number" name="modelGrace" required min="0" max="365" step="1" [ngModel]="model.graceDays" (ngModelChange)="patch({ graceDays: $event })">
+            <span class="form-hint">Tolérance après l’échéance avant de signaler un retard.</span>
+          </label>
+          @if (model.inInstallments) {
+            <div class="overflow-x-auto md:col-span-2">
+              <table class="w-full min-w-[36rem] text-left text-sm">
+                <caption class="sr-only">Détail des tranches</caption>
+                <thead class="table-head"><tr><th scope="col" class="p-2">Libellé</th><th scope="col" class="p-2">{{ model.unit === 'percentage' ? 'Part (%)' : 'Montant' }}</th><th scope="col" class="p-2">{{ model.due === 'FIXED' ? 'Date' : 'Délai (jours)' }}</th><th scope="col" class="p-2">Exigée à l’inscription</th></tr></thead>
+                <tbody>
+                  @for (row of model.rows; track $index) {
+                    <tr>
+                      <td class="p-2"><input class="form-control" [name]="'rowLabel' + $index" maxlength="120" [attr.aria-label]="'Libellé de la tranche ' + ($index + 1)" [ngModel]="row.label" (ngModelChange)="setRow($index, { label: $event })"></td>
+                      <td class="p-2"><input class="form-control" type="number" [name]="'rowValue' + $index" min="0" [step]="model.unit === 'percentage' ? 0.0001 : 0.01" [attr.aria-label]="'Valeur de la tranche ' + ($index + 1)" [ngModel]="row.value" (ngModelChange)="setRow($index, { value: $event })"></td>
+                      <td class="p-2">
+                        @if (model.due === 'FIXED') { <input class="form-control" type="date" [name]="'rowDate' + $index" [attr.aria-label]="'Date de la tranche ' + ($index + 1)" [ngModel]="row.date" (ngModelChange)="setRow($index, { date: $event })"> }
+                        @else { <input class="form-control" type="number" min="0" max="366" step="1" [name]="'rowDays' + $index" [attr.aria-label]="'Délai de la tranche ' + ($index + 1)" [ngModel]="row.days" (ngModelChange)="setRow($index, { days: $event })"> }
+                      </td>
+                      <td class="p-2"><input type="checkbox" [name]="'rowRequired' + $index" [attr.aria-label]="'Tranche ' + ($index + 1) + ' exigée à l’inscription'" [ngModel]="row.requiredAtEnrollment" (ngModelChange)="setRow($index, { requiredAtEnrollment: $event })"></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            @if (model.due === 'FIXED') {
+              <label class="form-field"><span class="form-label is-required">Date limite</span><input class="form-control" type="date" name="singleDate" required [ngModel]="model.rows[0].date" (ngModelChange)="setRow(0, { date: $event })"></label>
+            } @else if (model.due !== 'FEE') {
+              <label class="form-field"><span class="form-label is-required">Délai (jours)</span><input class="form-control" type="number" name="singleDays" required min="0" max="366" step="1" [ngModel]="model.rows[0].days" (ngModelChange)="setRow(0, { days: $event })"></label>
+            }
+            <label class="form-field-wide flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" name="singleRequired" [ngModel]="model.rows[0].requiredAtEnrollment" (ngModelChange)="setRow(0, { requiredAtEnrollment: $event })">Exiger le règlement complet pour confirmer une inscription</label>
+          }
+        }
+
+        <p class="form-title md:col-span-2">Versement inférieur au montant attendu</p>
+        <fieldset class="form-field m-0 min-w-0 border-0 p-0">
+          <legend class="form-label is-required">L’accepter ?</legend>
+          <div class="mt-2 flex gap-5 text-sm text-ink-2">
+            <label class="flex items-center gap-2"><input type="radio" name="modelPartial" [checked]="model.acceptPartial" (change)="patch({ acceptPartial: true })">Oui</label>
+            <label class="flex items-center gap-2"><input type="radio" name="modelPartial" [checked]="!model.acceptPartial" (change)="patch({ acceptPartial: false, partialDerogation: false })">Non</label>
+          </div>
+        </fieldset>
+        @if (model.acceptPartial) {
+          <fieldset class="form-field m-0 min-w-0 border-0 p-0">
+            <legend class="form-label is-required">Avec une dérogation ?</legend>
+            <div class="mt-2 flex gap-5 text-sm text-ink-2">
+              <label class="flex items-center gap-2"><input type="radio" name="modelDerogation" [checked]="model.partialDerogation" (change)="patch({ partialDerogation: true })">Oui</label>
+              <label class="flex items-center gap-2"><input type="radio" name="modelDerogation" [checked]="!model.partialDerogation" (change)="patch({ partialDerogation: false })">Non</label>
+            </div>
+            <span class="form-hint">La dérogation exige un motif et l’habilitation correspondante.</span>
+          </fieldset>
+        }
+
+        <p class="form-title md:col-span-2">Remise ou rabais</p>
+        <label class="form-field-wide flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" name="modelDiscount" [ngModel]="model.discount" (ngModelChange)="patch({ discount: $event })">Proposer une remise à l’encaissement</label>
+        @if (model.discount) {
+          <label class="form-field"><span class="form-label is-required">Nom de la remise</span><input class="form-control" name="discountLabel" required maxlength="120" placeholder="Ex. Remise fratrie" [ngModel]="model.discountLabel" (ngModelChange)="patch({ discountLabel: $event })"></label>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="form-field"><span class="form-label is-required">Valeur</span><input class="form-control" type="number" name="discountValue" required min="0" step="0.01" [ngModel]="model.discountValue" (ngModelChange)="patch({ discountValue: $event })"></label>
+            <label class="form-field"><span class="form-label">Unité</span><select class="form-control" name="discountUnit" [ngModel]="model.discountUnit" (ngModelChange)="patch({ discountUnit: $event })"><option value="percentage">%</option><option value="amount">Montant</option></select></label>
+          </div>
+          <label class="form-field"><span class="form-label">Valable jusqu’au (facultatif)</span><input class="form-control" type="date" name="discountUntil" [ngModel]="model.discountUntil" (ngModelChange)="patch({ discountUntil: $event })"></label>
+          <label class="flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" name="discountDerogation" [ngModel]="model.discountDerogation" (ngModelChange)="patch({ discountDerogation: $event })">Soumettre la remise à dérogation</label>
+        }
+
+        <p class="form-title md:col-span-2">Classes et élèves concernés</p>
+        <p class="form-hint form-field-wide">Sans sélection, le modèle vaut pour tous les élèves. Un modèle qui nomme un élève l’emporte sur tous les autres.</p>
+        <fieldset class="form-field m-0 min-w-0 border-0 p-0">
+          <legend class="form-label">Classes</legend>
+          <div class="mt-2 grid max-h-52 gap-2 overflow-y-auto rounded-lg border border-line bg-white p-3">
+            @for (item of classes(); track item.id) {
+              <label class="flex items-center gap-2 text-sm text-ink-2"><input #box type="checkbox" [name]="'modelClass' + item.id" [checked]="model.schoolClassIds.includes(item.id)" (change)="toggleClass(item.id, box.checked)">{{ item.name }}</label>
+            } @empty { <p class="form-hint">Aucune classe active cette année.</p> }
+          </div>
+        </fieldset>
+        <div>
+          @if (access.hasPermission('can_student_read', establishmentId())) {
+            <app-student-autocomplete label="Ajouter un élève" [establishmentId]="establishmentId()" [clearOnSelect]="true" (selected)="addStudent($event)" />
+          }
+          @if (model.studentIds.length) {
+            <ul class="mt-3 flex flex-wrap gap-2 text-sm" aria-label="Élèves concernés">
+              @for (id of model.studentIds; track id) {
+                <li class="flex items-center gap-2 rounded-full border border-line bg-subtle px-3 py-1">{{ studentName(id) }}<button class="font-semibold text-danger" type="button" [attr.aria-label]="'Retirer ' + studentName(id)" (click)="removeStudent(id)">×</button></li>
+              }
+            </ul>
+          }
+        </div>
+
+        <label class="form-field">
+          <span class="form-label">Type d’inscription</span>
+          <select class="form-control" name="modelEnrollmentType" [disabled]="!!editedPlanId()" [ngModel]="model.enrollmentType" (ngModelChange)="patch({ enrollmentType: $event })">
+            <option [ngValue]="null">Nouvelles inscriptions et réinscriptions</option><option ngValue="NEW">Nouvelles inscriptions</option><option ngValue="RENEWAL">Réinscriptions</option>
+          </select>
+        </label>
+        <label class="form-field">
+          <span class="form-label">Période d’application</span>
+          <select class="form-control" name="modelYear" [disabled]="!!editedPlanId() || yearRequired(model)" [ngModel]="!!model.academicYearId" (ngModelChange)="patch({ academicYearId: $event ? academicYearId() : null })">
+            <option [ngValue]="true">{{ model.academicYearId && model.academicYearId !== academicYearId() ? 'Année d’origine du modèle' : 'Cette année scolaire' }}</option><option [ngValue]="false">Toutes les années</option>
+          </select>
+          @if (yearRequired(model)) { <span class="form-hint">Les classes et les dates fixes sont propres à une année.</span> }
+        </label>
+        <label class="form-field-wide flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" name="modelDefault" [ngModel]="model.defaultPlan" (ngModelChange)="patch({ defaultPlan: $event })">Modèle par défaut : appliqué sans demander de choix à la caisse</label>
+
+        <div class="form-actions">
+          <button class="btn btn-secondary" type="button" (click)="close()">Annuler</button>
+          <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer le modèle' }}</button>
+        </div>
+      </form>
+    }
+  </ng-template></app-form-modal>
+}

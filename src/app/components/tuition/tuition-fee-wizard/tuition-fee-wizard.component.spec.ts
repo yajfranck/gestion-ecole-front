@@ -456,4 +456,29 @@ describe('TuitionFeeWizardComponent', () => {
     component['submit']();
     http.expectNone(item => item.method === 'POST');
   });
+
+  it('suit le modèle du type de frais sans lui substituer un règlement propre', () => {
+    const { fixture, http, component, fill } = create(['can_tuition_create', 'can_tuition_fee_type_read', 'can_payment_plan_create']);
+    fixture.componentRef.setInput('paymentPlans', [{ id: 'plan', feeTypeId: 'fee-type-1', feeId: null, academicYearId: null, enabled: true, name: 'Trois tranches', terms: { mode: 'INSTALLMENTS', chargeMode: 'ANNUAL', installments: [] } }]);
+    fill();
+    expect(component['usesModel']()).toBeTrue();
+    component['submit']();
+    const request = http.expectOne(item => item.method === 'POST' && item.url.endsWith('/tuition-fees'));
+    expect(request.request.body.paymentTerms).toBeUndefined();
+    expect(request.request.body.dueDate).toBe('2026-10-31');
+    request.flush(null, { status: 500, statusText: 'Error' });
+    component['setOwnRules'](true);
+    component['submit']();
+    expect(http.expectOne(item => item.method === 'POST' && item.url.endsWith('/tuition-fees')).request.body.paymentTerms.mode).toBe('FULL');
+  });
+
+  it('exige la description d’un frais de type Autres', () => {
+    const { http, component, fill } = create(undefined, [{ ...TYPE, code: 'AUTRES', name: 'Autres' }]);
+    fill();
+    expect(component['isValid'](1)).toBeFalse();
+    component['description'].set('Tenue');
+    expect(component['isValid'](1)).toBeTrue();
+    component['submit']();
+    expect(http.expectOne(item => item.method === 'POST' && item.url.endsWith('/tuition-fees')).request.body.description).toBe('Tenue');
+  });
 });

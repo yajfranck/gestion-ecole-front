@@ -16,7 +16,9 @@ export const FEATURE_PERMISSIONS = {
   classes: ['can_school_class_read', 'can_school_class_create'],
   enrollments: { any: ['can_enrollment_read', 'can_tuition_outstanding_read', { all: ['can_enrollment_create', 'can_student_read', 'can_school_class_read'] }, { all: ['can_student_create', 'can_student_read'] }, { all: ['can_guardian_link', 'can_guardian_read', 'can_student_read'] }] },
   calendar: ['can_academic_period_read', 'can_academic_period_create', 'can_academic_year_update', 'can_academic_year_delete'],
-  finance: { any: ['can_payment_schedule_read', 'can_tuition_read', 'can_tuition_fee_type_read', 'can_tuition_fee_type_create',
+  // L'encaissement ouvre aussi l'inscription : un compte limité aux inscriptions doit atteindre cette rubrique.
+  finance: { any: ['can_payment_plan_read', 'can_tuition_outstanding_read', 'can_enrollment_read', { all: ['can_enrollment_create', 'can_student_read'] },
+    'can_payment_schedule_read', 'can_tuition_read', 'can_tuition_fee_type_read', 'can_tuition_fee_type_create',
     { all: ['can_tuition_create', 'can_tuition_fee_type_read'] }] },
   attendance: { all: ['can_attendance_read', 'can_school_class_read'] },
   learning: { all: ['can_learning_content_read', 'can_school_class_read'] },
@@ -50,7 +52,6 @@ export const ESTABLISHMENT_NAVIGATION = [
 
 export const YEAR_NAVIGATION: PermissionNavItem[] = [
   { label: 'Classes', permission: FEATURE_PERMISSIONS.classes, path: ['classes'] },
-  { label: 'Inscriptions', permission: FEATURE_PERMISSIONS.enrollments, path: ['enrollments'] },
   { label: 'Emploi du temps', permission: FEATURE_PERMISSIONS.timetable, path: ['timetable'] },
   { label: 'Présences et absences', permission: FEATURE_PERMISSIONS.attendance, path: ['attendance'] },
   { label: 'Cours et devoirs', permission: FEATURE_PERMISSIONS.learning, path: ['learning'] },
@@ -61,6 +62,9 @@ export const YEAR_NAVIGATION: PermissionNavItem[] = [
 ];
 
 export const FINANCE_VIEW_PERMISSIONS = {
+  collections: { any: ['can_tuition_outstanding_read', 'can_enrollment_read', { all: ['can_enrollment_create', 'can_student_read'] },
+    { all: ['can_payment_record', 'can_tuition_read', 'can_tuition_fee_type_read', 'can_student_read'] }] },
+  models: { all: ['can_payment_plan_read', 'can_tuition_fee_type_read'] },
   installments: 'can_payment_schedule_read',
   fees: { any: ['can_tuition_read', { all: ['can_tuition_create', 'can_tuition_fee_type_read'] }] },
   history: { all: ['can_tuition_read', 'can_student_read'] },

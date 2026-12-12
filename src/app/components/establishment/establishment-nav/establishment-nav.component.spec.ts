@@ -162,7 +162,7 @@ describe('EstablishmentNavComponent', () => {
     context.selectAcademicYear(year('year-1'));
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    expect(labels(root).slice(-5)).toEqual(['Classes', 'Inscriptions', 'Emploi du temps', 'Calendrier', 'Finances']);
+    expect(labels(root).slice(-4)).toEqual(['Classes', 'Emploi du temps', 'Calendrier', 'Finances']);
     expect((root.querySelector('#nav-academic-year') as HTMLSelectElement).value).toBe('year-1');
     expect(root.querySelector<HTMLAnchorElement>('a[href$="/school-years/year-1/classes"]')).toBeTruthy();
     expect(root.querySelector<HTMLAnchorElement>('a[href$="/school-years/year-1/timetable"]')).toBeTruthy();

@@ -51,6 +51,11 @@
               </div>
             </div>
           }
+          <label class="form-field form-field-wide">
+            <span class="form-label" [class.is-required]="descriptionRequired()">Description{{ descriptionRequired() ? '' : ' (facultative)' }}</span>
+            <input class="form-control" name="feeDescription" maxlength="500" [required]="descriptionRequired()" placeholder="Ex. Achat de tenues, cotisation APE" [ngModel]="description()" (ngModelChange)="description.set($event)">
+            @if (descriptionRequired()) { <span class="form-hint">Le type « Autres » regroupe plusieurs paiements : la description les distingue.</span> }
+          </label>
           <div class="form-row">
             <label class="form-field">
               <span class="form-label is-required">Tarif par élève</span>
@@ -103,16 +108,31 @@
         }
         @case (2) {
           <p class="form-title">Étape 2 · Règlement</p>
+          @if (typePlans().length) {
+            <fieldset class="m-0 min-w-0 border-0 p-0 md:col-span-2">
+              <legend class="form-label is-required">Règles de règlement</legend>
+              <div class="mt-2 space-y-2 text-sm text-ink-2">
+                <label class="flex items-start gap-2"><input class="mt-1" type="radio" name="feeRules" [checked]="usesModel()" (change)="setOwnRules(false)"><span>Suivre le modèle de paiement du type de frais
+                  @for (plan of typePlans(); track plan.id) { <span class="block text-xs text-ink-4">{{ plan.name }} · {{ planSummary(plan.terms) }}</span> }</span></label>
+                @if (canConfigurePayments()) { <label class="flex items-start gap-2"><input class="mt-1" type="radio" name="feeRules" [checked]="!usesModel()" (change)="setOwnRules(true)"><span>Définir un règlement propre à ce frais<span class="block text-xs text-ink-4">Il remplacera le modèle pour ce frais, sauf modèle visant nommément un élève.</span></span></label> }
+              </div>
+            </fieldset>
+          }
+          @if (usesModel()) {
+            <label class="form-field"><span class="form-label is-required">Date limite du frais</span><input class="form-control" type="date" name="modelFeeDueDate" required [min]="academicYearStartsOn()" [max]="academicYearEndsOn()" [ngModel]="paymentDraft().dueDate" (ngModelChange)="setDueDate($event)"><span class="form-hint">Elle s’applique lorsque le modèle ne fixe pas ses propres délais.</span></label>
+          } @else {
           <app-fee-payment-editor [(draft)]="paymentDraft" [amount]="amount()" [startsOn]="academicYearStartsOn()" [endsOn]="academicYearEndsOn()" [canConfigure]="canConfigurePayments()" />
+          }
         }
         @case (3) {
           <p class="form-title md:col-span-2">Étape 3 · Vérification</p>
           <dl class="grid grid-cols-1 gap-x-6 gap-y-3 rounded-lg border border-line bg-subtle p-4 text-sm sm:grid-cols-[auto_1fr] md:col-span-2">
             <dt class="text-ink-4">Frais</dt><dd class="font-semibold text-ink">{{ name().trim() }}</dd>
             <dt class="text-ink-4">Type</dt><dd class="text-ink-2">{{ selectedFeeType()?.name }} <span class="font-mono text-xs text-ink-4">{{ selectedFeeType()?.code }}</span></dd>
+            @if (description().trim()) { <dt class="text-ink-4">Description</dt><dd class="text-ink-2">{{ description().trim() }}</dd> }
             <dt class="text-ink-4">Montant par élève</dt><dd class="text-ink-2">{{ formatAmount(+amount()!) }}</dd>
             <dt class="text-ink-4">Total facturé par élève</dt><dd class="font-semibold text-ink">{{ formatAmount(paymentPreview().total) }}</dd>
-            @if (canConfigurePayments()) {
+            @if (ownTerms()) {
               <dt class="text-ink-4">Minimum à l’inscription</dt><dd class="text-ink-2">{{ formatAmount(paymentPreview().minimum) }}</dd>
             } @else {
               <dt class="text-ink-4">Date de référence</dt><dd class="text-ink-2">{{ paymentPreview().dueDate | date:'dd/MM/yyyy' }}</dd>
@@ -120,7 +140,7 @@
             <dt class="text-ink-4">Portée</dt><dd class="text-ink-2">{{ scopeSummary() }}</dd>
             <dt class="text-ink-4">Créances estimées</dt><dd class="text-ink-2">{{ impactStudents() }} · total {{ formatAmount(impactTotal()) }}</dd>
           </dl>
-          @if (canConfigurePayments()) {
+          @if (ownTerms()) {
           <div class="overflow-x-auto md:col-span-2">
             <table class="min-w-full text-left text-sm">
               <caption class="pb-2 text-left font-semibold text-ink-2">Calendrier des versements par élève</caption>
@@ -133,7 +153,7 @@
             </table>
           </div>
           } @else {
-            <p class="form-hint md:col-span-2">Les règles de règlement existantes s’appliquent à ce frais. Le calendrier individuel sera disponible dans Échéances.</p>
+            <p class="form-hint md:col-span-2">{{ usesModel() ? 'Le modèle de paiement du type de frais s’applique.' : 'Les règles de règlement existantes s’appliquent à ce frais.' }} Le calendrier individuel sera disponible dans Échéances.</p>
           }
           @if (paymentDraft().mode === 'PERIODIC' && paymentDraft().recurring) {
             <p class="form-hint md:col-span-2">Ce calendrier présente la période complète. Le montant individuel est calculé à l’inscription selon les périodes restantes.</p>

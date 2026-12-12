@@ -51,7 +51,7 @@ describe('EnrollmentWorkspaceComponent', () => {
     const existing = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('dialog button')].find(button => button.textContent?.trim() === 'Dossier existant'); existing?.click(); fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent;
-    expect(text).toContain('Ada Lovelace');
+    expect((fixture.nativeElement as HTMLElement).querySelector('dialog app-student-autocomplete')).not.toBeNull();
     expect(text).toContain('Identité de l’élève');
     expect(text).toContain('Parent ou tuteur');
     expect(text).toContain('Aucune inscription enregistrée');

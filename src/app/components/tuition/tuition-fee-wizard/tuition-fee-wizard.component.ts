@@ -10,6 +10,7 @@ import { Student } from '../../../models/student/student.model';
 import {
   CreateTuitionFeeRequest,
   FeeCreationResponse,
+  OTHER_FEE_TYPE_CODE,
   TuitionFeeScope,
   TuitionFeeType
 } from '../../../models/tuition/tuition.model';
@@ -21,6 +22,8 @@ import { StepperComponent, StepperStep } from '../../../shared/stepper/stepper.c
 import { CURRENCY_OPTIONS, formatMoney, validTuitionAmount } from '../../../shared/tuition';
 
 import { FeePaymentEditorComponent } from '../fee-payment-editor/fee-payment-editor.component';
+import type { PaymentPlan } from '../../../models/payment-schedule/payment-schedule.model';
+import { paymentModelSummary } from '../../../shared/payment-model';
 import { newFeePayment, previewFeePayment } from '../../../shared/fee-payment';
 
 const DEFAULT_CURRENCY = 'XOF';
@@ -46,6 +49,7 @@ export class TuitionFeeWizardComponent {
   readonly classes = input<SchoolClass[]>([]);
   readonly students = input<Student[]>([]);
   readonly feeTypes = input<TuitionFeeType[]>([]);
+  readonly paymentPlans = input<PaymentPlan[]>([]);
   readonly created = output<FeeCreationResponse>();
   readonly feeTypeCreated = output<TuitionFeeType>();
   readonly closed = output<void>();
@@ -60,6 +64,16 @@ export class TuitionFeeWizardComponent {
   protected readonly paymentDraft = signal(newFeePayment());
   protected readonly paymentPreview = computed(() => previewFeePayment(this.paymentDraft(), this.amount(), this.academicYearStartsOn(), this.academicYearEndsOn()));
   protected readonly canConfigurePayments = computed(() => this.access.hasPermission('can_payment_plan_create', this.establishmentId()));
+  protected readonly planSummary = paymentModelSummary;
+  protected readonly description = signal('');
+  protected readonly descriptionRequired = computed(() => this.selectedFeeType()?.code === OTHER_FEE_TYPE_CODE);
+  /** Modèles du type de frais ; un règlement propre au frais les remplacerait tous. */
+  protected readonly typePlans = computed(() => this.paymentPlans().filter(plan => plan.enabled && !plan.feeId && plan.feeTypeId === this.feeTypeId()
+    && (!plan.academicYearId || plan.academicYearId === this.academicYearId())));
+  private readonly ownRules = signal(false);
+  protected readonly usesModel = computed(() => this.typePlans().length > 0 && !this.ownRules());
+  /** Le frais porte son propre règlement au lieu de suivre un modèle ou les règles existantes. */
+  protected readonly ownTerms = computed(() => this.canConfigurePayments() && !this.usesModel());
   protected readonly scope = signal<TuitionFeeScope>('ACADEMIC_YEAR');
   protected readonly selectedClassIds = signal<string[]>([]);
   protected readonly studentId = signal('');
@@ -111,13 +125,13 @@ export class TuitionFeeWizardComponent {
   protected isValid(step: number): boolean {
     if (step === 1) {
       if (!this.name().trim() || this.name().trim().length > 120 || !this.selectedFeeType()
-        || !this.validAmount() || !this.currencyOptions.some(option => option.code === this.currency())) return false;
+        || !this.validAmount() || (this.descriptionRequired() && !this.description().trim()) || this.description().trim().length > 500 || !this.currencyOptions.some(option => option.code === this.currency())) return false;
       if (this.scope() === 'SCHOOL_CLASS') return this.selectedClassIds().length > 0
         && this.selectedClassIds().every(id => this.classes().some(item => item.id === id));
       if (this.scope() === 'STUDENT') return !!this.selectedStudent();
       return this.scope() === 'ACADEMIC_YEAR';
     }
-    if (step === 2) return !this.paymentPreview().error && (this.canConfigurePayments() || this.paymentDraft().mode === 'FULL');
+    if (step === 2) return !this.paymentPreview().error && (this.ownTerms() || this.paymentDraft().mode === 'FULL');
     return true;
   }
 
@@ -152,8 +166,20 @@ export class TuitionFeeWizardComponent {
     this.selectedClassIds.set(this.selectedClassIds().length === all.length ? [] : all);
   }
 
+  protected setOwnRules(own: boolean): void {
+    if (this.isSaving()) return;
+    this.ownRules.set(own);
+    // Seule la date limite reste utile lorsque le modèle fixe les tranches.
+    if (!own) this.useModelRules();
+  }
+
+  protected setDueDate(dueDate: string): void { this.paymentDraft.update(draft => ({ ...draft, dueDate })); }
+
+  private useModelRules(): void { this.paymentDraft.update(draft => ({ ...newFeePayment(), dueDate: draft.dueDate })); }
+
   protected selectType(id: string): void {
     this.feeTypeId.set(id);
+    if (this.usesModel()) this.useModelRules();
     // Choisir un type existant abandonne la création en cours : sans cela le
     // formulaire de nouveau type reste ouvert sous le sélecteur.
     this.cancelTypeForm();
@@ -211,7 +237,8 @@ export class TuitionFeeWizardComponent {
       amount: Number(this.amount()),
       currency: this.currency(),
       dueDate: this.paymentPreview().dueDate,
-      ...(this.canConfigurePayments() ? { paymentTerms: this.paymentPreview().terms! } : {}),
+      ...(this.description().trim() ? { description: this.description().trim() } : {}),
+      ...(this.ownTerms() ? { paymentTerms: this.paymentPreview().terms! } : {}),
       ...(scope === 'SCHOOL_CLASS' ? { schoolClassIds: [...this.selectedClassIds()] } : {}),
       ...(scope === 'STUDENT' ? { studentId: this.studentId() } : {})
     };
@@ -254,7 +281,7 @@ export class TuitionFeeWizardComponent {
   }
 
   private hasInput(): boolean {
-    return this.step() > 1 || !!this.name().trim() || this.amount() !== null
+    return this.step() > 1 || !!this.name().trim() || this.amount() !== null || !!this.description().trim()
       || this.feeTypeId() !== this.autoFeeTypeId() || this.currency() !== DEFAULT_CURRENCY
       || this.scope() !== 'ACADEMIC_YEAR' || this.selectedClassIds().length > 0 || !!this.studentId()
       || JSON.stringify(this.paymentDraft()) !== JSON.stringify(newFeePayment());
@@ -272,6 +299,7 @@ export class TuitionFeeWizardComponent {
 
   private feeErrorFor(error: unknown): string {
     if (error instanceof HttpErrorResponse) {
+      if (error.error?.code === 'FEE_DESCRIPTION_REQUIRED') return 'Décrivez l’objet de ce frais de type Autres (tenue, APE…).';
       if (error.status === 400) return 'Certaines données sont invalides. Vérifiez les champs puis réessayez.';
       if (error.status === 403) return 'Votre compte ne dispose pas de la permission nécessaire.';
       if (error.status === 404) return 'L’établissement, l’année, la classe ou l’élève demandé est introuvable.';

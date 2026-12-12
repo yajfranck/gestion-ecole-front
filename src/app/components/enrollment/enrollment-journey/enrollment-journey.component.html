@@ -20,8 +20,8 @@
       } @else {
         <form class="form-grid" (ngSubmit)="chooseExisting()">
           @if (unavailable()) { <p class="form-error" role="alert">Ce dossier est indisponible ou déjà inscrit pour cette année. Recherchez un dossier actif avant de poursuivre.</p> }
-          <label class="form-field form-field-wide"><span class="form-label">Rechercher un élève</span><input class="form-control" name="journeyStudentSearch" type="search" [(ngModel)]="existingSearch" placeholder="Nom, prénom ou numéro"></label>
-          <label class="form-field form-field-wide"><span class="form-label is-required">Dossier élève</span><select class="form-control" name="journeyStudentId" [(ngModel)]="existingId" required><option value="" disabled>Choisir un élève</option>@for (item of matchingStudents(); track item.id) { <option [value]="item.id" [disabled]="enrolled(item.id)">{{ item.firstName }} {{ item.lastName }} · {{ item.studentNumber }}{{ enrolled(item.id) ? ' · déjà inscrit' : '' }}</option> }</select></label>
+          <app-student-autocomplete class="form-field-wide" label="Dossier élève" [establishmentId]="establishmentId()" [required]="true" (selected)="existing.set($event)" (cleared)="existing.set(null)" />
+          @if (existing(); as found) { @if (enrolled(found.id)) { <p class="form-error form-field-wide" role="alert">{{ found.firstName }} {{ found.lastName }} est déjà inscrit pour cette année.</p> } }
         </form>
       }
     }

@@ -7,8 +7,9 @@ import type { StudentFeeCharge, TuitionPaymentMethod } from '../../../models/tui
 import { TuitionService } from '../../../service/tuition-service/tuition.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { FormModalComponent } from '../../../shared/form-modal/form-modal.component';
-import { paymentDescriptionError } from '../../../shared/payment-description';
+import { defaultPaymentMethod, paymentDescriptionError } from '../../../shared/payment-description';
 import { paymentOrderError } from '../../../shared/payment-order-error';
+import { paymentRuleCode, paymentRuleError } from '../../../shared/payment-rule-error';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
@@ -16,7 +17,7 @@ import { formatMoney } from '../../../shared/tuition';
 import { OtherPaymentDescriptionComponent } from '../other-payment-description/other-payment-description.component';
 import { PaymentOrderStatusComponent } from '../payment-order-status/payment-order-status.component';
 
-/** Créances impayées de l'année et encaissement d'un règlement, utilisable hors espace financier. */
+/** Créances impayées de l'année et encaissement d'un règlement, affichés sous le formulaire d'encaissement. */
 @Component({
   selector: 'app-outstanding-charges',
   imports: [FormsModule, FormModalComponent, OtherPaymentDescriptionComponent, PaymentOrderStatusComponent, PermissionDirective, TableActionDirective, TableActionsComponent],
@@ -42,6 +43,9 @@ export class OutstandingChargesComponent {
   protected readonly paymentError = signal<string | null>(null);
   private revision = 0;
 
+  /** Le modèle de paiement de la créance a exigé une dérogation. */
+  protected readonly derogationRequired = signal(false);
+  protected derogationReason = '';
   protected paymentAmount: number | null = null;
   protected paymentMethodCode = '';
   protected paymentReference = '';
@@ -101,9 +105,11 @@ export class OutstandingChargesComponent {
     if (this.paymentChargeId() === charge.id) { this.cancelPayment(); return; }
     this.paymentChargeId.set(charge.id);
     this.paymentAmount = charge.balance;
-    this.paymentMethodCode = this.paymentMethods()[0]?.code ?? '';
+    this.paymentMethodCode = defaultPaymentMethod(this.paymentMethods());
     this.paymentReference = '';
     this.paymentDescription = '';
+    this.derogationReason = '';
+    this.derogationRequired.set(false);
     this.paymentError.set(null);
   }
 
@@ -128,6 +134,12 @@ export class OutstandingChargesComponent {
       return;
     }
 
+    const derogation = this.derogationReason.trim();
+    if (this.derogationRequired() && (!derogation || !this.access.hasPermission('can_payment_schedule_override', this.establishmentId()))) {
+      this.paymentError.set(derogation ? 'Votre compte ne permet pas d’accorder une dérogation.' : 'Renseignez le motif de la dérogation.');
+      return;
+    }
+
     const version = this.revision;
     this.paymentError.set(null);
     this.savingChargeId.set(charge.id);
@@ -135,7 +147,8 @@ export class OutstandingChargesComponent {
       amount,
       paymentMethodCode: this.paymentMethodCode,
       ...(this.paymentMethodCode === 'OTHER' ? { description: this.paymentDescription.trim() } : {}),
-      ...(reference ? { reference } : {})
+      ...(reference ? { reference } : {}),
+      ...(this.derogationRequired() ? { derogationReason: derogation } : {})
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (payment) => {
         if (version !== this.revision) return;
@@ -146,6 +159,7 @@ export class OutstandingChargesComponent {
       },
       error: (error: unknown) => {
         if (version !== this.revision) return;
+        if (paymentRuleCode(error) === 'PAYMENT_DEROGATION_REQUIRED') this.derogationRequired.set(true);
         this.paymentError.set(this.errorFor(error, 'Impossible d’enregistrer le paiement.', true));
         this.savingChargeId.set(null);
       }
@@ -161,7 +175,7 @@ export class OutstandingChargesComponent {
   }
 
   private errorFor(error: unknown, fallback: string, payment = false): string {
-    const blocked = paymentOrderError(error);
+    const blocked = paymentOrderError(error) ?? paymentRuleError(error);
     if (blocked) return blocked;
     if (error instanceof HttpErrorResponse) {
       if (error.error?.code === 'PAYMENT_DESCRIPTION_REQUIRED') return 'Une description est obligatoire pour le moyen de paiement Autre.';

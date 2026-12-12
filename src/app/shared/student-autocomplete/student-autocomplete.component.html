@@ -1,0 +1,26 @@
+<div class="form-field relative">
+  <label class="form-label" [class.is-required]="required()" [for]="id">{{ label() }}</label>
+  <input class="form-control" type="text" role="combobox" autocomplete="off" aria-autocomplete="list" placeholder="Nom, prénom ou numéro"
+    [id]="id" [value]="text()" [disabled]="disabled()" [attr.aria-required]="required()" [attr.aria-expanded]="open() && !!results().length" [attr.aria-controls]="id + '-list'"
+    [attr.aria-activedescendant]="active() >= 0 ? id + '-' + active() : null" maxlength="100"
+    (input)="onInput($event)" (keydown)="onKeydown($event)" (blur)="open.set(false)">
+  @if (open()) {
+    @if (results().length) {
+      <ul class="absolute top-full z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-line bg-white py-1 text-sm shadow-lg" role="listbox" [id]="id + '-list'" [attr.aria-label]="label()">
+        @for (student of results(); track student.id; let index = $index) {
+          <li class="cursor-pointer px-3 py-2 hover:bg-subtle" role="option" [id]="id + '-' + index" [class.bg-subtle]="active() === index" [attr.aria-selected]="active() === index"
+            (mousedown)="$event.preventDefault()" (click)="choose(student)">
+            {{ student.firstName }} {{ student.lastName }} <span class="font-mono text-xs text-ink-4">{{ student.studentNumber }}</span>
+          </li>
+        }
+      </ul>
+    } @else if (loading()) {
+      <span class="form-hint" aria-live="polite">Recherche…</span>
+    } @else if (tooShort()) {
+      <span class="form-hint">Saisissez au moins 2 caractères.</span>
+    } @else if (!error()) {
+      <span class="form-hint" aria-live="polite">Aucun élève actif ne correspond.</span>
+    }
+  }
+  @if (error()) { <span class="form-error" role="alert">{{ error() }}</span> }
+</div>

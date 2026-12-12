@@ -1,0 +1,213 @@
+<section class="section" aria-labelledby="fee-collection-title">
+  <div class="section-header">
+    <div>
+      <h3 id="fee-collection-title" class="section-title">Encaisser un frais</h3>
+      <p class="section-hint">Choisissez le type de frais : le formulaire suit son modèle de paiement.</p>
+    </div>
+    @if (access.allows(enrollmentsPermission, establishmentId())) {
+      <a class="btn btn-secondary" [routerLink]="['/establishments', establishmentId(), 'school-years', academicYearId(), 'enrollments']">Inscriptions et dossiers en cours</a>
+    }
+  </div>
+
+  @if (!canCollect()) {
+    <p class="state-empty">Votre compte ne permet pas d’encaisser un frais depuis ce formulaire.</p>
+  } @else {
+    <div class="form-grid">
+      <label class="form-field form-field-wide">
+        <span class="form-label is-required">Type de frais</span>
+        <select class="form-control md:max-w-md" name="collectionFeeType" [ngModel]="feeTypeId()" (ngModelChange)="selectType($event)" [disabled]="saving()">
+          <option value="" disabled>Choisir un type de frais</option>
+          @for (type of feeTypes(); track type.id) { <option [value]="type.id">{{ type.name }}</option> }
+        </select>
+      </label>
+
+      @if (student(); as current) {
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-subtle px-4 py-3 text-sm md:col-span-2">
+          <p class="flex flex-wrap items-baseline gap-2"><span class="text-ink-4">Élève</span> <span class="font-semibold text-ink">{{ current.firstName }} {{ current.lastName }}</span> <span class="font-mono text-xs text-ink-4">{{ current.studentNumber }}</span></p>
+          <button class="text-sm font-semibold text-brand-500 underline" type="button" [disabled]="saving()" (click)="changeStudent()">Changer d’élève</button>
+        </div>
+      } @else if (form(); as currentForm) {
+        @if (currentForm.studentCreationAllowed) {
+          <fieldset class="m-0 min-w-0 border-0 p-0 md:col-span-2">
+            <legend class="form-label is-required">L’élève a-t-il déjà un dossier dans l’établissement ?</legend>
+            <div class="mt-2 flex flex-wrap gap-4 text-sm text-ink-2">
+              <label class="flex items-center gap-2"><input type="radio" name="studentExists" [checked]="studentExists() === true" (change)="answer(true)">Oui, le rechercher</label>
+              <label class="flex items-center gap-2"><input type="radio" name="studentExists" [checked]="studentExists() === false" [disabled]="!canCreateStudent()" (change)="answer(false)">Non, créer son dossier</label>
+            </div>
+            @if (!canCreateStudent()) { <p class="form-hint mt-2">Votre compte ne permet pas de créer un élève.</p> }
+          </fieldset>
+        }
+        @if (!currentForm.studentCreationAllowed || studentExists()) {
+          <app-student-autocomplete class="md:col-span-2 md:max-w-md" [establishmentId]="establishmentId()" [required]="true" (selected)="selectStudent($event)" />
+        }
+      }
+    </div>
+
+    @if (form()?.studentCreationAllowed && !student() && studentExists() === false) {
+      <app-student-form [establishmentId]="establishmentId()" submitLabel="Créer l’élève et continuer" (created)="selectStudent($event)" (canceled)="studentExists.set(null)" />
+    }
+
+    @if (loading()) { <p class="state-loading" aria-live="polite">Chargement du formulaire…</p> }
+    @if (loadError()) { <div class="state-error" role="alert"><p>{{ loadError() }}</p><button class="state-retry" type="button" (click)="reload()">Réessayer</button></div> }
+
+    @if (enrollment(); as created) {
+      <div class="mx-5 mb-4 rounded-lg border border-success-line bg-success-soft px-4 py-3 text-sm text-success sm:mx-6" role="status">
+        <p class="font-semibold">Inscription enregistrée.</p>
+        @for (payment of created.payments; track payment.id) {
+          <div class="mt-2 flex flex-wrap items-center justify-between gap-3"><span>Reçu {{ payment.receiptNumber }} · {{ money(payment.amount, payment.currency) }}</span>
+            <app-payment-receipt-download [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [paymentId]="payment.id" [receiptNumber]="payment.receiptNumber" /></div>
+        }
+      </div>
+    }
+    @if (result(); as done) {
+      <div class="mx-5 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-success-line bg-success-soft px-4 py-3 text-sm text-success sm:mx-6" role="status">
+        <p><span class="font-semibold">Reçu {{ done.payment.receiptNumber }}</span> · {{ money(done.payment.amount, done.payment.currency) }} encaissés · solde {{ money(done.balance, done.payment.currency) }}</p>
+        <app-payment-receipt-download [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [paymentId]="done.payment.id" [receiptNumber]="done.payment.receiptNumber" />
+      </div>
+    }
+
+    @if (student() && form(); as currentForm) {
+      @if (currentForm.nextStep === 'ENROLL_STUDENT') {
+        <div class="border-t border-line-soft px-5 py-5 text-sm sm:px-6">
+          <p class="text-ink-2">Cet élève n’est pas encore inscrit pour cette année. L’inscription vérifie ses tuteurs, l’affecte à une classe et encaisse les frais requis.</p>
+          @if (canEnroll()) { <button class="btn btn-primary mt-4" type="button" aria-haspopup="dialog" [disabled]="loading()" (click)="startEnrollment()">Inscrire cet élève</button> }
+          @else { <p class="form-hint mt-2">Votre compte ne permet pas d’inscrire un élève.</p> }
+          @if (error()) { <p class="form-error mt-3" role="alert">{{ error() }}</p> }
+        </div>
+      } @else {
+        <form class="form-grid border-t border-line-soft" (ngSubmit)="submit()" [attr.aria-busy]="saving()">
+          @if (!currentForm.enrollmentId && classes().length) {
+            <label class="form-field form-field-wide">
+              <span class="form-label">Classe envisagée</span>
+              <select class="form-control md:max-w-md" name="collectionClass" [ngModel]="schoolClassId()" (ngModelChange)="selectClass($event)" [disabled]="saving()">
+                <option value="">Non précisée</option>
+                @for (item of classes(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+              </select>
+              <span class="form-hint">Elle permet de retrouver les frais et le modèle propres à cette classe.</span>
+            </label>
+          }
+
+          @if (currentForm.options.length || canCreateOtherFee()) {
+            <label class="form-field form-field-wide">
+              <span class="form-label is-required">Frais à encaisser</span>
+              <select class="form-control md:max-w-md" name="collectionFee" required [ngModel]="choice()" (ngModelChange)="selectFee($event)" [disabled]="saving()">
+                <option value="" disabled>Choisir un frais</option>
+                @for (item of currentForm.options; track item.feeId) {
+                  <option [value]="item.feeId" [disabled]="item.balance === 0">{{ item.name }}{{ item.balance === 0 ? ' · soldé' : item.balance === null ? '' : ' · reste ' + money(item.balance, item.currency) }}</option>
+                }
+                @if (canCreateOtherFee()) { <option [value]="customFee">Nouveau paiement (tenue, APE…)</option> }
+              </select>
+            </label>
+          } @else {
+            <p class="form-hint form-field-wide">Aucun frais de ce type n’est défini pour cet élève. Créez-le dans l’onglet « Frais ».</p>
+          }
+
+          @if (isCustom()) {
+            <label class="form-field form-field-wide">
+              <span class="form-label is-required">Objet du paiement</span>
+              <input class="form-control" name="otherDescription" required maxlength="500" placeholder="Ex. Achat de tenue, cotisation APE" [ngModel]="otherDescription()" (ngModelChange)="otherDescription.set($event)" [disabled]="saving()">
+            </label>
+            <label class="form-field">
+              <span class="form-label is-required">Montant du frais</span>
+              <input class="form-control" name="otherAmount" required type="number" min="0.01" step="0.01" [ngModel]="otherAmount()" (ngModelChange)="setOtherAmount($event)" [disabled]="saving()">
+            </label>
+            <label class="form-field">
+              <span class="form-label is-required">Devise</span>
+              <select class="form-control" name="otherCurrency" [ngModel]="otherCurrency()" (ngModelChange)="otherCurrency.set($event)" [disabled]="saving()">
+                @for (item of currencyOptions; track item.code) { <option [value]="item.code">{{ item.code }} — {{ item.label }}</option> }
+              </select>
+            </label>
+          }
+
+          @if (option(); as selected) {
+            @if (selected.description) { <p class="form-hint form-field-wide">{{ selected.description }}</p> }
+            @if (!selected.chargeId && selected.allowedPlans.length > 1) {
+              <label class="form-field form-field-wide">
+                <span class="form-label is-required">Modèle de paiement</span>
+                <select class="form-control md:max-w-md" name="collectionPlan" required [ngModel]="selected.selectedPlanId ?? ''" (ngModelChange)="selectPlan($event)" [disabled]="saving() || loading()">
+                  <option value="" disabled>Choisir un modèle</option>
+                  @for (plan of selected.allowedPlans; track plan.id) { <option [value]="plan.id">{{ plan.name }}{{ plan.defaultPlan ? ' · par défaut' : '' }}</option> }
+                </select>
+              </label>
+            } @else if (selected.allowedPlans.length === 1) {
+              <p class="form-hint form-field-wide">Modèle de paiement : {{ selected.allowedPlans[0].name }}.</p>
+            }
+            <app-payment-order-status class="form-field-wide" [eligibility]="selected.paymentEligibility ?? undefined" />
+            @if (!selected.selectionRequired) {
+              <dl class="grid gap-3 rounded-lg border border-line bg-subtle p-4 text-sm sm:grid-cols-4 md:col-span-2">
+                <div><dt class="text-ink-4">Net à payer</dt><dd class="font-semibold text-ink">{{ money(selected.net ?? 0) }}</dd></div>
+                <div><dt class="text-ink-4">Déjà payé</dt><dd class="text-ink-2">{{ money(selected.paid) }}</dd></div>
+                <div><dt class="text-ink-4">Solde</dt><dd class="font-semibold text-warning">{{ money(payable()) }}</dd></div>
+                <div><dt class="text-ink-4">Attendu maintenant</dt><dd class="font-semibold text-ink">{{ money(expected()) }}</dd></div>
+              </dl>
+              @if (selected.installments.length > 1) {
+                <div class="overflow-x-auto md:col-span-2">
+                  <table class="min-w-full text-left text-sm">
+                    <caption class="pb-2 text-left font-semibold text-ink-2">Tranches restantes</caption>
+                    <thead class="table-head"><tr><th scope="col" class="p-3">Tranche</th><th scope="col" class="p-3">Échéance</th><th scope="col" class="p-3">Tolérance jusqu’au</th><th scope="col" class="p-3">Montant</th></tr></thead>
+                    <tbody class="divide-y divide-line-soft">
+                      @for (item of selected.installments; track item.order) {
+                        <tr><td class="p-3">{{ item.label }}</td><td class="p-3">{{ item.dueOn ? (item.dueOn | date:'dd/MM/yyyy') : 'Après l’acompte' }}</td><td class="p-3">{{ item.graceEndsOn && item.graceEndsOn !== item.dueOn ? (item.graceEndsOn | date:'dd/MM/yyyy') : '—' }}</td><td class="p-3">{{ money(item.amount) }}</td></tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+              @if (selected.discountProposal; as proposal) {
+                <label class="flex items-start gap-2 rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-700 md:col-span-2">
+                  <input class="mt-1" type="checkbox" name="applyDiscount" [ngModel]="applyDiscount()" (ngModelChange)="toggleDiscount($event)" [disabled]="saving() || (proposal.derogationRequired && !canDerogate())">
+                  <span><span class="font-semibold">Appliquer la remise « {{ proposal.label }} » : {{ money(proposal.amount) }}</span>
+                    @if (proposal.validUntil) { <span class="block">Valable jusqu’au {{ proposal.validUntil | date:'dd/MM/yyyy' }}.</span> }
+                    @if (proposal.derogationRequired) { <span class="block">{{ canDerogate() ? 'Elle exige une dérogation motivée.' : 'Elle exige une dérogation que votre compte ne permet pas d’accorder.' }}</span> }</span>
+                </label>
+              }
+            }
+          }
+
+          @if (isCustom() || (option() && !option()!.selectionRequired)) {
+            <label class="form-field">
+              <span class="form-label is-required">Montant reçu</span>
+              <input class="form-control" name="collectionAmount" required type="number" min="0.01" step="0.01" [ngModel]="amount()" (ngModelChange)="amount.set($event)" [disabled]="saving()">
+              @if (refused()) { <span class="form-error">Ce modèle n’accepte pas un versement inférieur à {{ money(expected()) }}.</span> }
+              @else if (belowExpected() && !needsDerogation()) { <span class="form-hint">Versement partiel accepté : {{ money(expected()) }} étaient attendus.</span> }
+            </label>
+            <label class="form-field">
+              <span class="form-label is-required">Moyen de paiement</span>
+              <select class="form-control" name="collectionMethod" required [ngModel]="method()" (ngModelChange)="method.set($event)" [disabled]="saving()">
+                <option value="" disabled>Choisir un moyen</option>
+                @for (item of paymentMethods(); track item.code) { <option [value]="item.code">{{ item.name }}</option> }
+              </select>
+              @if (!paymentMethods().length) { <span class="form-error">Configurez au moins un moyen de paiement avant l’encaissement.</span> }
+            </label>
+            @if (needsDerogation()) {
+              @if (canDerogate()) {
+                <label class="form-field form-field-wide">
+                  <span class="form-label is-required">Motif de la dérogation</span>
+                  <textarea class="form-control min-h-20" name="derogationReason" required maxlength="1000" rows="3" [ngModel]="derogationReason()" (ngModelChange)="derogationReason.set($event)" [disabled]="saving()"></textarea>
+                  <span class="form-hint">Le motif, votre compte et la date sont conservés dans l’historique de l’échéancier.</span>
+                </label>
+              } @else {
+                <p class="form-error form-field-wide" role="alert">Une dérogation est nécessaire et votre compte ne permet pas de l’accorder. Encaissez au moins {{ money(expected()) }} ou adressez-vous à une personne habilitée.</p>
+              }
+            }
+            <app-other-payment-description class="form-field-wide" [method]="method()" [(description)]="methodDescription" [disabled]="saving()" />
+            <label class="form-field form-field-wide">
+              <span class="form-label">Référence (facultative)</span>
+              <input class="form-control md:max-w-md" name="collectionReference" maxlength="120" [ngModel]="reference()" (ngModelChange)="reference.set($event)" [disabled]="saving()">
+            </label>
+            @if (error()) { <p class="form-error form-field-wide" role="alert">{{ error() }}</p> }
+            <div class="form-actions">
+              <button class="btn btn-primary" type="submit" [disabled]="saving() || loading() || refused() || (needsDerogation() && !canDerogate()) || !paymentMethods().length || !!option()?.paymentEligibility?.blocked">{{ saving() ? 'Enregistrement…' : 'Encaisser' }}</button>
+            </div>
+          }
+        </form>
+      }
+    }
+  }
+</section>
+
+@if (journeyOpen()) {
+  <app-dialog title="Inscrire un élève" size="extra-wide" [busy]="journey()?.saving() ?? false" (dismiss)="journey()?.saveAndClose()">
+    <app-enrollment-journey [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [students]="journeyStudents()" [classes]="classes()" [enrollments]="enrollments()" [initialStudentId]="student()?.id ?? ''" (created)="onEnrolled($event)" (studentSaved)="onJourneyStudent($event)" (closed)="journeyOpen.set(false)" />
+  </app-dialog>
+}

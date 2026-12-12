@@ -7,12 +7,23 @@
 
 
   <nav class="flex flex-wrap gap-1 border-b border-line" aria-label="Rubriques financières">
+    @if (canView('collections')) { <button class="border-b-2 px-3 py-2 text-sm font-semibold" type="button" (click)="selectView('collections')" [class.border-brand-700]="activeView() === 'collections'" [class.text-brand-700]="activeView() === 'collections'" [class.border-transparent]="activeView() !== 'collections'" [class.text-ink-4]="activeView() !== 'collections'" [attr.aria-pressed]="activeView() === 'collections'">Encaissement</button> }
     @if (canView('fees')) { <button class="border-b-2 px-3 py-2 text-sm font-semibold" type="button" (click)="selectView('fees')" [class.border-brand-700]="activeView() === 'fees'" [class.text-brand-700]="activeView() === 'fees'" [class.border-transparent]="activeView() !== 'fees'" [class.text-ink-4]="activeView() !== 'fees'" [attr.aria-pressed]="activeView() === 'fees'">Frais</button> }
+    @if (canView('models')) { <button class="border-b-2 px-3 py-2 text-sm font-semibold" type="button" (click)="selectView('models')" [class.border-brand-700]="activeView() === 'models'" [class.text-brand-700]="activeView() === 'models'" [class.border-transparent]="activeView() !== 'models'" [class.text-ink-4]="activeView() !== 'models'" [attr.aria-pressed]="activeView() === 'models'">Modèles de paiement</button> }
     @if (canView('history')) { <button class="border-b-2 px-3 py-2 text-sm font-semibold" type="button" (click)="selectView('history')" [class.border-brand-700]="activeView() === 'history'" [class.text-brand-700]="activeView() === 'history'" [class.border-transparent]="activeView() !== 'history'" [class.text-ink-4]="activeView() !== 'history'" [attr.aria-pressed]="activeView() === 'history'">Historique</button> }
     @if (canView('settings')) { <button class="border-b-2 px-3 py-2 text-sm font-semibold" type="button" (click)="selectView('settings')" [class.border-brand-700]="activeView() === 'settings'" [class.text-brand-700]="activeView() === 'settings'" [class.border-transparent]="activeView() !== 'settings'" [class.text-ink-4]="activeView() !== 'settings'" [attr.aria-pressed]="activeView() === 'settings'">Configuration</button> }
     @if (canView('installments')) { <button class="border-b-2 px-3 py-2 text-sm font-semibold" type="button" (click)="selectView('installments')" [class.border-brand-700]="activeView() === 'installments'" [class.text-brand-700]="activeView() === 'installments'" [class.border-transparent]="activeView() !== 'installments'" [attr.aria-pressed]="activeView() === 'installments'">Échéances</button> }
   </nav>
 
+  @if (activeView() === 'collections' && canView('collections')) {
+    <app-fee-collection [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [classes]="availableClasses()" [students]="students()" [feeTypes]="feeTypes()" [paymentMethods]="paymentMethods()" (collected)="onCollected()" />
+    @if (access.hasPermission('can_tuition_outstanding_read', establishmentId())) {
+      <app-outstanding-charges [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" />
+    }
+  }
+  @if (activeView() === 'models' && canView('models')) {
+    <app-payment-plan-manager [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [classes]="availableClasses()" [students]="students()" [feeTypes]="feeTypes()" [fees]="fees()" />
+  }
   @if (activeView() === 'installments' && canView('installments')) {
     <app-payment-schedule-workspace [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [students]="students()" [classes]="classes()" [feeTypes]="feeTypes()" [paymentMethods]="paymentMethods()" [initialStudentId]="initialStudentId()" />
   }
@@ -185,10 +196,10 @@
         <h3 id="fee-create-title" class="text-sm font-semibold text-ink-2">Définir un frais scolaire</h3>
         <p class="mt-1 text-xs text-ink-4">Définissez le tarif et les élèves concernés, organisez le règlement, puis vérifiez le total et le calendrier des versements.</p>
       </div>
-      <button *appPermission="{all: ['can_tuition_create', 'can_tuition_fee_type_read']}" class="btn btn-primary" type="button" (click)="feeWizardOpen.set(true)"><svg lucidePlus [size]="16" aria-hidden="true"></svg>Nouveau frais</button>
+      <button *appPermission="{all: ['can_tuition_create', 'can_tuition_fee_type_read']}" class="btn btn-primary" type="button" (click)="openFeeWizard()"><svg lucidePlus [size]="16" aria-hidden="true"></svg>Nouveau frais</button>
     </div>
     @if (feeWizardOpen()) {
-      <app-tuition-fee-wizard [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [academicYearStartsOn]="academicYearStartsOn()" [academicYearEndsOn]="academicYearEndsOn()" [classes]="availableClasses()" [students]="students()" [feeTypes]="feeTypes()" (created)="onFeeCreated($event)" (feeTypeCreated)="onFeeTypeCreated($event)" (closed)="feeWizardOpen.set(false)" />
+      <app-tuition-fee-wizard [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [academicYearStartsOn]="academicYearStartsOn()" [academicYearEndsOn]="academicYearEndsOn()" [classes]="availableClasses()" [students]="students()" [feeTypes]="feeTypes()" [paymentPlans]="paymentPlans()" (created)="onFeeCreated($event)" (feeTypeCreated)="onFeeTypeCreated($event)" (closed)="feeWizardOpen.set(false)" />
     }
   </section>
 
@@ -208,7 +219,7 @@
           <tbody class="divide-y divide-line-soft">
             @for (fee of fees(); track fee.id) {
               <tr>
-                <td class="px-3 py-3 font-medium text-ink-2">{{ fee.name }}</td>
+                <td class="px-3 py-3 font-medium text-ink-2">{{ fee.name }}@if (fee.description && fee.description !== fee.name) { <span class="block text-xs font-normal text-ink-4">{{ fee.description }}</span> }</td>
                 <td class="px-3 py-3 text-ink-3">{{ fee.feeTypeName }} <span class="font-mono text-xs text-ink-4">{{ fee.feeTypeCode }}</span></td>
                 <td class="px-3 py-3 text-ink-4">{{ scopeLabel(fee) }}</td>
                 <td class="whitespace-nowrap px-3 py-3 text-ink-2">{{ formatAmount(fee.amount, fee.currency) }}</td>

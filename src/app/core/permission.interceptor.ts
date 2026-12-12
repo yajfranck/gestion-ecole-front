@@ -29,6 +29,10 @@ export function requestPermissions(method: string, path: string, body: unknown):
     return value['approveDeferral'] === true || value['overrideMinimum'] === true || (typeof value['discountAmount'] === 'number' && value['discountAmount'] !== 0);
   })) permissions.push('can_payment_schedule_override');
   if (path.endsWith('/payment-batches') && Array.isArray(request['allocations']) && request['allocations'].length) permissions.push('can_payment_allocate');
+  if (path.endsWith('/fee-collections/form')) permissions.push('can_tuition_read');
+  // « Autres » crée un frais individuel : encaisser ne suffit pas à facturer.
+  if (path.endsWith('/fee-collections') && request['otherFee'] != null) permissions.push('can_tuition_create');
+  if (rule.permission === 'can_payment_record' && request['derogationReason'] != null) permissions.push('can_payment_schedule_override');
   if (rule.permission === 'can_payment_schedule_update' && ['DISCOUNT', 'WAIVE', 'CANCEL'].includes(String(request['kind']))) permissions.push('can_payment_schedule_override');
   if (rule.permission === 'can_enrollment_cancel') permissions.push('can_payment_schedule_override');
   // Import CSV : création de l'élève, inscription et lien tuteur sont exigés ensemble par le backend.

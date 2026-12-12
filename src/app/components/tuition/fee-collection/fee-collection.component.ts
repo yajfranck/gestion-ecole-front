@@ -1,0 +1,305 @@
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { FEATURE_PERMISSIONS } from '../../../core/feature-permissions';
+import { WorkspaceAccessService } from '../../../core/workspace-access.service';
+import type { Enrollment, EnrollmentCreation } from '../../../models/enrollment/enrollment.model';
+import type { SchoolClass } from '../../../models/school-class/school-class.model';
+import type { Student } from '../../../models/student/student.model';
+import type { CollectFeeRequest, CollectionOption, FeeCollectionForm, FeeCollectionResult } from '../../../models/tuition/fee-collection.model';
+import type { TuitionFeeType, TuitionPaymentMethod } from '../../../models/tuition/tuition.model';
+import { EnrollmentService } from '../../../service/enrollment-service/enrollment.service';
+import { FeeCollectionService } from '../../../service/fee-collection-service/fee-collection.service';
+import { ToastService } from '../../../service/toast-service/toast.service';
+import { apiError } from '../../../shared/api-error';
+import { DialogComponent } from '../../../shared/dialog/dialog.component';
+import { defaultPaymentMethod, paymentDescriptionError } from '../../../shared/payment-description';
+import { PaymentOperation } from '../../../shared/payment-operation';
+import { paymentRuleCode } from '../../../shared/payment-rule-error';
+import { StudentAutocompleteComponent } from '../../../shared/student-autocomplete/student-autocomplete.component';
+import { CURRENCY_OPTIONS, formatMoney, validTuitionAmount } from '../../../shared/tuition';
+import { EnrollmentJourneyComponent } from '../../enrollment/enrollment-journey/enrollment-journey.component';
+import { StudentFormComponent } from '../../student/student-form/student-form.component';
+import { OtherPaymentDescriptionComponent } from '../other-payment-description/other-payment-description.component';
+import { PaymentOrderStatusComponent } from '../payment-order-status/payment-order-status.component';
+import { PaymentReceiptDownloadComponent } from '../payment-receipt-download/payment-receipt-download.component';
+
+/** Frais « Autres » saisi au moment de l'encaissement, absent du catalogue. */
+const CUSTOM_FEE = 'custom';
+
+/** Encaissement de tout type de frais : le formulaire suit le type choisi et son modèle de paiement. */
+@Component({
+  selector: 'app-fee-collection',
+  imports: [DatePipe, FormsModule, RouterLink, DialogComponent, EnrollmentJourneyComponent, OtherPaymentDescriptionComponent, PaymentOrderStatusComponent,
+    PaymentReceiptDownloadComponent, StudentAutocompleteComponent, StudentFormComponent],
+  templateUrl: './fee-collection.component.html',
+  styleUrl: './fee-collection.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class FeeCollectionComponent {
+  private readonly api = inject(FeeCollectionService);
+  private readonly enrollmentApi = inject(EnrollmentService);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly operation = new PaymentOperation();
+  protected readonly access = inject(WorkspaceAccessService);
+
+  readonly establishmentId = input.required<string>();
+  readonly academicYearId = input.required<string>();
+  readonly classes = input<SchoolClass[]>([]);
+  readonly students = input<Student[]>([]);
+  readonly feeTypes = input<TuitionFeeType[]>([]);
+  readonly paymentMethods = input<TuitionPaymentMethod[]>([]);
+  /** Un versement ou une inscription a modifié les soldes de l'année. */
+  readonly collected = output<void>();
+
+  protected readonly customFee = CUSTOM_FEE;
+  protected readonly currencyOptions = CURRENCY_OPTIONS;
+  protected readonly enrollmentsPermission = FEATURE_PERMISSIONS.enrollments;
+  protected readonly journey = viewChild(EnrollmentJourneyComponent);
+
+  protected readonly feeTypeId = signal('');
+  protected readonly form = signal<FeeCollectionForm | null>(null);
+  protected readonly loading = signal(false);
+  protected readonly loadError = signal<string | null>(null);
+  protected readonly student = signal<Student | null>(null);
+  /** Réponse à « L'élève a-t-il déjà un dossier ? », posée pour la préinscription et l'inscription. */
+  protected readonly studentExists = signal<boolean | null>(null);
+  protected readonly schoolClassId = signal('');
+  protected readonly choice = signal('');
+  protected readonly amount = signal<number | null>(null);
+  protected readonly method = signal('');
+  protected readonly reference = signal('');
+  protected readonly methodDescription = signal('');
+  protected readonly applyDiscount = signal(false);
+  protected readonly derogationReason = signal('');
+  /** Le serveur a exigé une dérogation que les montants affichés ne laissaient pas prévoir. */
+  protected readonly derogationAsked = signal(false);
+  protected readonly otherDescription = signal('');
+  protected readonly otherAmount = signal<number | null>(null);
+  protected readonly otherCurrency = signal<string>(CURRENCY_OPTIONS[0].code);
+  protected readonly saving = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly result = signal<FeeCollectionResult | null>(null);
+  protected readonly journeyOpen = signal(false);
+  protected readonly enrollments = signal<Enrollment[]>([]);
+  protected readonly enrollment = signal<EnrollmentCreation | null>(null);
+  private request?: Subscription;
+
+  protected readonly canCollect = computed(() => this.access.hasAllPermissions(
+    ['can_payment_record', 'can_tuition_read', 'can_tuition_fee_type_read', 'can_student_read'], this.establishmentId()));
+  protected readonly canCreateStudent = computed(() => this.access.hasPermission('can_student_create', this.establishmentId()));
+  protected readonly canEnroll = computed(() => this.access.hasAllPermissions(['can_enrollment_create', 'can_student_read', 'can_school_class_read'], this.establishmentId()));
+  protected readonly canDerogate = computed(() => this.access.hasPermission('can_payment_schedule_override', this.establishmentId()));
+  protected readonly canCreateOtherFee = computed(() => !!this.form()?.customFeeAllowed && this.access.hasPermission('can_tuition_create', this.establishmentId()));
+  protected readonly journeyStudents = computed(() => {
+    const current = this.student();
+    return current ? [current, ...this.students().filter(student => student.id !== current.id)] : this.students();
+  });
+  protected readonly isCustom = computed(() => this.choice() === CUSTOM_FEE);
+  protected readonly option = computed<CollectionOption | null>(() => this.form()?.options.find(option => option.feeId === this.choice()) ?? null);
+  protected readonly currency = computed(() => this.isCustom() ? this.otherCurrency() : this.option()?.currency ?? CURRENCY_OPTIONS[0].code);
+  private readonly discount = computed(() => this.applyDiscount() ? this.option()?.discountProposal?.amount ?? 0 : 0);
+  /** Montant maximal encaissable, remise choisie déduite. */
+  protected readonly payable = computed(() => this.isCustom() ? Number(this.otherAmount() ?? 0) : Math.max(0, cents((this.option()?.balance ?? 0) - this.discount())));
+  protected readonly expected = computed(() => this.isCustom() ? this.payable() : Math.min(this.payable(), this.option()?.expectedAmount ?? 0));
+  protected readonly belowExpected = computed(() => {
+    const amount = Number(this.amount() ?? 0);
+    return !this.isCustom() && amount > 0 && amount < this.expected();
+  });
+  protected readonly refused = computed(() => this.belowExpected() && this.option()?.partialPaymentPolicy === 'REFUSED');
+  protected readonly needsDerogation = computed(() => this.derogationAsked()
+    || (this.belowExpected() && this.option()?.partialPaymentPolicy === 'DEROGATION_REQUIRED')
+    || (this.applyDiscount() && !!this.option()?.discountProposal?.derogationRequired));
+
+  constructor() {
+    this.toast.connect(this.error, 'error');
+    effect(() => {
+      this.establishmentId(); this.academicYearId();
+      untracked(() => this.reset());
+    });
+    effect(() => {
+      const first = defaultPaymentMethod(this.paymentMethods());
+      untracked(() => { if (!this.method()) this.method.set(first); });
+    });
+  }
+
+  protected selectType(id: string): void {
+    this.feeTypeId.set(id);
+    this.studentExists.set(null);
+    this.schoolClassId.set('');
+    this.result.set(null); this.enrollment.set(null);
+    this.load();
+  }
+
+  protected answer(exists: boolean): void {
+    this.studentExists.set(exists);
+  }
+
+  protected selectStudent(student: Student): void {
+    this.student.set(student);
+    this.result.set(null); this.enrollment.set(null);
+    this.load();
+  }
+
+  protected changeStudent(): void {
+    this.student.set(null);
+    this.studentExists.set(null);
+    this.schoolClassId.set('');
+    this.result.set(null); this.enrollment.set(null);
+    this.load();
+  }
+
+  protected selectClass(id: string): void {
+    this.schoolClassId.set(id);
+    this.load();
+  }
+
+  protected selectPlan(id: string): void {
+    this.load(id);
+  }
+
+  protected selectFee(id: string): void {
+    this.choice.set(id);
+    this.applyDiscount.set(false);
+    this.derogationAsked.set(false); this.derogationReason.set('');
+    this.error.set(null);
+    this.amount.set(id === CUSTOM_FEE ? this.otherAmount() : this.expected() || null);
+  }
+
+  protected setOtherAmount(amount: number | null): void {
+    // Par défaut, un achat divers se règle en totalité.
+    if (this.amount() === this.otherAmount()) this.amount.set(amount);
+    this.otherAmount.set(amount);
+  }
+
+  protected toggleDiscount(apply: boolean): void {
+    const untouched = this.amount() === this.expected();
+    this.applyDiscount.set(apply);
+    if (untouched || Number(this.amount()) > this.payable()) this.amount.set(this.expected() || null);
+  }
+
+  protected reload(): void { this.load(this.option()?.selectedPlanId ?? undefined); }
+
+  private load(paymentPlanId?: string): void {
+    this.request?.unsubscribe();
+    this.loadError.set(null); this.error.set(null);
+    const feeTypeId = this.feeTypeId();
+    if (!feeTypeId || !this.canCollect()) { this.form.set(null); this.loading.set(false); return; }
+    const previousChoice = this.choice();
+    this.loading.set(true);
+    this.request = this.api.form(this.establishmentId(), this.academicYearId(), {
+      feeTypeId, studentId: this.student()?.id, schoolClassId: this.schoolClassId() || undefined, paymentPlanId
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: form => {
+        this.form.set(form);
+        this.loading.set(false);
+        const open = form.options.filter(option => option.balance !== 0);
+        const kept = form.options.find(option => option.feeId === previousChoice && option.balance !== 0);
+        this.selectFee(kept?.feeId ?? (open.length === 1 && !this.canCreateOtherFee() ? open[0].feeId : open.length === 0 && this.canCreateOtherFee() ? CUSTOM_FEE : ''));
+      },
+      error: (error: unknown) => { this.form.set(null); this.loadError.set(apiError(error)); this.loading.set(false); }
+    });
+  }
+
+  protected submit(): void {
+    const student = this.student(), form = this.form(), option = this.option();
+    if (this.saving() || !student || !form || !this.canCollect() || (!option && !this.isCustom())) return;
+    if (option?.paymentEligibility?.blocked || option?.selectionRequired) return;
+    const problem = this.validate();
+    if (problem) { this.error.set(problem); return; }
+    const reference = this.reference().trim();
+    const request: CollectFeeRequest = {
+      studentId: student.id, feeTypeId: form.feeTypeId,
+      ...(option ? { feeId: option.feeId } : { otherFee: { description: this.otherDescription().trim(), amount: Number(this.otherAmount()), currency: this.otherCurrency() } }),
+      ...(option && !form.enrollmentId && form.schoolClassId ? { schoolClassId: form.schoolClassId } : {}),
+      // Une créance déjà ouverte garde son modèle d'origine.
+      ...(option && !option.chargeId && option.selectedPlanId ? { paymentPlanId: option.selectedPlanId } : {}),
+      amount: Number(this.amount()), paymentMethodCode: this.method(),
+      ...(reference ? { reference } : {}),
+      ...(this.method() === 'OTHER' ? { description: this.methodDescription().trim() } : {}),
+      ...(this.applyDiscount() ? { applyProposedDiscount: true } : {}),
+      ...(this.needsDerogation() ? { derogationReason: this.derogationReason().trim() } : {})
+    };
+    this.saving.set(true); this.error.set(null);
+    this.api.collect(this.establishmentId(), this.academicYearId(), request, this.operation.forRequest(request)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: result => {
+        this.operation.complete();
+        this.saving.set(false);
+        this.result.set(result);
+        this.resetPayment();
+        this.toast.success(`Paiement enregistré. Reçu ${result.payment.receiptNumber}.`);
+        this.collected.emit();
+        this.load();
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        const code = paymentRuleCode(error);
+        if (code === 'PAYMENT_DEROGATION_REQUIRED' || code === 'DISCOUNT_DEROGATION_REQUIRED') this.derogationAsked.set(true);
+        this.error.set(apiError(error));
+      }
+    });
+  }
+
+  private validate(): string | null {
+    if (this.isCustom()) {
+      const description = this.otherDescription().trim();
+      if (!description || description.length > 500) return 'Décrivez l’objet du paiement (tenue, APE…) en 500 caractères maximum.';
+      if (!validTuitionAmount(Number(this.otherAmount()))) return 'Saisissez le montant du frais, positif et avec deux décimales au plus.';
+    }
+    const amount = Number(this.amount());
+    if (!validTuitionAmount(amount)) return 'Saisissez un montant reçu positif, avec deux décimales au plus.';
+    if (amount > this.payable()) return `Le montant reçu ne peut pas dépasser le solde de ${this.money(this.payable())}.`;
+    if (this.refused()) return `Le modèle de paiement n’accepte pas un versement inférieur à ${this.money(this.expected())}.`;
+    if (this.needsDerogation()) {
+      if (!this.canDerogate()) return 'Cette opération exige une dérogation que votre compte ne permet pas d’accorder.';
+      if (!this.derogationReason().trim()) return 'Renseignez le motif de la dérogation.';
+    }
+    if (!this.method()) return 'Choisissez un moyen de paiement.';
+    return paymentDescriptionError(this.method(), this.methodDescription());
+  }
+
+  protected startEnrollment(): void {
+    if (!this.canEnroll() || !this.student()) return;
+    if (!this.access.hasPermission('can_enrollment_read', this.establishmentId())) { this.enrollments.set([]); this.journeyOpen.set(true); return; }
+    // Les inscriptions existantes servent à afficher les places restantes par salle.
+    this.loading.set(true);
+    this.enrollmentApi.getEnrollments(this.establishmentId(), this.academicYearId()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: enrollments => { this.enrollments.set(enrollments); this.loading.set(false); this.journeyOpen.set(true); },
+      error: (error: unknown) => { this.loading.set(false); this.error.set(apiError(error)); }
+    });
+  }
+
+  protected onEnrolled(enrollment: EnrollmentCreation): void {
+    this.journeyOpen.set(false);
+    this.enrollment.set(enrollment);
+    this.toast.success('L’inscription et ses règlements ont été enregistrés.');
+    this.collected.emit();
+    this.load();
+  }
+
+  protected onJourneyStudent(student: Student): void {
+    if (this.student()?.id === student.id) this.student.set(student);
+  }
+
+  protected money(amount: number, currency = this.currency()): string { return formatMoney(amount, currency); }
+
+  private resetPayment(): void {
+    this.reference.set(''); this.methodDescription.set('');
+    this.otherDescription.set(''); this.otherAmount.set(null); this.amount.set(null); this.choice.set('');
+  }
+
+  private reset(): void {
+    this.request?.unsubscribe();
+    this.operation.complete();
+    this.resetPayment();
+    this.feeTypeId.set(''); this.student.set(null); this.studentExists.set(null); this.schoolClassId.set('');
+    this.form.set(null); this.result.set(null); this.enrollment.set(null); this.journeyOpen.set(false);
+    this.loading.set(false); this.loadError.set(null); this.error.set(null);
+  }
+}
+
+function cents(value: number): number { return Math.round(value * 100) / 100; }

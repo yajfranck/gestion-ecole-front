@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { EMPTY, expand, Observable, reduce } from 'rxjs';
+import { EMPTY, expand, map, Observable, reduce } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Page } from '../../models/page/page.model';
 import { Student } from '../../models/student/student.model';
@@ -24,6 +24,12 @@ export class StudentService {
       expand(result => result.last ? EMPTY : this.getStudents(establishmentId, result.page + 1, MAX_PAGE_SIZE)),
       reduce((all, result) => [...all, ...result.content], [] as Student[])
     );
+  }
+
+  /** Recherche par nom, prénom ou numéro, effectuée par le serveur. */
+  searchStudents(establishmentId: string, search: string, size = 10): Observable<Student[]> {
+    return this.http.get<Page<Student>>(`${this.apiUrl}/establishments/${establishmentId}/students`,
+      { params: new HttpParams().set('search', search).set('page', 0).set('size', size) }).pipe(map(result => result.content));
   }
 
   createStudent(

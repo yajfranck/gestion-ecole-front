@@ -43,12 +43,14 @@ assert rows and all(row['path'].startswith('/') for row in rows)
 assert len({(r['method'], r['path']) for r in rows}) == len(rows), 'Endpoints en doublon'
 # Expressions `and` traduites explicitement dans requestPermissions (permission.interceptor.ts).
 COMPOSED_PERMISSIONS = ('can_enrollment_cancel', 'can_student_import', 'can_student_report_read')
+# Même traduction, lorsque la permission principale sert aussi seule sur d'autres routes.
+COMPOSED_PATHS = ('/fee-collections/form',)
 entries = []
 for row in rows:
     permissions = re.findall(r"hasAuthority\('(can_\w+)'\)", row['expression'])
     if not permissions:
         continue
-    assert len(permissions) == 1 or '#request.' in row['expression'] or '#r.' in row['expression'] or permissions[0] in COMPOSED_PERMISSIONS, 'Expression composée à traduire explicitement'
+    assert len(permissions) == 1 or '#request.' in row['expression'] or '#r.' in row['expression'] or permissions[0] in COMPOSED_PERMISSIONS or row['path'].endswith(COMPOSED_PATHS), 'Expression composée à traduire explicitement'
     entries.append(f"  [{json.dumps(row['method'])}, {json.dumps(row['path'])}, {json.dumps(permissions[0])}],")
 catalog = """// Source : annotations @PreAuthorize des controllers Spring Boot.
 // Actualisation : python3 scripts/audit-permissions.py --backend /chemin/backend --write

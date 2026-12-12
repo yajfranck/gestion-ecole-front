@@ -88,4 +88,18 @@ describe('OutstandingChargesComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Aucun solde impayé');
     http.verify();
   });
+
+  it('demande un motif lorsque le modèle exige une dérogation', () => {
+    const { fixture, http } = mount(['can_tuition_read', 'can_tuition_outstanding_read', 'can_payment_record', 'can_payment_schedule_override']);
+    settle(http);
+    const component = fixture.componentInstance;
+    component['startPayment'](charge); component['paymentAmount'] = 20; component['recordPayment'](charge);
+    const url = (request: { url: string }) => request.url.endsWith('/charge-1/payments');
+    http.expectOne(url).flush({ code: 'PAYMENT_DEROGATION_REQUIRED', expectedAmount: 50, currency: 'XAF' }, { status: 409, statusText: 'Conflict' });
+    expect(component['derogationRequired']()).toBeTrue();
+    component['recordPayment'](charge);
+    expect(component['paymentError']()).toContain('motif');
+    component['derogationReason'] = 'Accord'; component['recordPayment'](charge);
+    expect(http.expectOne(url).request.body).toEqual({ amount: 20, paymentMethodCode: 'CASH', derogationReason: 'Accord' });
+  });
 });
