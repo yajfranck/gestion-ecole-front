@@ -309,4 +309,43 @@ describe('EnrollmentJourneyComponent', () => {
     expect(resumed.componentInstance['step']()).toBe(2); expect(resumed.nativeElement.querySelectorAll('app-guardian-form input[name^=guardianFirstName],app-guardian-form input[name^=guardianLastName],app-guardian-form input[name^=guardianEmail]').length).toBe(6);
     http.expectNone(() => true);
   });
+
+  it('n’active l’enregistrement de l’étape 3 qu’une fois la classe et la salle choisies', async () => {
+    const fixture = TestBed.createComponent(EnrollmentJourneyComponent);
+    fixture.componentRef.setInput('establishmentId', 'school');
+    fixture.componentRef.setInput('academicYearId', 'year');
+    fixture.componentRef.setInput('students', [student]);
+    fixture.componentRef.setInput('classes', [schoolClass]);
+    fixture.componentRef.setInput('initialStudentId', 'student');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    guardians([{ id: 'guardian', firstName: 'Grace', lastName: 'Hopper', email: 'grace@example.org' }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.componentInstance['navigate'](3);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const submit = () => [...fixture.nativeElement.querySelectorAll('footer button')].find((button: HTMLButtonElement) => button.textContent?.includes('Enregistrer et continuer')) as HTMLButtonElement;
+    expect(fixture.componentInstance['step']()).toBe(3);
+    expect(submit().disabled).withContext('aucune classe choisie').toBeTrue();
+
+    const classSelect = fixture.nativeElement.querySelector('select[name="enrollmentClassId"]') as HTMLSelectElement;
+    classSelect.value = 'class';
+    classSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    http.expectOne(`${base}/school-years/year/classes/class/classrooms`).flush([room, { ...room, id: 'room-b', name: 'Salle B' }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(submit().disabled).withContext('salle non choisie parmi deux').toBeTrue();
+
+    const roomSelect = fixture.nativeElement.querySelector('select[name="enrollmentClassroomId"]') as HTMLSelectElement;
+    roomSelect.value = [...roomSelect.options].find(option => option.textContent?.includes('Salle B'))!.value;
+    roomSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(submit().disabled).withContext('affectation complète').toBeFalse();
+    http.expectNone(() => true);
+  });
 });

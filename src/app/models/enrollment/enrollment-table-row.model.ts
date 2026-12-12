@@ -15,4 +15,5 @@ interface EnrollmentTableDetails {
 export type EnrollmentTableRow = EnrollmentTableDetails & (
   | { status: 'IN_PROGRESS'; draft: EnrollmentDraft; enrollment: null }
   | { status: 'COMPLETED'; draft: null; enrollment: Enrollment }
+  | { status: 'CANCELLED'; draft: null; enrollment: Enrollment }
 );

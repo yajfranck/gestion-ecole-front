@@ -76,13 +76,18 @@ export class EnrollmentWorkspaceComponent {
       updatedAt: draft.updatedAt
     }));
     if (this.access.hasPermission('can_enrollment_read', this.establishmentId())) {
-      rows.push(...this.enrollments().map(enrollment => ({
-        key: `enrollment-${enrollment.id}`, status: 'COMPLETED' as const, draft: null, enrollment,
-        studentName: this.studentNameFor(enrollment.studentId), studentId: enrollment.studentId,
-        schoolClassId: enrollment.schoolClassId, className: this.classNameFor(enrollment.schoolClassId), roomName: this.roomNameFor(enrollment),
-        progress: enrollment.paymentDecisionBy ? (enrollment.advanceAccepted ? 'Avance acceptée' : 'Règlement intégral ou sans frais') : 'Inscription antérieure · décision non renseignée',
-        updatedAt: enrollment.createdAt || null
-      })));
+      rows.push(...this.enrollments().map(enrollment => {
+        const cancelled = enrollment.status === 'CANCELLED';
+        return {
+          key: `enrollment-${enrollment.id}`, status: cancelled ? 'CANCELLED' as const : 'COMPLETED' as const, draft: null, enrollment,
+          studentName: this.studentNameFor(enrollment.studentId), studentId: enrollment.studentId,
+          schoolClassId: enrollment.schoolClassId, className: this.classNameFor(enrollment.schoolClassId), roomName: this.roomNameFor(enrollment),
+          progress: cancelled
+            ? `Inscription annulée${enrollment.cancellationReason ? ` · ${enrollment.cancellationReason}` : ''}`
+            : enrollment.paymentDecisionBy ? (enrollment.advanceAccepted ? 'Avance acceptée' : 'Règlement intégral ou sans frais') : 'Inscription antérieure · décision non renseignée',
+          updatedAt: (cancelled ? enrollment.cancelledAt || enrollment.createdAt : enrollment.createdAt) || null
+        };
+      }));
     }
     return rows.sort((left, right) => (Date.parse(right.updatedAt ?? '') || 0) - (Date.parse(left.updatedAt ?? '') || 0));
   });
@@ -180,19 +185,31 @@ export class EnrollmentWorkspaceComponent {
     return this.roomsByClass()[enrollment.schoolClassId]?.find((room) => room.id === enrollment.classroomId)?.name ?? 'Salle indisponible';
   }
 
+  // Une annulation libère la capacité côté serveur : la place ne doit plus être comptée ici.
   protected roomOccupancy(roomId: string, excludedEnrollmentId: string): number {
-    return this.enrollments().filter((item) => item.classroomId === roomId && item.id !== excludedEnrollmentId).length;
+    return this.enrollments().filter((item) => item.classroomId === roomId && item.id !== excludedEnrollmentId && item.status !== 'CANCELLED').length;
+  }
+
+  protected roomFull(room: Classroom, enrollment: Enrollment): boolean {
+    return this.roomOccupancy(room.id, enrollment.id) >= room.maxStudents;
   }
 
   protected startChangingRoom(enrollment: Enrollment): void {
-    if (!this.access.hasPermission('can_enrollment_update', this.establishmentId())) return;
-    this.changingId.set(enrollment.id); this.targetRoomId = enrollment.classroomId; this.actionError.set(null);
+    if (!this.access.hasPermission('can_enrollment_update', this.establishmentId()) || enrollment.status === 'CANCELLED') return;
+    // La salle actuelle peut avoir été désactivée : ne pas présélectionner une valeur absente du sélecteur.
+    const rooms = this.roomsByClass()[enrollment.schoolClassId] ?? [];
+    this.targetRoomId = rooms.some((room) => room.id === enrollment.classroomId) ? enrollment.classroomId : '';
+    this.changingId.set(enrollment.id); this.actionError.set(null);
   }
 
   protected changeRoom(enrollment: Enrollment): void {
-    if (this.moving() || !this.access.hasPermission('can_enrollment_update', this.establishmentId()) || !this.roomsByClass()[enrollment.schoolClassId]?.some((room) => room.id === this.targetRoomId)) return;
+    if (this.moving() || !this.access.hasPermission('can_enrollment_update', this.establishmentId()) || enrollment.status === 'CANCELLED') return;
     const targetRoom = this.roomsByClass()[enrollment.schoolClassId]?.find((room) => room.id === this.targetRoomId);
-    if (targetRoom && this.roomOccupancy(targetRoom.id, enrollment.id) >= targetRoom.maxStudents) {
+    if (!targetRoom) {
+      this.actionError.set('Choisissez une salle active de cette classe avant d’enregistrer.');
+      return;
+    }
+    if (this.roomOccupancy(targetRoom.id, enrollment.id) >= targetRoom.maxStudents) {
       this.actionError.set('La salle choisie a atteint sa capacité maximale. Choisissez une autre salle.');
       return;
     }

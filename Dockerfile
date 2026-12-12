@@ -34,7 +34,8 @@ server {
         return 200 "ok\n";
     }
 
-    location /api/ {
+    # « ^~ » : ce prefixe l'emporte sur les expressions regulieres de cache ci-dessous.
+    location ^~ /api/ {
         proxy_pass ${API_UPSTREAM};
         proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -42,11 +43,30 @@ server {
         client_max_body_size 20m;
     }
 
+    # Fichiers produits par le build : leur nom porte un hash de contenu, donc une
+    # version livree ne change jamais. Les anciennes restent en cache sans nuire,
+    # le nouvel index.html ne les reference plus.
+    location ~* "-[A-Za-z0-9]{8}\.(?:js|css|woff2?|png|jpe?g|svg|webp|avif)$" {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+    }
+
+    # Fichiers copies de public/ sans hash (favicon, images) : gardes en cache mais
+    # revalides a chaque chargement, sinon le navigateur applique sa propre
+    # heuristique de fraicheur et peut servir une version remplacee.
+    location ~* "\.(?:ico|png|jpe?g|svg|webp|avif|gif|woff2?|json|txt|webmanifest)$" {
+        add_header Cache-Control "no-cache" always;
+    }
+
+    # Le document HTML decide quelles versions des fichiers ci-dessus sont chargees :
+    # il ne doit jamais etre conserve. « always » couvre aussi les reponses d'erreur,
+    # et la regle est repetee sous location / car les routes Angular (/establishments/…)
+    # y sont servies par le repli try_files.
     location = /index.html {
-        add_header Cache-Control "no-store";
+        add_header Cache-Control "no-store" always;
     }
 
     location / {
+        add_header Cache-Control "no-store" always;
         try_files $uri $uri/ /index.html;
     }
 }

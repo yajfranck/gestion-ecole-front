@@ -1,9 +1,29 @@
-<div class="min-h-screen bg-canvas text-ink lg:flex">
-  <aside class="app-sidebar flex flex-col bg-brand-900 text-white lg:fixed lg:inset-y-0 lg:left-0 lg:w-[248px]">
-    <a class="brand flex w-fit items-center gap-3 px-5 pb-4 pt-5 text-white no-underline lg:px-6 lg:pb-5 lg:pt-6" routerLink="/establishments">
-      <span class="brand-mark grid size-9 shrink-0 place-items-center rounded-lg bg-chalk text-xs font-bold text-brand-900">GE</span>
-      <span class="text-sm font-semibold">Gestion École</span>
-    </a>
+<div class="min-h-screen bg-canvas text-ink lg:flex" (keydown.escape)="closeMenu()">
+  @if (menuOpen()) {
+    <div class="menu-overlay lg:hidden" aria-hidden="true" (click)="closeMenu()"></div>
+  }
+  <aside
+    id="app-sidebar"
+    class="app-sidebar flex flex-col bg-brand-900 text-white lg:fixed lg:inset-y-0 lg:left-0 lg:w-[248px]"
+    [class.is-open]="menuOpen()"
+  >
+    <div class="flex items-center justify-between gap-2">
+      <a class="brand flex w-fit items-center gap-3 px-5 pb-4 pt-5 text-white no-underline lg:px-6 lg:pb-5 lg:pt-6" routerLink="/establishments" (click)="closeMenu()">
+        <span class="brand-mark grid size-9 shrink-0 place-items-center rounded-lg bg-chalk text-xs font-bold text-brand-900">GE</span>
+        <span class="text-sm font-semibold">Gestion École</span>
+      </a>
+      <button
+        #menuCloseButton
+        class="menu-close mr-4 lg:hidden"
+        type="button"
+        aria-label="Fermer le menu"
+        (click)="closeMenu()"
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+    </div>
     @if (workspace(); as current) {
       <div class="workspace-context mx-4 mb-4 rounded-lg px-3 py-2.5 lg:mx-3">
         <p class="truncate text-sm font-medium text-white" [title]="current.establishmentName">{{ current.establishmentName }}</p>
@@ -11,7 +31,7 @@
       </div>
     }
 
-    <nav class="app-nav flex gap-4 overflow-x-auto px-4 pb-5 lg:flex-col lg:gap-5 lg:overflow-y-auto lg:overflow-x-hidden lg:px-3 lg:pb-4" aria-label="Navigation principale">
+    <nav class="app-nav flex flex-col gap-5 overflow-y-auto px-4 pb-5 lg:px-3 lg:pb-4" aria-label="Navigation principale" (click)="closeMenu()">
       <section class="nav-section shrink-0" aria-label="Navigation générale">
         <p class="nav-label">Espace de travail</p>
       <a
@@ -51,6 +71,19 @@
 
   <div class="min-w-0 flex-1 lg:ml-[248px]">
     <header class="relative z-40 flex min-h-16 items-center justify-between gap-3 border-b border-line bg-surface px-5 sm:px-8 lg:px-10">
+      <button
+        #menuToggleButton
+        class="menu-toggle btn btn-secondary min-h-10 shrink-0 px-3 lg:hidden"
+        type="button"
+        aria-controls="app-sidebar"
+        [attr.aria-expanded]="menuOpen()"
+        [attr.aria-label]="menuOpen() ? 'Fermer le menu' : 'Ouvrir le menu'"
+        (click)="toggleMenu()"
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
       <div class="min-w-0 flex-1">
         @if (workspace(); as current) {
           <app-establishment-nav [establishmentId]="current.establishmentId" />

@@ -62,17 +62,73 @@
   flex: 0 0 auto;
 }
 
+.menu-toggle svg,
+.menu-close svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+}
+
+.menu-close {
+  min-height: 2.5rem;
+  min-width: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  color: rgb(255 255 255 / 80%);
+}
+
+.menu-close:hover {
+  background: rgb(255 255 255 / 10%);
+  color: white;
+}
+
+.menu-close:focus-visible {
+  outline: 2px solid var(--color-chalk);
+  outline-offset: 2px;
+}
+
+/*
+ * Sous lg, la barre latérale devient un tiroir : affichée en colonne dans le flux,
+ * elle occupait un tiers de l'écran et imposait un défilement horizontal pour
+ * atteindre les dernières rubriques.
+ */
 @media (max-width: 1023px) {
   .app-sidebar {
-    position: relative;
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 60;
+    width: min(17.5rem, 85vw);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    visibility: hidden;
+    transform: translateX(-100%);
+    /* `visibility` bascule après le glissement à la fermeture, et sans délai à
+       l'ouverture : la retarder empêcherait de focaliser le tiroir à l'ouverture. */
+    transition: transform 200ms ease, visibility 0s linear 200ms;
   }
 
-  .app-nav {
-    padding-left: 1rem;
-    padding-right: 1rem;
+  .app-sidebar.is-open {
+    visibility: visible;
+    transform: none;
+    transition: transform 200ms ease, visibility 0s linear 0s;
   }
 
-  .nav-link.is-active {
-    box-shadow: inset 0 -2px var(--color-chalk);
+  /* Le display reste dans la requête média : hors layer, il primerait sur `lg:hidden`. */
+  .menu-close {
+    display: inline-flex;
+  }
+
+  .menu-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgb(20 46 36 / 45%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-sidebar {
+    transition: none;
   }
 }

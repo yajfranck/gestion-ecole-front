@@ -62,6 +62,7 @@
                 </th>
                 <td class="px-4 py-4">
                   @if (row.status === 'COMPLETED') { <span class="inline-flex whitespace-nowrap rounded-full border border-success-line bg-success-soft px-3 py-1 text-xs font-semibold text-success">Terminé</span> }
+                  @else if (row.status === 'CANCELLED') { <span class="inline-flex whitespace-nowrap rounded-full border border-danger-line bg-danger-soft px-3 py-1 text-xs font-semibold text-danger">Annulée</span> }
                   @else { <span class="inline-flex whitespace-nowrap rounded-full border border-warning-line bg-warning-soft px-3 py-1 text-xs font-semibold text-warning">En cours</span> }
                 </td>
                 <td class="px-4 py-4 text-ink-2">
@@ -77,13 +78,15 @@
                       <button appTableAction="resume" type="button" aria-haspopup="dialog" [disabled]="!canStart()" (click)="startJourney($event, draft)">Reprendre</button>
                       <button appTableAction="trash" actionDanger type="button" [attr.aria-label]="'Supprimer le brouillon de ' + row.studentName" (click)="removeDraft(draft)">Supprimer le brouillon</button>
                     } @else if (row.enrollment; as enrollment) {
-                      <button *appPermission="'can_enrollment_update'" appTableAction="move" type="button" aria-haspopup="dialog" (click)="startChangingRoom(enrollment)">Changer de salle</button>
+                      @if (row.status === 'COMPLETED') {
+                        <button *appPermission="'can_enrollment_update'" appTableAction="move" type="button" aria-haspopup="dialog" (click)="startChangingRoom(enrollment)">Changer de salle</button>
+                      }
                     }
                   </app-table-actions>
                   @if (row.enrollment; as enrollment) {
                     @if (access.hasPermission('can_enrollment_update', establishmentId()) && changingId() === enrollment.id) {
                       <app-form-modal title="Changer de salle" [busy]="moving()" (closed)="changingId.set(null)" [showTrigger]="false" [open]="true" [error]="actionError()"><ng-template>
-                            <form class="form-grid" (ngSubmit)="changeRoom(enrollment)"><label class="sr-only" [for]="'move-room-' + enrollment.id">Salle de destination</label><select class="form-control" [id]="'move-room-' + enrollment.id" [name]="'moveRoom' + enrollment.id" [(ngModel)]="targetRoomId" [disabled]="moving()">@for (room of roomsByClass()[enrollment.schoolClassId] || []; track room.id) { <option [value]="room.id">{{ room.name }} · {{ roomOccupancy(room.id, enrollment.id) }}/{{ room.maxStudents }} élèves</option> }</select><button class="btn btn-primary" [disabled]="moving()">Enregistrer</button><button type="button" class="btn btn-secondary" (click)="changingId.set(null)" [disabled]="moving()">Annuler</button></form>
+                            <form class="form-grid" (ngSubmit)="changeRoom(enrollment)"><label class="sr-only" [for]="'move-room-' + enrollment.id">Salle de destination</label><select class="form-control" [id]="'move-room-' + enrollment.id" [name]="'moveRoom' + enrollment.id" required [(ngModel)]="targetRoomId" [disabled]="moving()"><option value="" disabled>Choisir une salle</option>@for (room of roomsByClass()[enrollment.schoolClassId] || []; track room.id) { <option [value]="room.id" [disabled]="roomFull(room, enrollment) && room.id !== enrollment.classroomId">{{ room.name }} · {{ roomOccupancy(room.id, enrollment.id) }}/{{ room.maxStudents }} élèves{{ roomFull(room, enrollment) ? ' · complète' : '' }}</option> }</select><button class="btn btn-primary" [disabled]="moving()">Enregistrer</button><button type="button" class="btn btn-secondary" (click)="changingId.set(null)" [disabled]="moving()">Annuler</button></form>
                           </ng-template></app-form-modal>
                     }
                   }

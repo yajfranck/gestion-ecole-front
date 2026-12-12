@@ -127,8 +127,11 @@ export class EnrollmentFormComponent implements OnDestroy {
   }
 
   canContinue(): boolean {
-    return !this.saving() && !this.loading() && !this.loadingRooms()
-      && !(this.step() === 2 && this.canChoosePlans() && this.lines().length && !this.financeState().ready);
+    if (this.saving() || this.loading() || this.loadingRooms()) return false;
+    // Affectation incomplète : le parcours doit désactiver son bouton comme le formulaire autonome,
+    // au lieu de n'avertir qu'après le clic.
+    if (this.step() === 1) return !!this.studentId && !!this.schoolClassId && !!this.classroomId;
+    return !(this.step() === 2 && this.canChoosePlans() && this.lines().length && !this.financeState().ready);
   }
 
   previous(): boolean {

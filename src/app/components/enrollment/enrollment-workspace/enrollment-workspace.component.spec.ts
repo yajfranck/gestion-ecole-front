@@ -201,6 +201,72 @@ describe('EnrollmentWorkspaceComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Autre année'); http.expectNone(() => true); http.verify();
   });
 
+  describe('inscriptions annulées et changement de salle', () => {
+    const cancelled = { id: 'e-2', establishmentId: 'school-1', studentId: 'st-2', academicYearId: 'year-1', schoolClassId: 'c-1', classroomId: 'room-b', advanceAccepted: true, paymentDecisionBy: 'operator', createdAt: '2026-10-02T00:00:00Z', status: 'CANCELLED' as const, cancelledAt: '2026-11-05T09:00:00Z', cancellationReason: 'Départ de l’élève' };
+    const active = { id: 'e-1', establishmentId: 'school-1', studentId: 'st-1', academicYearId: 'year-1', schoolClassId: 'c-1', classroomId: 'room-a', advanceAccepted: false, paymentDecisionBy: 'operator', createdAt: '2026-10-01T00:00:00Z', status: 'ACTIVE' as const };
+
+    function mount(enrollments: unknown[], rooms: unknown[]) {
+      TestBed.overrideProvider(WorkspaceAccessService, { useValue: withPermissionChecks({ authorities: signal(['can_student_read', 'can_school_class_read', 'can_enrollment_read', 'can_enrollment_update']) }) });
+      const http = TestBed.inject(HttpTestingController);
+      const fixture = TestBed.createComponent(EnrollmentWorkspaceComponent);
+      fixture.detectChanges();
+      flushStudentsPage(http, `${base}/students`, [
+        { id: 'st-1', establishmentId: 'school-1', studentNumber: 'STU-1', firstName: 'Ada', lastName: 'Lovelace', enabled: true },
+        { id: 'st-2', establishmentId: 'school-1', studentNumber: 'STU-2', firstName: 'Alan', lastName: 'Turing', enabled: true }
+      ]);
+      http.expectOne(`${base}/classes?academicYearId=year-1`).flush([{ id: 'c-1', establishmentId: 'school-1', academicYearId: 'year-1', code: 'P1-A', name: 'Primary 1 A', enabled: true }]);
+      http.expectOne(`${base}/school-years/year-1/enrollments`).flush(enrollments);
+      http.expectOne(`${base}/school-years/year-1/classes/c-1/classrooms`).flush(rooms);
+      fixture.detectChanges();
+      return { http, fixture, component: fixture.componentInstance };
+    }
+
+    const room = (id: string, name: string, maxStudents: number) => ({ id, establishmentId: 'school-1', academicYearId: 'year-1', schoolClassId: 'c-1', code: id, name, maxStudents, enabled: true });
+
+    it('signale une inscription annulée et n’en propose pas le changement de salle', () => {
+      const { http, fixture } = mount([cancelled], [room('room-b', 'Salle B', 40)]);
+
+      const row = (fixture.nativeElement as HTMLElement).querySelector('tbody tr')!;
+      expect(row.textContent).toContain('Annulée');
+      expect(row.textContent).not.toContain('Terminé');
+      expect(row.textContent).toContain('Inscription annulée · Départ de l’élève');
+      expect(row.textContent).not.toContain('Avance acceptée');
+      expect(row.textContent).toContain('05/11/2026');
+      expect(row.querySelector('button[appTableAction="move"]')).toBeNull();
+      http.verify();
+    });
+
+    it('rend la place d’une inscription annulée disponible pour un changement de salle', () => {
+      // Salle B n'est occupée que par une inscription annulée : le serveur a libéré sa capacité.
+      const { http, component } = mount([active, cancelled], [room('room-a', 'Salle A', 1), room('room-b', 'Salle B', 1)]);
+
+      expect(component['roomOccupancy']('room-b', 'e-1')).toBe(0);
+      component['startChangingRoom'](active);
+      component['targetRoomId'] = 'room-b';
+      component['changeRoom'](active);
+
+      const request = http.expectOne(`${base}/school-years/year-1/enrollments/e-1`);
+      expect(request.request.body).toEqual({ classroomId: 'room-b' });
+      request.flush({ ...active, classroomId: 'room-b' });
+      expect(component['actionError']()).toBeNull();
+      http.verify();
+    });
+
+    it('demande une salle active lorsque la salle d’origine a été désactivée', async () => {
+      const { http, fixture, component } = mount([{ ...active, classroomId: 'room-old' }], [room('room-b', 'Salle B', 40)]);
+
+      component['startChangingRoom'](component['enrollments']()[0]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(component['targetRoomId']).toBe('');
+
+      component['changeRoom'](component['enrollments']()[0]);
+      expect(component['actionError']()).toContain('salle active');
+      http.expectNone(`${base}/school-years/year-1/enrollments/e-1`);
+      http.verify();
+    });
+  });
+
   it('affiche les brouillons du compte sans appeler la liste des inscriptions sans autorisation de lecture', () => {
     TestBed.overrideProvider(WorkspaceAccessService, { useValue: withPermissionChecks({ authorities: signal(['can_student_read', 'can_student_create', 'can_school_class_read']) }) });
     const store = draftStore(); const draft = store.create('school-1', 'year-1'); draft.identity.firstName = 'Maya'; store.save(draft);
