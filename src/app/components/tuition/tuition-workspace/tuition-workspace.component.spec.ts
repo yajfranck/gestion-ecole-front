@@ -25,7 +25,6 @@ describe('TuitionWorkspaceComponent', () => {
     http.expectOne((request) => request.url.endsWith('/establishments/school-1/payment-methods')).flush([]);
     http.expectOne((request) => request.url.endsWith('/establishments/school-1/tuition-fee-types')).flush([FEE_TYPE]);
     http.expectOne((request) => request.url.endsWith('/establishments/school-1/school-years/year-1/tuition-fees')).flush([]);
-    http.expectOne((request) => request.url.endsWith('/establishments/school-1/school-years/year-1/tuition-fees/outstanding')).flush([]);
     fixture.detectChanges();
     return { fixture, http };
   }
@@ -45,19 +44,22 @@ describe('TuitionWorkspaceComponent', () => {
     http.verify();
   });
 
-  it('shows one financial section at a time and switches between sections', () => {
+  it('n’affiche qu’une rubrique à la fois et laisse les créances hors de l’espace financier', () => {
     const { fixture, http } = create();
 
-    expect(fixture.nativeElement.textContent).toContain('Créances et soldes à régler');
-    expect(fixture.nativeElement.textContent).not.toContain('Définir un frais scolaire');
+    // Les encaissements vivent désormais dans app-outstanding-charges, hors de ce composant.
+    expect(fixture.nativeElement.textContent).not.toContain('Créances et soldes à régler');
+    expect(fixture.nativeElement.querySelector('app-outstanding-charges')).toBeNull();
 
-    openTab(fixture, 1);
     expect(fixture.nativeElement.textContent).toContain('Définir un frais scolaire');
     expect(fixture.nativeElement.textContent).toContain('Nouveau frais');
-    expect(fixture.nativeElement.textContent).not.toContain('Créances et soldes à régler');
     expect(fixture.nativeElement.querySelector('app-tuition-fee-wizard')).toBeNull();
 
-    openTab(fixture, 3);
+    openTab(fixture, 1);
+    expect(fixture.nativeElement.textContent).toContain('Historique d’un élève');
+    expect(fixture.nativeElement.textContent).not.toContain('Définir un frais scolaire');
+
+    openTab(fixture, 2);
     http.expectOne(request => request.url.endsWith('/tuition-fee-types/payment-order')).flush({enabled:false,mode:'FULL_PAYMENT',version:0,feeTypes:[{feeTypeId:FEE_TYPE.id,name:FEE_TYPE.name,priority:1,blocking:true}]});
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Priorité des paiements');
@@ -70,7 +72,6 @@ describe('TuitionWorkspaceComponent', () => {
 
   it('ouvre l’assistant de création depuis « Nouveau frais » et le referme à l’annulation', () => {
     const { fixture, http } = create();
-    openTab(fixture, 1);
     const button = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(item => item.textContent?.includes('Nouveau frais'))!;
     button.click();
     fixture.detectChanges();
@@ -84,7 +85,7 @@ describe('TuitionWorkspaceComponent', () => {
     http.verify();
   });
 
-  it('recharge les frais et les soldes après la création et annonce le résultat', () => {
+  it('recharge les frais après la création et annonce le résultat', () => {
     const { fixture, http } = create();
     fixture.componentInstance['feeWizardOpen'].set(true);
     fixture.componentInstance['onFeeCreated']({ fee: { name: 'Scolarité T1' } as TuitionFee, chargesCreated: 5 });
@@ -92,7 +93,7 @@ describe('TuitionWorkspaceComponent', () => {
     expect(fixture.componentInstance['feeWizardOpen']()).toBeFalse();
     expect(fixture.componentInstance['successMessage']()).toBe('Frais « Scolarité T1 » créé ; 5 créance(s) générée(s).');
     http.expectOne((request) => request.url.endsWith('/school-years/year-1/tuition-fees')).flush([]);
-    http.expectOne((request) => request.url.endsWith('/tuition-fees/outstanding')).flush([]);
+    http.expectNone((request) => request.url.endsWith('/tuition-fees/outstanding'));
     http.verify();
   });
 
@@ -130,7 +131,7 @@ describe('TuitionWorkspaceComponent', () => {
     const files = jasmine.createSpyObj<FileDownloadService>('FileDownloadService', ['save']);
     TestBed.overrideProvider(FileDownloadService, { useValue: files });
     const { fixture, http } = create();
-    openTab(fixture, 2);
+    openTab(fixture, 1);
     fixture.componentInstance['receipt'].set({
       paymentId: 'payment-1', receiptNumber: 'REC-1', establishmentId: 'school-1', studentId: 'student',
       studentNumber: 'STU-1', studentFirstName: 'Ada', studentLastName: 'Lovelace', feeName: 'Scolarité',
