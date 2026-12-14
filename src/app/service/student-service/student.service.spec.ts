@@ -28,6 +28,17 @@ describe('StudentService', () => {
     expect((result as { last: boolean }).last).toBeTrue();
   });
 
+  it('transmet la recherche par nom au serveur, sans paramètre vide', () => {
+    service.getStudents('school-1', 0, 20, '  Ada Lovelace ').subscribe();
+    const request = http.expectOne(r => r.url === url);
+    expect(request.request.params.get('search')).toBe('Ada Lovelace');
+    request.flush(page([], 0, true));
+    service.getStudents('school-1', 0, 20, '   ').subscribe();
+    const empty = http.expectOne(r => r.url === url);
+    expect(empty.request.params.has('search')).toBeFalse();
+    empty.flush(page([], 0, true));
+  });
+
   it('loads every page of students', () => {
     let students: unknown[] = [];
     service.getAllStudents('school-1').subscribe(value => students = value);

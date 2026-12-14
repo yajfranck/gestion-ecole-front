@@ -19,7 +19,6 @@ import { ChangePasswordComponent } from './components/auth/change-password/chang
 import { AcceptInvitationComponent } from './components/auth/accept-invitation/accept-invitation.component';
 import { EstablishmentSettingsComponent } from './components/establishment/establishment-settings/establishment-settings.component';
 import { EstablishmentReferentialsComponent } from './components/establishment/establishment-referentials/establishment-referentials.component';
-import { StudentListComponent } from './components/student/student-list/student-list.component';
 import { AcademicYearClassesComponent } from './components/academic-year/academic-year-classes/academic-year-classes.component';
 import { AcademicYearCalendarComponent } from './components/academic-year/academic-year-calendar/academic-year-calendar.component';
 import { EmployeeDetailComponent } from './components/employee/employee-detail/employee-detail.component';
@@ -74,8 +73,8 @@ export const routes: Routes = [
 							{ path: '', redirectTo: 'employees', pathMatch: 'full' }
 						]
 					},
-					{ path: 'students/:studentId/edit', component: StudentListComponent, data: { permissions: ['can_student_read'] } },
-                    { path: 'students', component: StudentListComponent, data: { permissionRule: features.students } },
+					{ path: 'students/:studentId/edit', loadComponent: () => import('./components/student/student-list/student-list.component').then(module => module.StudentListComponent), data: { permissions: ['can_student_read'] } },
+                    { path: 'students', loadComponent: () => import('./components/student/student-list/student-list.component').then(module => module.StudentListComponent), data: { permissionRule: features.students } },
 					{ path: 'referentials', component: EstablishmentReferentialsComponent, data: { permissionRule: features.subjects } },
 					{
 						path: 'school-years/:academicYearId',

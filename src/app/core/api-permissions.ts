@@ -17,6 +17,8 @@ export const API_PERMISSIONS = [
   ["GET", "/establishments/{establishmentId}/school-years/{academicYearId}/enrollments", "can_enrollment_read"],
   ["POST", "/establishments/{establishmentId}/school-years/{academicYearId}/enrollments", "can_enrollment_create"],
   ["PATCH", "/establishments/{establishmentId}/school-years/{academicYearId}/enrollments/{enrollmentId}", "can_enrollment_update"],
+  ["GET", "/establishments/{establishmentId}/school-years/{academicYearId}/classes/{schoolClassId}/classroom-assignment-candidates", "can_enrollment_read"],
+  ["PUT", "/establishments/{establishmentId}/school-years/{academicYearId}/classes/{schoolClassId}/classrooms/{classroomId}/students", "can_enrollment_update"],
   ["GET", "/establishments", "can_establishment_read"],
   ["POST", "/establishments", "can_establishment_onboard"],
   ["PATCH", "/establishments/{establishmentId}", "can_establishment_update"],

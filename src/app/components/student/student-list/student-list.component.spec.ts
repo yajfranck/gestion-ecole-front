@@ -64,7 +64,63 @@ describe('StudentListComponent', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('tbody tr')!.textContent).toContain('CP A');
-    expect(fixture.nativeElement.textContent).toContain('Classe de l’année 2026-2027');
+    expect(fixture.nativeElement.textContent).toContain('Classe (2026-2027)');
+  });
+
+  describe('rattachement à une salle', () => {
+    const classes = [{ id: 'class-1', establishmentId: 'school-1', code: 'CP', name: 'CP A', enabled: true, classroomCount: 1, totalCapacity: 30, enrolledStudentCount: 1 }];
+    const enrollment = { id: 'enr-1', establishmentId: 'school-1', studentId: 'st-1', academicYearId: 'year-1', schoolClassId: 'class-1', classroomId: null, advanceAccepted: false, paymentDecisionBy: null, createdAt: '2026-09-01', status: 'ACTIVE' };
+    function mountWith(permissions: string[]) {
+      configure(permissions);
+      selectYear();
+      const fixture = create();
+      const http = TestBed.inject(HttpTestingController);
+      http.expectOne(`${environment.apiUrl}/establishments/school-1/classes?academicYearId=year-1`).flush(classes);
+      http.expectOne(`${environment.apiUrl}/establishments/school-1/school-years/year-1/enrollments`).flush([enrollment]);
+      fixture.detectChanges();
+      return { fixture, http };
+    }
+
+    it('coche des élèves et interroge les candidats de leur classe commune, présélectionnée', async () => {
+      const { fixture, http } = mountWith(['can_student_read', 'can_enrollment_read', 'can_enrollment_update', 'can_school_class_read']);
+      const root = fixture.nativeElement as HTMLElement;
+      const button = [...root.querySelectorAll('button')].find(item => item.textContent?.includes('Rattacher à une salle'))!;
+      expect(button.disabled).toBeTrue();
+
+      const box = root.querySelector<HTMLInputElement>('tbody input[type="checkbox"]')!;
+      box.checked = true; box.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(button.disabled).toBeFalse();
+      button.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance['assignmentClassId']()).toBe('class-1');
+      const classUrl = `${environment.apiUrl}/establishments/school-1/school-years/year-1/classes/class-1`;
+      http.expectOne(`${classUrl}/classrooms`).flush([]);
+      const candidates = http.expectOne(request => request.url === `${classUrl}/classroom-assignment-candidates`);
+      expect(candidates.request.params.getAll('studentId')).toEqual(['st-1']);
+      candidates.flush({ content: [], page: 0, first: true, last: true, totalElements: 0, totalPages: 0 });
+    });
+
+    it('n’affiche ni cases ni bouton sans can_enrollment_update', () => {
+      const { fixture } = mountWith(['can_student_read', 'can_enrollment_read', 'can_school_class_read']);
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('tbody input[type="checkbox"]')).toBeNull();
+      expect(root.textContent).not.toContain('Rattacher à une salle');
+    });
+
+    it('vide la sélection au changement d’année', () => {
+      const { fixture } = mountWith(['can_student_read', 'can_enrollment_read', 'can_enrollment_update', 'can_school_class_read']);
+      fixture.componentInstance['toggleSelection']('st-1', true);
+      TestBed.inject(WorkspaceContextService).current.set({ establishmentId: 'school-1', establishmentName: 'École', academicYearId: 'year-2', academicYearName: '2027-2028' });
+      fixture.detectChanges();
+      expect(fixture.componentInstance['selectedIds']().size).toBe(0);
+      const http = TestBed.inject(HttpTestingController);
+      http.expectOne(`${environment.apiUrl}/establishments/school-1/classes?academicYearId=year-2`).flush([]);
+      http.expectOne(`${environment.apiUrl}/establishments/school-1/school-years/year-2/enrollments`).flush([]);
+    });
   });
 
   it('n’interroge ni les inscriptions ni les classes sans les droits de lecture', () => {
@@ -103,14 +159,108 @@ describe('StudentListComponent', () => {
     expect(root.querySelector('tbody tr')!.textContent).toContain('Lovelace-Byron');
   });
 
-  it('recherche par identité sans accents ou par numéro sans modifier les données sources', () => {
-    const fixture = create(); const component = fixture.componentInstance;
-    component['searchTerm'].set('adele'); fixture.detectChanges();
-    expect(component['filteredStudents']()).toHaveSize(1);
-    component['searchTerm'].set('STU-00000001'); expect(component['filteredStudents']()).toHaveSize(1);
-    component['searchTerm'].set('inconnu'); fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Aucun élève ne correspond');
-    expect(component['students']()).toHaveSize(1);
+  describe('filtres', () => {
+    const http = () => TestBed.inject(HttpTestingController);
+    const classes = [{ id: 'class-1', establishmentId: 'school-1', code: 'CP', name: 'CP A', enabled: true, classroomCount: 1, totalCapacity: 30, enrolledStudentCount: 2 }];
+    const roster = [
+      { id: 'st-1', studentNumber: 'STU-00000001', firstName: 'Adèle', lastName: 'Lovelace' },
+      { id: 'st-2', studentNumber: 'STU-00000002', firstName: 'Alan', lastName: 'Turing' }
+    ];
+    function withPlacements(permissions = ['can_student_read', 'can_student_update', 'can_enrollment_read', 'can_school_class_read']) {
+      configure(permissions);
+      selectYear();
+      const fixture = create();
+      http().expectOne(`${environment.apiUrl}/establishments/school-1/classes?academicYearId=year-1`).flush(classes);
+      http().expectOne(`${environment.apiUrl}/establishments/school-1/school-years/year-1/enrollments`).flush([]);
+      fixture.detectChanges();
+      return fixture;
+    }
+    const filterByClass = (fixture: ReturnType<typeof create>) => {
+      fixture.componentInstance['onClassFilter']('class-1');
+      http().expectOne(`${environment.apiUrl}/establishments/school-1/school-years/year-1/classes/class-1/students`).flush(roster);
+      fixture.detectChanges();
+    };
+
+    it('recherche le nom sur tout l’établissement via le serveur au clic sur Rechercher', async () => {
+      const fixture = create();
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      const input = root.querySelector<HTMLInputElement>('#student-search')!;
+      input.value = 'Lovelace Adèle'; input.dispatchEvent(new Event('input'));
+      // La saisie seule ne lance aucune requête.
+      http().expectNone(request => request.url === base);
+
+      root.querySelector<HTMLButtonElement>('form[role="search"] button[type="submit"]')!.click();
+      const request = http().expectOne(request => request.url === base);
+      expect(request.request.params.get('search')).toBe('Lovelace Adèle');
+      expect(request.request.params.get('page')).toBe('0');
+      request.flush({ content: [], page: 0, first: true, last: true, totalElements: 0, totalPages: 0 });
+      fixture.detectChanges();
+      // La barre de filtres reste en place pendant et après la recherche.
+      expect(root.querySelector('#student-search')).not.toBeNull();
+      expect(fixture.nativeElement.textContent).toContain('Aucun élève ne correspond à ces filtres');
+    });
+
+    it('filtre par classe puis par nom, dans les deux ordres ou par numéro, sans accent', () => {
+      const fixture = withPlacements();
+      const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>('#student-class-filter')!;
+      expect(select.disabled).toBeFalse();
+      expect([...select.options].map(option => option.textContent?.trim())).toEqual(['Toutes les classes', 'CP A']);
+      filterByClass(fixture);
+      expect(fixture.nativeElement.textContent).toContain('2 élèves en CP A');
+
+      const component = fixture.componentInstance;
+      component['searchDraft'].set('lovelace adele');
+      expect(component['filteredStudents']().map(item => item.id)).toEqual(['st-1', 'st-2']);
+      component['submitSearch'](); fixture.detectChanges();
+      expect(component['filteredStudents']().map(item => item.id)).toEqual(['st-1']);
+      component['searchDraft'].set('STU-00000002'); component['submitSearch']();
+      expect(component['filteredStudents']().map(item => item.id)).toEqual(['st-2']);
+      // Avec une classe, le filtre par nom ne relance pas de requête.
+      http().expectNone(request => request.url === base);
+    });
+
+    it('efface les filtres et revient à la liste paginée de l’établissement', () => {
+      const fixture = withPlacements();
+      filterByClass(fixture);
+      fixture.componentInstance['searchDraft'].set('turing');
+      fixture.componentInstance['submitSearch']();
+      fixture.componentInstance['clearFilters']();
+      expect(fixture.componentInstance['searchDraft']()).toBe('');
+      const request = http().expectOne(request => request.url === base);
+      expect(request.request.params.has('search')).toBeFalse();
+      request.flush({ content: [student], page: 0, first: true, last: true, totalElements: 1, totalPages: 1 });
+      expect(fixture.componentInstance['classFilter']()).toBe('');
+    });
+
+    it('relit le dossier complet avant de modifier un élève trouvé par classe', () => {
+      const fixture = withPlacements();
+      filterByClass(fixture);
+      fixture.componentInstance['startEdit'](fixture.componentInstance['students']()[0], new Event('click'));
+      http().expectOne(`${base}/st-1`).flush({ ...student, dateOfBirth: '2015-01-01' });
+      expect(fixture.componentInstance['editedStudent']()?.dateOfBirth).toBe('2015-01-01');
+    });
+
+    it('désactive le filtre par classe sans droit de lecture des inscriptions', async () => {
+      configure(['can_student_read', 'can_school_class_read']);
+      selectYear();
+      const fixture = create();
+      await fixture.whenStable(); fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector<HTMLSelectElement>('#student-class-filter')!.disabled).toBeTrue();
+      expect(root.textContent).toContain('Le filtre par classe demande la consultation des inscriptions et des classes.');
+    });
+
+    it('retire la classe filtrée au changement d’année et recharge la liste', () => {
+      const fixture = withPlacements();
+      filterByClass(fixture);
+      TestBed.inject(WorkspaceContextService).current.set({ establishmentId: 'school-1', establishmentName: 'École', academicYearId: 'year-2', academicYearName: '2027-2028' });
+      fixture.detectChanges();
+      expect(fixture.componentInstance['classFilter']()).toBe('');
+      http().expectOne(`${environment.apiUrl}/establishments/school-1/classes?academicYearId=year-2`).flush([]);
+      http().expectOne(`${environment.apiUrl}/establishments/school-1/school-years/year-2/enrollments`).flush([]);
+      flushStudentsPage(http(), base, [student]);
+    });
   });
 
   it('affiche l’identité et les tuteurs en modale sans mutation possible', () => {

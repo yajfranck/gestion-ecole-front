@@ -24,6 +24,7 @@ import { AcademicYearService } from '../../../service/academic-year-service/acad
 import { EnrollmentService } from '../../../service/enrollment-service/enrollment.service';
 import { StudentService } from '../../../service/student-service/student.service';
 import { ClassroomService } from '../../../service/classroom-service/classroom.service';
+import { classroomFull, classroomSeatsLabel } from '../../../shared/classroom-seats';
 import { Classroom } from '../../../models/classroom/classroom.model';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 
@@ -185,14 +186,12 @@ export class EnrollmentWorkspaceComponent {
     return this.roomsByClass()[enrollment.schoolClassId]?.find((room) => room.id === enrollment.classroomId)?.name ?? 'Salle indisponible';
   }
 
-  // Une annulation libère la capacité côté serveur : la place ne doit plus être comptée ici.
-  protected roomOccupancy(roomId: string, excludedEnrollmentId: string): number {
-    return this.enrollments().filter((item) => item.classroomId === roomId && item.id !== excludedEnrollmentId && item.status !== 'CANCELLED').length;
+  // Places calculées par le serveur ; la salle actuelle de l'élève reste toujours sélectionnable.
+  protected roomFull(room: Classroom, enrollment: Enrollment): boolean {
+    return room.id !== enrollment.classroomId && classroomFull(room);
   }
 
-  protected roomFull(room: Classroom, enrollment: Enrollment): boolean {
-    return this.roomOccupancy(room.id, enrollment.id) >= room.maxStudents;
-  }
+  protected roomLabel(room: Classroom): string { return classroomSeatsLabel(room); }
 
   protected startChangingRoom(enrollment: Enrollment): void {
     if (!this.access.hasPermission('can_enrollment_update', this.establishmentId()) || enrollment.status === 'CANCELLED') return;
@@ -209,13 +208,13 @@ export class EnrollmentWorkspaceComponent {
       this.actionError.set('Choisissez une salle active de cette classe avant d’enregistrer.');
       return;
     }
-    if (this.roomOccupancy(targetRoom.id, enrollment.id) >= targetRoom.maxStudents) {
+    if (this.roomFull(targetRoom, enrollment)) {
       this.actionError.set('La salle choisie a atteint sa capacité maximale. Choisissez une autre salle.');
       return;
     }
     this.moving.set(true); this.actionError.set(null);
     this.enrollmentService.changeClassroom(this.establishmentId(), this.academicYearId(), enrollment.id, this.targetRoomId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (updated) => { this.enrollments.update((items) => items.map((item) => item.id === updated.id ? updated : item)); this.changingId.set(null); this.moving.set(false); },
+      next: (updated) => { this.enrollments.update((items) => items.map((item) => item.id === updated.id ? updated : item)); this.changingId.set(null); this.moving.set(false); this.loadRoomsForEnrollments([updated]); },
       error: (error: unknown) => { this.actionError.set(error instanceof HttpErrorResponse && error.status === 409 ? 'La salle a peut-être atteint sa capacité ou un conflit empêche le changement. Actualisez les inscriptions avant de réessayer.' : this.errorMessage(error)); this.moving.set(false); }
     });
   }

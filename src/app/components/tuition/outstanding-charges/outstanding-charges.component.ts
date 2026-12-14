@@ -1,29 +1,29 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { LucideReceipt } from '@lucide/angular';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
-import type { StudentFeeCharge, TuitionPaymentMethod } from '../../../models/tuition/tuition.model';
+import type { SchoolClass } from '../../../models/school-class/school-class.model';
+import type { Student } from '../../../models/student/student.model';
+import type { StudentFeeCharge, TuitionFee, TuitionFeeType, TuitionPaymentMethod } from '../../../models/tuition/tuition.model';
 import { TuitionService } from '../../../service/tuition-service/tuition.service';
-import { ToastService } from '../../../service/toast-service/toast.service';
-import { FormModalComponent } from '../../../shared/form-modal/form-modal.component';
-import { OptionCardComponent } from '../../../shared/option-card/option-card.component';
-import { defaultPaymentMethod, paymentDescriptionError } from '../../../shared/payment-description';
+import { DialogComponent } from '../../../shared/dialog/dialog.component';
 import { paymentOrderError } from '../../../shared/payment-order-error';
-import { paymentRuleCode, paymentRuleError } from '../../../shared/payment-rule-error';
+import { paymentRuleError } from '../../../shared/payment-rule-error';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
-import { StepperComponent } from '../../../shared/stepper/stepper.component';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { formatMoney } from '../../../shared/tuition';
-import { OtherPaymentDescriptionComponent } from '../other-payment-description/other-payment-description.component';
+import { FeeCollectionComponent } from '../fee-collection/fee-collection.component';
 import { PaymentOrderStatusComponent } from '../payment-order-status/payment-order-status.component';
 
-/** Créances impayées de l'année et encaissement d'un règlement, affichés sous le formulaire d'encaissement. */
+/**
+ * Créances impayées de l'année. « Encaisser » ouvre l'encaissement de l'élève de la ligne :
+ * le type de frais se choisit d'abord, puis l'éligibilité ou le formulaire du modèle s'affiche.
+ */
 @Component({
   selector: 'app-outstanding-charges',
-  imports: [FormsModule, FormModalComponent, LucideReceipt, OptionCardComponent, OtherPaymentDescriptionComponent, PaymentOrderStatusComponent, PermissionDirective, StepperComponent, TableActionDirective, TableActionsComponent],
+  imports: [DialogComponent, FeeCollectionComponent, FormsModule, PaymentOrderStatusComponent, PermissionDirective, TableActionDirective, TableActionsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './outstanding-charges.component.html',
   styleUrl: './outstanding-charges.component.css'
@@ -31,52 +31,67 @@ import { PaymentOrderStatusComponent } from '../payment-order-status/payment-ord
 export class OutstandingChargesComponent {
   readonly establishmentId = input.required<string>();
   readonly academicYearId = input.required<string>();
+  readonly feeTypes = input<TuitionFeeType[]>([]);
+  readonly classes = input<SchoolClass[]>([]);
+  /** Frais de l'année : une créance ne porte que `feeId`, son type de frais vient de cette liste. */
+  readonly fees = input<TuitionFee[]>([]);
+  /** Un versement a été enregistré depuis la fenêtre ; émis à sa fermeture, la liste étant déjà relue. */
+  readonly collected = output<void>();
 
   private readonly tuitionService = inject(TuitionService);
-  private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly access = inject(WorkspaceAccessService);
+  protected readonly collection = viewChild(FeeCollectionComponent);
 
   protected readonly outstandingCharges = signal<StudentFeeCharge[]>([]);
   protected readonly paymentMethods = signal<TuitionPaymentMethod[]>([]);
   protected readonly isLoading = signal(true);
   protected readonly loadError = signal<string | null>(null);
-  /** Élève dont on encaisse un règlement ; la fenêtre reste ouverte même en changeant de frais. */
-  protected readonly paymentStudentId = signal<string | null>(null);
-  protected readonly paymentChargeId = signal<string | null>(null);
-  /** Le frais à régler est choisi avant que le formulaire de paiement apparaisse. */
-  protected readonly paymentStep = signal<'fee' | 'payment'>('fee');
-  protected readonly paymentSteps = [{ label: 'Frais à régler', shortLabel: 'Frais' }, { label: 'Paiement' }];
-  protected readonly savingChargeId = signal<string | null>(null);
-  protected readonly paymentError = signal<string | null>(null);
+  /** Élève de la ligne cliquée ; la fenêtre reste ouverte après un encaissement pour afficher le reçu. */
+  protected readonly paymentStudent = signal<Student | null>(null);
+  protected paymentTrigger: HTMLElement | null = null;
+  /** Filtres locaux : l'API renvoie toutes les créances impayées de l'année, sans pagination. */
+  protected readonly feeTypeFilter = signal('');
+  protected readonly overdueFilter = signal<OverdueFilter>('');
+  /** Saisie en cours ; la recherche par nom n'est appliquée qu'au clic sur « Rechercher ». */
+  protected readonly searchDraft = signal('');
+  protected readonly searchTerm = signal('');
+  protected readonly hasFilters = computed(() => !!this.feeTypeFilter() || !!this.overdueFilter() || !!this.searchTerm());
+  /** Type de frais de chaque frais connu (feeId → feeTypeId). */
+  private readonly feeTypeByFee = computed(() => new Map(this.fees().map(fee => [fee.id, fee.feeTypeId])));
+  /** Types proposés au filtre : seulement ceux présents parmi les créances affichables, par ordre alphabétique. */
+  protected readonly feeTypeOptions = computed(() => {
+    const present = new Set(this.outstandingCharges().map(charge => this.feeTypeByFee().get(charge.feeId)).filter((id): id is string => !!id));
+    return this.feeTypes().filter(type => present.has(type.id)).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  });
+  protected readonly filteredCharges = computed(() => {
+    const type = this.feeTypeFilter(), overdue = this.overdueFilter();
+    const words = normalize(this.searchTerm()).split(/\s+/).filter(Boolean);
+    return this.outstandingCharges().filter(charge =>
+      (!type || this.feeTypeByFee().get(charge.feeId) === type)
+      && (!overdue || (overdue === 'overdue') === charge.overdue)
+      && (!words.length || matchesStudent(charge, words)));
+  });
+  /** Tous les élèves qui doivent au moins un frais : une ligne par élève, ses créances retenues par les filtres. */
+  protected readonly studentRows = computed(() => groupByStudent(this.filteredCharges()));
+  protected readonly studentCount = computed(() => new Set(this.outstandingCharges().map(charge => charge.studentId)).size);
+  /** Élèves ayant au moins une créance en retard, et au moins une créance non échue. */
+  protected readonly overdueStudentCount = computed(() => new Set(this.outstandingCharges().filter(charge => charge.overdue).map(charge => charge.studentId)).size);
+  protected readonly upcomingStudentCount = computed(() => new Set(this.outstandingCharges().filter(charge => !charge.overdue).map(charge => charge.studentId)).size);
+  private collectedInDialog = false;
   private revision = 0;
 
-  /** Créances impayées de l'élève en cours d'encaissement, choix de l'étape 1. */
-  protected readonly studentCharges = computed(() => {
-    const student = this.paymentStudentId();
-    return student ? this.outstandingCharges().filter((charge) => charge.studentId === student) : [];
-  });
-
-  protected readonly selectedCharge = computed(() => {
-    const id = this.paymentChargeId();
-    return id ? this.studentCharges().find((charge) => charge.id === id) ?? null : null;
-  });
-
-  /** Le modèle de paiement de la créance a exigé une dérogation. */
-  protected readonly derogationRequired = signal(false);
-  protected derogationReason = '';
-  protected paymentAmount: number | null = null;
-  protected paymentMethodCode = '';
-  protected paymentReference = '';
-  protected paymentDescription = '';
-
   constructor() {
-    this.toast.connect(this.paymentError, 'error');
     // Un changement d'établissement ou d'année vide les créances avant tout nouvel appel.
     effect(() => {
       this.establishmentId();
       this.academicYearId();
-      untracked(() => this.reload());
+      untracked(() => {
+        this.paymentStudent.set(null); this.collectedInDialog = false;
+        this.feeTypeFilter.set(''); this.overdueFilter.set('');
+        this.searchDraft.set(''); this.searchTerm.set('');
+        this.reload();
+      });
     });
   }
 
@@ -84,8 +99,6 @@ export class OutstandingChargesComponent {
   reload(): void {
     const version = ++this.revision;
     this.outstandingCharges.set([]);
-    this.closePayment();
-    this.paymentError.set(null);
     this.loadError.set(null);
     const school = this.establishmentId();
     const year = this.academicYearId();
@@ -118,133 +131,104 @@ export class OutstandingChargesComponent {
     });
   }
 
-  /** Ouvre l'encaissement sur le choix du frais, la créance cliquée étant proposée par défaut. */
-  protected startPayment(charge: StudentFeeCharge): void {
-    if (charge.paymentEligibility?.blocked) return;
-    if (!this.access.hasAllPermissions(['can_payment_record', 'can_tuition_read'], this.establishmentId())) return;
-    this.paymentStudentId.set(charge.studentId);
-    this.paymentStep.set('fee');
-    this.paymentMethodCode = defaultPaymentMethod(this.paymentMethods());
-    this.selectFee(charge);
+  protected feeTypeName(id: string): string { return this.feeTypes().find(type => type.id === id)?.name ?? 'sélectionné'; }
+
+  protected submitSearch(): void { this.searchTerm.set(this.searchDraft().trim()); }
+
+  protected clearFilters(): void {
+    this.feeTypeFilter.set('');
+    this.overdueFilter.set('');
+    this.searchDraft.set('');
+    this.searchTerm.set('');
   }
 
-  /** Change le frais retenu : le montant proposé suit toujours le solde de ce frais. */
-  protected selectFee(charge: StudentFeeCharge): void {
-    if (charge.paymentEligibility?.blocked) return;
-    this.paymentChargeId.set(charge.id);
-    this.paymentAmount = charge.balance;
-    this.paymentReference = '';
-    this.paymentDescription = '';
-    this.derogationReason = '';
-    this.derogationRequired.set(false);
-    this.paymentError.set(null);
+  /** Ouvre l'encaissement pour l'élève de la ligne ; aucun type de frais n'est présélectionné. */
+  protected startPayment(row: StudentDueRow, event?: Event): void {
+    if (!this.access.hasAllPermissions(['can_payment_record', 'can_tuition_read', 'can_tuition_fee_type_read', 'can_student_read'], this.establishmentId())) return;
+    this.paymentTrigger = (event?.currentTarget as HTMLElement | undefined) ?? null;
+    this.collectedInDialog = false;
+    this.paymentStudent.set(row.student);
   }
 
-  /** Passe au formulaire de paiement une fois le frais choisi. */
-  protected confirmFee(): void {
-    if (!this.selectedCharge()) { this.paymentError.set('Choisissez le frais à régler.'); return; }
-    this.paymentError.set(null);
-    this.paymentStep.set('payment');
+  /** Le reçu reste affiché dans la fenêtre : la liste est relue à sa fermeture. */
+  protected onCollected(): void { this.collectedInDialog = true; }
+
+  protected closePayment(): void {
+    if (this.collection()?.saving()) return;
+    this.paymentStudent.set(null);
+    if (!this.collectedInDialog) return;
+    this.collectedInDialog = false;
+    this.reload();
+    this.collected.emit();
   }
 
-  /** Revient au choix du frais sans fermer la fenêtre. */
-  protected backToFee(): void {
-    if (this.savingChargeId()) return;
-    this.paymentError.set(null);
-    this.paymentStep.set('fee');
+  protected studentName(row: StudentDueRow): string {
+    return `${row.student.firstName} ${row.student.lastName}`;
   }
 
-  protected cancelPayment(): void {
-    this.closePayment();
-    this.paymentError.set(null);
-  }
-
-  private closePayment(): void {
-    this.paymentStudentId.set(null);
-    this.paymentChargeId.set(null);
-    this.paymentStep.set('fee');
-  }
-
-  /** Résumé d'une créance proposée à l'étape 1 : solde, échéance et blocage éventuel. */
-  protected chargeSummary(charge: StudentFeeCharge): string {
-    const parts = [`Solde ${this.formatAmount(charge.balance, charge.currency)}`, `échéance ${charge.dueDate}`];
-    if (charge.overdue) parts.push('en retard');
-    const blocking = charge.paymentEligibility?.blocked ? charge.paymentEligibility.blockingFees : [];
-    if (blocking.length) parts.push(`🔒 réglez d’abord ${blocking.map((fee) => fee.name).join(', ')}`);
-    return parts.join(' · ');
-  }
-
-  protected recordPayment(charge: StudentFeeCharge): void {
-    if (charge.paymentEligibility?.blocked) return;
-    if (!this.access.hasAllPermissions(['can_payment_record', 'can_tuition_read'], this.establishmentId())) return;
-    const descriptionError = paymentDescriptionError(this.paymentMethodCode, this.paymentDescription);
-    if (descriptionError) { this.paymentError.set(descriptionError); return; }
-    const amount = Number(this.paymentAmount);
-    if (!Number.isFinite(amount) || amount <= 0 || amount > charge.balance || !this.paymentMethodCode) {
-      this.paymentError.set('Le montant doit être positif, ne pas dépasser le solde et utiliser un moyen configuré.');
-      return;
-    }
-    const reference = this.paymentReference.trim();
-    if (reference.length > 120) {
-      this.paymentError.set('La référence ne peut pas dépasser 120 caractères.');
-      return;
-    }
-
-    const derogation = this.derogationReason.trim();
-    if (this.derogationRequired() && (!derogation || !this.access.hasPermission('can_payment_schedule_override', this.establishmentId()))) {
-      this.paymentError.set(derogation ? 'Votre compte ne permet pas d’accorder une dérogation.' : 'Renseignez le motif de la dérogation.');
-      return;
-    }
-
-    const version = this.revision;
-    this.paymentError.set(null);
-    this.savingChargeId.set(charge.id);
-    this.tuitionService.recordPayment(this.establishmentId(), this.academicYearId(), charge.studentId, charge.id, {
-      amount,
-      paymentMethodCode: this.paymentMethodCode,
-      ...(this.paymentMethodCode === 'OTHER' ? { description: this.paymentDescription.trim() } : {}),
-      ...(reference ? { reference } : {}),
-      ...(this.derogationRequired() ? { derogationReason: derogation } : {})
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (payment) => {
-        if (version !== this.revision) return;
-        this.savingChargeId.set(null);
-        this.closePayment();
-        this.toast.success(`Paiement enregistré. Reçu ${payment.receiptNumber}.`);
-        this.reload();
-      },
-      error: (error: unknown) => {
-        if (version !== this.revision) return;
-        if (paymentRuleCode(error) === 'PAYMENT_DEROGATION_REQUIRED') this.derogationRequired.set(true);
-        this.paymentError.set(this.errorFor(error, 'Impossible d’enregistrer le paiement.', true));
-        this.savingChargeId.set(null);
-      }
-    });
-  }
-
-  protected studentName(charge: StudentFeeCharge): string {
-    return `${charge.studentFirstName} ${charge.studentLastName}`;
+  protected blockingNames(charge: StudentFeeCharge): string {
+    return charge.paymentEligibility?.blockingFees.map(fee => fee.name).join(', ') || 'frais prioritaires';
   }
 
   protected formatAmount(amount: number, currency: string): string {
     return formatMoney(amount, currency);
   }
 
-  private errorFor(error: unknown, fallback: string, payment = false): string {
+  private errorFor(error: unknown, fallback: string): string {
     const blocked = paymentOrderError(error) ?? paymentRuleError(error);
     if (blocked) return blocked;
     if (error instanceof HttpErrorResponse) {
-      if (error.error?.code === 'PAYMENT_DESCRIPTION_REQUIRED') return 'Une description est obligatoire pour le moyen de paiement Autre.';
-      if (error.status === 400) return payment
-        ? 'Montant ou moyen de paiement invalide. Vérifiez le solde et le mode choisi.'
-        : 'Certaines données sont invalides. Vérifiez les champs puis réessayez.';
+      if (error.status === 400) return 'Certaines données sont invalides. Vérifiez les champs puis réessayez.';
       if (error.status === 403) return 'Votre compte ne dispose pas de la permission nécessaire.';
       if (error.status === 404) return 'L’établissement, l’année ou l’élément demandé est introuvable.';
-      if (error.status === 409) return payment
-        ? 'Le paiement dépasse le solde restant. Actualisez les créances.'
-        : 'Un conflit empêche cette opération. Actualisez les créances puis réessayez.';
+      if (error.status === 409) return 'Un conflit empêche cette opération. Actualisez les créances puis réessayez.';
       if (error.status === 0) return 'Le serveur est inaccessible. Vérifiez la connexion puis réessayez.';
     }
     return fallback;
   }
+}
+
+type OverdueFilter = '' | 'overdue' | 'upcoming';
+
+/** Ligne de la liste : un élève, ses créances impayées et ses soldes par devise. */
+interface StudentDueRow {
+  readonly student: Student;
+  readonly charges: readonly StudentFeeCharge[];
+  readonly totals: readonly { readonly currency: string; readonly amount: number }[];
+  readonly overdue: boolean;
+  readonly nextDueDate: string;
+}
+
+/** Regroupe par élève ; les élèves en retard d'abord, puis par nom, prénom et numéro. */
+function groupByStudent(charges: readonly StudentFeeCharge[]): StudentDueRow[] {
+  const groups = new Map<string, StudentFeeCharge[]>();
+  for (const charge of charges) groups.set(charge.studentId, [...(groups.get(charge.studentId) ?? []), charge]);
+  const rows = [...groups.values()].map(items => {
+    const sorted = [...items].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    const totals = new Map<string, number>();
+    for (const item of sorted) totals.set(item.currency, Math.round(((totals.get(item.currency) ?? 0) + item.balance) * 100) / 100);
+    const first = sorted[0];
+    return {
+      student: { id: first.studentId, establishmentId: first.establishmentId, studentNumber: first.studentNumber, firstName: first.studentFirstName, lastName: first.studentLastName, enabled: true },
+      charges: sorted,
+      totals: [...totals].map(([currency, amount]) => ({ currency, amount })),
+      overdue: sorted.some(item => item.overdue),
+      nextDueDate: first.dueDate
+    };
+  });
+  return rows.sort((a, b) => Number(b.overdue) - Number(a.overdue)
+    || a.student.lastName.localeCompare(b.student.lastName, 'fr')
+    || a.student.firstName.localeCompare(b.student.firstName, 'fr')
+    || a.student.studentNumber.localeCompare(b.student.studentNumber));
+}
+
+/** Minuscules sans accents, pour comparer les noms saisis et enregistrés. */
+function normalize(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+/** Chaque mot saisi doit figurer dans le prénom, le nom ou le matricule de l'élève. */
+function matchesStudent(charge: StudentFeeCharge, words: readonly string[]): boolean {
+  const haystack = normalize(`${charge.studentFirstName} ${charge.studentLastName} ${charge.studentNumber}`);
+  return words.every(word => haystack.includes(word));
 }

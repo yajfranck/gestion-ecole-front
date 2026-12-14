@@ -146,7 +146,7 @@
                         <button class="btn btn-secondary min-h-9! px-3! text-xs!" type="button" (click)="toggleDetail(schoolClass)">Fermer</button>
                       </div>
                     </header>
-                    <app-school-class-detail [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [schoolClassId]="schoolClass.id" />
+                    <app-school-class-detail [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [schoolClassId]="schoolClass.id" [unassignedStudentCount]="schoolClass.unassignedStudentCount" (assigned)="refreshClassCounts()" />
                   </section>
                 </td>
               </tr>

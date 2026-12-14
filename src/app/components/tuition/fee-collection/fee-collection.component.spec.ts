@@ -155,4 +155,91 @@ describe('FeeCollectionComponent', () => {
     expect(component['student']()).toBeNull();
     expect(component['form']()).toBeNull();
   });
+
+  describe('élève imposé depuis une ligne', () => {
+    function fixed(permissions = CASHIER) {
+      const ctx = create(permissions);
+      ctx.fixture.componentRef.setInput('fixedStudent', ADA);
+      ctx.fixture.detectChanges();
+      return ctx;
+    }
+    const chooseType = (ctx: ReturnType<typeof fixed>, value: FeeCollectionForm) => {
+      ctx.component['selectType']('type');
+      const request = ctx.http.expectOne(r => r.url.endsWith('/school-years/year/fee-collections/form'));
+      expect(request.request.params.get('studentId')).toBe('ada');
+      request.flush(value); ctx.fixture.detectChanges();
+    };
+
+    it('affiche l’élève, puis seulement le type de frais, sans recherche ni changement d’élève', () => {
+      const { root, http } = fixed();
+      expect(root.textContent).toContain('Ada Lovelace');
+      expect(root.querySelector('select[name="collectionFeeType"]')).not.toBeNull();
+      expect(root.querySelector('app-student-autocomplete')).toBeNull();
+      expect(root.textContent).not.toContain('Changer d’élève');
+      expect(root.querySelector('.section-header')).toBeNull();
+      expect(root.textContent).toContain('Le type choisi détermine si l’élève peut payer maintenant');
+      http.expectNone(r => r.url.endsWith('/fee-collections/form'));
+    });
+
+    it('explique qu’une inscription est requise', () => {
+      const ctx = fixed([...CASHIER, 'can_enrollment_create', 'can_school_class_read']);
+      chooseType(ctx, form({ nextStep: 'ENROLL_STUDENT', enrollmentId: null, options: [] }));
+      expect(ctx.root.textContent).toContain('Inscription requise');
+      expect(ctx.root.textContent).toContain('Ada Lovelace n’a pas encore d’inscription pour cette année');
+      expect(ctx.root.textContent).toContain('« Scolarité » ne peut pas être réglé maintenant');
+      expect(ctx.root.querySelector('input[name="collectionAmount"]')).toBeNull();
+    });
+
+    it('explique que tous les frais du type sont soldés', () => {
+      const ctx = fixed();
+      chooseType(ctx, form({ options: [option({ balance: 0, paid: 300 })] }));
+      expect(ctx.root.textContent).toContain('Frais déjà soldés');
+      expect(ctx.root.textContent).toContain('Tous les frais « Scolarité » de Ada Lovelace sont déjà réglés');
+      expect(ctx.root.querySelector('input[name="collectionAmount"]')).toBeNull();
+    });
+
+    it('liste les frais prioritaires quand l’ordre de paiement bloque tout le type', () => {
+      const ctx = fixed();
+      const blockingFees = [{ chargeId: 'c-ins', name: 'Inscription', priority: 1, remainingDue: 5000, remainingTotal: 5000, currency: 'XOF' }];
+      chooseType(ctx, form({ options: [option({ paymentEligibility: { enabled: true, mode: 'FULL_PAYMENT', priority: 2, blocked: true, blockingFees } })] }));
+      const text = ctx.root.textContent!.replace(/\u202f|\u00a0/g, ' ');
+      expect(text).toContain('Paiement bloqué par l’ordre de paiement');
+      expect(text).toContain('Ada Lovelace doit d’abord régler des frais prioritaires');
+      expect(text).toContain('Inscription');
+      expect(ctx.root.querySelector('input[name="collectionAmount"]')).toBeNull();
+    });
+
+    it('affiche le formulaire du modèle enregistré quand l’élève est éligible', () => {
+      const ctx = fixed();
+      chooseType(ctx, form({ options: [option({ installments: [
+        { order: 1, label: 'Tranche 1', amount: 100, dueOn: '2026-10-01', graceEndsOn: null },
+        { order: 2, label: 'Tranche 2', amount: 200, dueOn: '2027-01-01', graceEndsOn: null }] })] }));
+      expect(ctx.root.textContent).not.toContain('Frais déjà soldés');
+      expect(ctx.root.textContent).toContain('Modèle de paiement : Trois tranches.');
+      expect(ctx.root.textContent).toContain('Tranches restantes');
+      expect(ctx.root.querySelector('input[name="collectionAmount"]')).not.toBeNull();
+    });
+
+    it('n’offre pas un frais bloqué quand d’autres frais du type restent payables', () => {
+      const ctx = fixed();
+      chooseType(ctx, form({ options: [
+        option({ feeId: 'blocked', name: 'Scolarité T2', paymentEligibility: { enabled: true, mode: 'FULL_PAYMENT', priority: 2, blocked: true, blockingFees: [] } }),
+        option({ feeId: 'open', name: 'Scolarité T1' })] }));
+      const choices = [...ctx.root.querySelectorAll<HTMLOptionElement>('select[name="collectionFee"] option')];
+      const blocked = choices.find(item => item.value === 'blocked')!;
+      expect(blocked.disabled).toBeTrue();
+      expect(blocked.textContent).toContain('🔒 bloqué');
+      expect(ctx.component['choice']()).toBe('open');
+    });
+  });
+
+  it('signale le type choisi, et un type vide à la réinitialisation', () => {
+    const { fixture, component, http } = create();
+    const types: string[] = [];
+    component.feeTypeChange.subscribe(value => types.push(value));
+    component['selectType']('type');
+    http.expectOne(r => r.url.endsWith('/fee-collections/form')).flush(form({ nextStep: 'IDENTIFY_STUDENT', studentId: null, options: [] }));
+    fixture.componentRef.setInput('academicYearId', 'year-2'); fixture.detectChanges();
+    expect(types).toEqual(['type', '']);
+  });
 });

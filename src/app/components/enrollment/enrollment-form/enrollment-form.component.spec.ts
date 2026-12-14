@@ -52,26 +52,35 @@ describe('EnrollmentFormComponent', () => {
   it('refuse une classe sans salle active', async () => {
     rooms.list.and.returnValue(of([])); const fixture = await create(); fixture.componentInstance['prepare'](); fixture.detectChanges(); expect(fixture.nativeElement.textContent).toContain('aucune salle active'); expect(tuition.getTuitionFees).not.toHaveBeenCalled();
   });
-  it('bloque une inscription lorsque la salle a atteint sa capacité', async () => {
+  it('bloque une inscription lorsque le serveur indique une salle complète', async () => {
+    rooms.list.and.returnValue(of([{ ...room, occupiedSeats: 40, remainingSeats: 0 }]));
+    const fixture = await create();
+    fixture.componentInstance['classroomId'] = 'room';
+
+    fixture.componentInstance['prepare']();
+    fixture.detectChanges();
+
+    expect(tuition.getTuitionFees).not.toHaveBeenCalled();
+    expect(fixture.componentInstance['error']()).toContain('capacité maximale');
+    expect(fixture.nativeElement.textContent).toContain('Sixième A · 40/40 · complète');
+  });
+
+  it('ne compte plus les places à partir des inscriptions reçues', async () => {
+    rooms.list.and.returnValue(of([{ ...room, occupiedSeats: 22, remainingSeats: 18 }]));
     const fixture = await create();
     fixture.componentRef.setInput('enrollments', Array.from({ length: 40 }, (_, index) => ({
       id: `enrollment-${index}`, establishmentId: 'school', studentId: `other-${index}`,
       academicYearId: 'year', schoolClassId: 'class', classroomId: 'room',
       advanceAccepted: false, paymentDecisionBy: null, createdAt: ''
     })));
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    fixture.componentInstance['studentId'] = 'student';
-    fixture.componentInstance['schoolClassId'] = 'class';
-    fixture.componentInstance['selectionChanged'](true);
-    fixture.detectChanges();
+    fixture.detectChanges(); await fixture.whenStable();
+    const component = fixture.componentInstance;
+    component['studentId'] = 'student'; component['schoolClassId'] = 'class'; component['selectionChanged'](true);
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
 
-    fixture.componentInstance['prepare']();
-
-    expect(tuition.getTuitionFees).not.toHaveBeenCalled();
-    expect(fixture.componentInstance['error']()).toContain('capacité maximale');
-    expect(fixture.nativeElement.textContent).toContain('40/40 élèves');
+    expect(fixture.nativeElement.textContent).toContain('Sixième A · 22/40 · 18 places libres');
+    component['prepare']();
+    expect(component['error']()).toBeNull();
   });
   it('ne conserve pas les salles d’une classe précédente lors de réponses tardives', async () => {
     const response = new Subject<Classroom[]>(); rooms.list.and.returnValue(response); const fixture = await create();

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, debounceTime, distinctUntilChanged, map, of, Subject, switchMap, tap } from 'rxjs';
 import type { Student } from '../../models/student/student.model';
@@ -22,6 +22,8 @@ export class StudentAutocompleteComponent {
   readonly disabled = input(false);
   /** Vide le champ après un choix, pour constituer une liste d'élèves. */
   readonly clearOnSelect = input(false);
+  /** Élève déjà retenu (lien profond, retour sur l'écran) : affiché dans le champ sans relancer de recherche. */
+  readonly initialStudent = input<Student | null>(null);
   readonly selected = output<Student>();
   readonly cleared = output<void>();
 
@@ -38,6 +40,14 @@ export class StudentAutocompleteComponent {
   protected readonly tooShort = computed(() => this.text().trim().length < MIN_LENGTH);
 
   constructor() {
+    effect(() => {
+      const student = this.initialStudent();
+      untracked(() => {
+        if (!student || this.clearOnSelect()) return;
+        this.text.set(label(student));
+        this.chosen = true;
+      });
+    });
     this.searches.pipe(
       map(value => value.trim()),
       debounceTime(250),
@@ -65,7 +75,7 @@ export class StudentAutocompleteComponent {
   protected choose(student: Student): void {
     this.open.set(false);
     this.chosen = !this.clearOnSelect();
-    this.text.set(this.clearOnSelect() ? '' : `${student.firstName} ${student.lastName} · ${student.studentNumber}`);
+    this.text.set(this.clearOnSelect() ? '' : label(student));
     this.results.set([]);
     this.searches.next('');
     this.selected.emit(student);
@@ -87,3 +97,5 @@ export class StudentAutocompleteComponent {
     this.active.update(index => event.key === 'ArrowDown' ? (index + 1) % count : (index <= 0 ? count : index) - 1);
   }
 }
+
+function label(student: Student): string { return `${student.firstName} ${student.lastName} · ${student.studentNumber}`; }

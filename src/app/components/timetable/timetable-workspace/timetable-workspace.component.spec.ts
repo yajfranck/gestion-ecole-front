@@ -1,3 +1,4 @@
+import { flushSubjectsPage } from '../../../testing/page-fixture';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import { withPermissionChecks } from '../../../testing/permission-fixture';
 import { provideHttpClient } from '@angular/common/http';
@@ -115,7 +116,7 @@ describe('TimetableWorkspaceComponent', () => {
     http
       .expectOne(classListUrl)
       .flush([timetableClass, { ...timetableClass, id: 'foreign', establishmentId: 'other' }]);
-    http.expectOne(`${school}/subjects`).flush([timetableSubject]);
+    flushSubjectsPage(http, `${school}/subjects`, [timetableSubject]);
     http.expectOne(`${classUrl}/subjects`).flush([
       {
         id: 'assignment',
@@ -308,7 +309,7 @@ describe('TimetableWorkspaceComponent', () => {
     expect(root.querySelector('app-dialog')).toBeNull();
     expect(component['copiedTarget']()).toEqual(target);
     component['showCopied']();
-    http.expectOne(`${school}/subjects`).flush([timetableSubject]);
+    flushSubjectsPage(http, `${school}/subjects`, [timetableSubject]);
     http.expectOne(`${classUrl}/subjects`).flush([]);
     http.expectOne(`${classUrl}/classrooms`).flush([timetableRoom, target]);
     flushPlanning(http, `${classUrl}/classrooms/room-b/timetable`);

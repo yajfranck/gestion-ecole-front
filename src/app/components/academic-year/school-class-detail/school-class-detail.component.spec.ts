@@ -60,4 +60,47 @@ describe('SchoolClassDetailComponent', () => {
     fixture.componentInstance['classroomId'] = 'room'; fixture.componentInstance['loadStudents']();
     http.expectOne(`${classUrl}/students?classroomId=room`).flush([{ id: 'student', firstName: 'Ada', lastName: 'Exemple' }]); fixture.detectChanges(); expect(fixture.nativeElement.textContent).toContain('Exemple Ada'); http.verify();
   });
+
+  describe('rattachement à une salle', () => {
+    function mount(permissions: string[]) {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [SchoolClassDetailComponent],
+        providers: [providePermissionFixture(permissions, ['school-1']), provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(), provideRouter([])]
+      });
+      const http = TestBed.inject(HttpTestingController);
+      const fixture = TestBed.createComponent(SchoolClassDetailComponent);
+      fixture.componentRef.setInput('establishmentId', 'school-1');
+      fixture.componentRef.setInput('academicYearId', 'year-1');
+      fixture.componentRef.setInput('schoolClassId', 'class-1');
+      fixture.componentRef.setInput('unassignedStudentCount', 12);
+      fixture.detectChanges();
+      http.expectOne(`${classUrl}/students`).flush([]);
+      http.expectOne(`${classUrl}/classrooms`).flush([{ id: 'room-a', name: 'Sixième A', code: 'A', establishmentId: 'school-1', academicYearId: 'year-1', schoolClassId: 'class-1', maxStudents: 30, enabled: true, occupiedSeats: 22, remainingSeats: 8 }]);
+      fixture.detectChanges();
+      return { http, fixture };
+    }
+
+    it('affiche les élèves sans salle et ouvre le rattachement sur les inscrits sans salle', async () => {
+      const { http, fixture } = mount(['can_enrollment_read', 'can_enrollment_update', 'can_school_class_read']);
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.textContent).toContain('12 élèves sans salle');
+      expect(root.textContent).toContain('Sixième A · 22/30 · 8 places libres');
+
+      [...root.querySelectorAll('button')].find(button => button.textContent?.includes('Rattacher à une salle'))!.click();
+      fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+
+      http.expectOne(`${classUrl}/classrooms`).flush([]);
+      const candidates = http.expectOne(request => request.url === `${classUrl}/classroom-assignment-candidates`);
+      expect(candidates.request.params.get('withoutClassroomOnly')).toBe('true');
+      candidates.flush({ content: [], page: 0, first: true, last: true, totalElements: 0, totalPages: 0 });
+      http.verify();
+    });
+
+    it('masque le bouton sans can_enrollment_update', () => {
+      const { http, fixture } = mount(['can_enrollment_read', 'can_school_class_read']);
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Rattacher à une salle');
+      http.verify();
+    });
+  });
 });

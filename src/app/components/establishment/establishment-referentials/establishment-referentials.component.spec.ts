@@ -1,3 +1,4 @@
+import { flushSubjectsPage } from '../../../testing/page-fixture';
 import { providePermissionFixture } from '../../../testing/permission-fixture';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -24,7 +25,7 @@ describe('EstablishmentReferentialsComponent', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(EstablishmentReferentialsComponent);
     fixture.detectChanges();
-    http.expectOne(`${base}/subjects`).flush([]);
+    flushSubjectsPage(http, `${base}/subjects`, []);
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent;

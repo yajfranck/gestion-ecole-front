@@ -62,8 +62,8 @@ export const YEAR_NAVIGATION: PermissionNavItem[] = [
 ];
 
 export const FINANCE_VIEW_PERMISSIONS = {
-  collections: { any: ['can_tuition_outstanding_read', 'can_enrollment_read', { all: ['can_enrollment_create', 'can_student_read'] },
-    { all: ['can_payment_record', 'can_tuition_read', 'can_tuition_fee_type_read', 'can_student_read'] }] },
+  // L'onglet ne contient plus que la liste des élèves qui doivent un frais ; on y encaisse depuis chaque ligne.
+  collections: 'can_tuition_outstanding_read',
   models: { all: ['can_payment_plan_read', 'can_tuition_fee_type_read'] },
   installments: 'can_payment_schedule_read',
   fees: { any: ['can_tuition_read', { all: ['can_tuition_create', 'can_tuition_fee_type_read'] }] },

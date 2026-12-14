@@ -1,3 +1,4 @@
+import { flushSubjectsPage } from '../../../testing/page-fixture';
 import { providePermissionFixture } from '../../../testing/permission-fixture';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -176,7 +177,7 @@ describe('SchoolClassManagerComponent', () => {
     root.querySelector<HTMLButtonElement>('button[aria-label="Matières de Sixième"]')!.click(); fixture.detectChanges();
     expect(root.querySelector('app-table-actions [popover]')!.matches(':popover-open')).toBeFalse();
     const subject = { id: 'math', establishmentId: 'school-1', name: 'Mathématiques', code: 'MATH', enabled: true };
-    http.expectOne(`${base}/subjects`).flush([subject]); http.expectOne(`${base}/school-years/year-1/classes/class/subjects`).flush([]); fixture.detectChanges(); await fixture.whenStable();
+    flushSubjectsPage(http, `${base}/subjects`, [subject]); http.expectOne(`${base}/school-years/year-1/classes/class/subjects`).flush([]); fixture.detectChanges(); await fixture.whenStable();
     expect(root.querySelector('dialog h2')!.textContent).toBe('Matières · Sixième');
     expect(root.querySelector('dialog app-class-subject-manager app-form-rows')).not.toBeNull(); expect(root.querySelector('app-classroom-manager')).toBeNull();
     http.expectNone(request => request.url.endsWith('/classrooms') || request.url.endsWith('/students'));

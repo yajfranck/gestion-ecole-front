@@ -160,6 +160,19 @@ export class SchoolClassManagerComponent implements OnInit {
     });
   }
 
+  /** Après un rattachement : relit les compteurs sans masquer la table ni fermer le panneau ouvert. */
+  protected refreshClassCounts(): void {
+    const [school, year] = [this.establishmentId(), this.academicYearId()];
+    if (!this.access.hasPermission('can_school_class_read', school)) return;
+    this.academicYearService.getClasses(school, year).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (classes) => {
+        if (school !== this.establishmentId() || year !== this.academicYearId()) return;
+        this.classes.set(classes.filter(schoolClass => schoolClass.enabled && schoolClass.establishmentId === school));
+      },
+      error: () => undefined
+    });
+  }
+
   protected onCreated(classes: SchoolClass[]): void {
     this.createOpen.set(false);
     this.successMessage.set(classes.length === 1

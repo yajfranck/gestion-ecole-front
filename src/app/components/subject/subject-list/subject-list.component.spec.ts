@@ -1,4 +1,4 @@
-import { openFormModal } from '../../../testing/modal-fixture';
+import { flushSubjectsPage } from '../../../testing/page-fixture';
 import { providePermissionFixture } from '../../../testing/permission-fixture';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -16,6 +16,16 @@ describe('SubjectListComponent', () => {
     providers: [providePermissionFixture(['can_subject_create', 'can_subject_read', 'can_subject_update', 'can_subject_delete'], ['school', 'school-1', 'other-school']), provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting()]
   }));
 
+  /** Le bouton d'ajout est sur la ligne de recherche, à droite de « Rechercher ». */
+  const addButton = (fixture: ReturnType<typeof create>) => [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
+    .find(item => item.textContent?.trim() === 'Ajouter une matière') as HTMLButtonElement | undefined;
+  function openCreate(fixture: ReturnType<typeof create>): void {
+    const button = addButton(fixture);
+    if (!button) throw new Error('Bouton « Ajouter une matière » introuvable');
+    button.click();
+    fixture.detectChanges();
+  }
+
   function create() {
     const fixture = TestBed.createComponent(SubjectListComponent);
     fixture.componentRef.setInput('establishmentId', 'school-1');
@@ -26,17 +36,106 @@ describe('SubjectListComponent', () => {
   it('affiche les matières de l’établissement', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = create();
-    http.expectOne(url).flush([{ id: 's-1', establishmentId: 'school-1', code: 'MATH', name: 'Mathematics', enabled: true }]);
+    flushSubjectsPage(http, url, [{ id: 's-1', establishmentId: 'school-1', code: 'MATH', name: 'Mathematics', enabled: true }]);
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Mathematics');
     http.verify();
   });
 
+  it('lit une page de 20 matières et navigue vers la suivante', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = create();
+    const first = http.expectOne(request => request.url === url);
+    expect(first.request.params.get('page')).toBe('0');
+    expect(first.request.params.get('size')).toBe('20');
+    first.flush({ content: [{ id: 's-1', establishmentId: 'school-1', code: 'MATH', name: 'Mathematics', enabled: true }], page: 0, first: true, last: false, totalElements: 21, totalPages: 2 });
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('21 matières');
+    expect(root.textContent).toContain('Page 1 sur 2');
+    [...root.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Suivant')!.click();
+    const next = http.expectOne(request => request.url === url);
+    expect(next.request.params.get('page')).toBe('1');
+    next.flush({ content: [], page: 1, first: false, last: true, totalElements: 21, totalPages: 2 });
+    // Page vide (matière archivée entre-temps) : retour à la précédente.
+    flushSubjectsPage(http, url, []);
+    http.verify();
+  });
+
+  it('recherche par nom ou code via le serveur au clic sur Rechercher, en gardant le champ affiché', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = create();
+    flushSubjectsPage(http, url, []);
+    fixture.detectChanges(); await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const input = root.querySelector<HTMLInputElement>('#subject-search')!;
+    input.value = 'math'; input.dispatchEvent(new Event('input'));
+    http.expectNone(r => r.url === url);
+    root.querySelector<HTMLButtonElement>('form[role="search"] button[type="submit"]')!.click();
+    const request = http.expectOne(r => r.url === url);
+    expect(request.request.params.get('search')).toBe('math');
+    expect(request.request.params.get('page')).toBe('0');
+    request.flush({ content: [], page: 0, first: true, last: true, totalElements: 0, totalPages: 0 });
+    fixture.detectChanges();
+    expect(root.querySelector('#subject-search')).not.toBeNull();
+    expect(root.textContent).toContain('Aucune matière ne correspond à cette recherche.');
+    http.verify();
+  });
+
+  it('place « Ajouter une matière » sur la ligne de recherche, après « Rechercher »', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = create();
+    flushSubjectsPage(http, url, []);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const row = root.querySelector('form[role="search"]')!.parentElement!;
+    const add = addButton(fixture)!;
+    expect(add.parentElement).toBe(row);
+    expect(add.classList).toContain('sm:ml-auto');
+    expect(root.querySelector('.section-header button')).toBeNull();
+    expect(root.querySelector('app-form-modal > div > button')).toBeNull();
+    expect(root.textContent).not.toContain('Ajouter ou modifier');
+    http.verify();
+  });
+
+  it('rend le focus au bouton d’ajout à la fermeture de la fenêtre', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = create();
+    flushSubjectsPage(http, url, []);
+    fixture.detectChanges();
+    const add = addButton(fixture)!;
+    add.focus();
+    openCreate(fixture);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('dialog')).toBeTruthy();
+    root.querySelector<HTMLButtonElement>('dialog [aria-label="Fermer la fenêtre"]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(root.querySelector('dialog')).toBeNull();
+    expect(document.activeElement).toBe(add);
+    http.verify();
+  });
+
+  it('masque le bouton d’ajout sans can_subject_create', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [SubjectListComponent],
+      providers: [providePermissionFixture(['can_subject_read'], ['school-1']), provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting()]
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = create();
+    flushSubjectsPage(http, url, []);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Ajouter une matière');
+    http.verify();
+  });
+
   it('indique l’absence de matière', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = create();
-    http.expectOne(url).flush([]);
+    flushSubjectsPage(http, url, []);
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Aucune matière');
@@ -46,9 +145,9 @@ describe('SubjectListComponent', () => {
   it('ouvre la création en modale, avec champs obligatoires marqués et action principale', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = create();
-    http.expectOne(url).flush([]);
+    flushSubjectsPage(http, url, []);
     fixture.detectChanges();
-    openFormModal(fixture, 'Ajouter ou modifier la matière');
+    openCreate(fixture);
     const root = fixture.nativeElement as HTMLElement;
 
     expect(root.querySelector('dialog')).toBeTruthy();
@@ -62,7 +161,7 @@ describe('SubjectListComponent', () => {
   it('distingue la modification : badge, Annuler secondaire et Enregistrer principal', async () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = create();
-    http.expectOne(url).flush([{ id: 's-1', establishmentId: 'school-1', code: 'MATH', name: 'Mathematics', enabled: true }]);
+    flushSubjectsPage(http, url, [{ id: 's-1', establishmentId: 'school-1', code: 'MATH', name: 'Mathematics', enabled: true }]);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('dialog')).toBeNull();
@@ -84,9 +183,9 @@ describe('SubjectListComponent', () => {
     it(successful ? 'confirme la création par un toast et ferme la modale' : 'signale le refus par un toast et conserve la saisie', async () => {
       const http = TestBed.inject(HttpTestingController);
       const fixture = create();
-      http.expectOne(url).flush([]);
+      flushSubjectsPage(http, url, []);
       fixture.detectChanges();
-      openFormModal(fixture, 'Ajouter ou modifier la matière');
+      openCreate(fixture);
       await fixture.whenStable();
       const root = fixture.nativeElement as HTMLElement;
       for (const [selector, value] of [['#subject-name', 'Mathématiques'], ['#subject-code', 'MATH']]) {
@@ -95,14 +194,14 @@ describe('SubjectListComponent', () => {
         input.dispatchEvent(new Event('input', { bubbles: true }));
       }
       await fixture.whenStable();
-      root.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      root.querySelector('dialog form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
       if (successful) {
         const request = http.expectOne(url);
         expect(request.request.body).toEqual({ subjects: [{ name: 'Mathématiques', code: 'MATH' }] });
         request.flush([{ id: 's-1', name: 'Mathématiques', code: 'MATH', enabled: true }]);
-        http.expectOne(url).flush([]);
+        flushSubjectsPage(http, url, []);
       } else {
-        http.expectOne(url).flush({}, { status: 409, statusText: 'Conflict' });
+        http.expectOne(request => request.method === 'POST' && request.url === url).flush({}, { status: 409, statusText: 'Conflict' });
       }
       fixture.detectChanges();
       await fixture.whenStable();

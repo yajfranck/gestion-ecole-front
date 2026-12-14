@@ -10,6 +10,7 @@ import type { Enrollment, EnrollmentCreation } from '../../../models/enrollment/
 import type { SchoolClass } from '../../../models/school-class/school-class.model';
 import type { Student } from '../../../models/student/student.model';
 import type { CollectFeeRequest, CollectionOption, FeeCollectionForm, FeeCollectionResult } from '../../../models/tuition/fee-collection.model';
+import type { BlockingFee } from '../../../models/tuition/payment-order.model';
 import type { TuitionFeeType, TuitionPaymentMethod } from '../../../models/tuition/tuition.model';
 import { EnrollmentService } from '../../../service/enrollment-service/enrollment.service';
 import { FeeCollectionService } from '../../../service/fee-collection-service/fee-collection.service';
@@ -53,8 +54,15 @@ export class FeeCollectionComponent {
   readonly students = input<Student[]>([]);
   readonly feeTypes = input<TuitionFeeType[]>([]);
   readonly paymentMethods = input<TuitionPaymentMethod[]>([]);
+  /**
+   * Élève imposé (bouton « Encaisser » d'une ligne d'élève) : seul le type de frais reste à choisir,
+   * puis l'éligibilité de l'élève à ce type est expliquée avant tout formulaire.
+   */
+  readonly fixedStudent = input<Student | null>(null);
   /** Un versement ou une inscription a modifié les soldes de l'année. */
   readonly collected = output<void>();
+  /** Type de frais choisi (vide à la réinitialisation) : la liste des créances s'y restreint. */
+  readonly feeTypeChange = output<string>();
 
   protected readonly customFee = CUSTOM_FEE;
   protected readonly currencyOptions = CURRENCY_OPTIONS;
@@ -81,7 +89,7 @@ export class FeeCollectionComponent {
   protected readonly otherDescription = signal('');
   protected readonly otherAmount = signal<number | null>(null);
   protected readonly otherCurrency = signal<string>(CURRENCY_OPTIONS[0].code);
-  protected readonly saving = signal(false);
+  readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly result = signal<FeeCollectionResult | null>(null);
   protected readonly journeyOpen = signal(false);
@@ -115,10 +123,40 @@ export class FeeCollectionComponent {
     || (this.belowExpected() && this.option()?.partialPaymentPolicy === 'DEROGATION_REQUIRED')
     || (this.applyDiscount() && !!this.option()?.discountProposal?.derogationRequired));
 
+  /**
+   * Motif pour lequel l'élève ne peut pas encore régler le type choisi ; null quand le formulaire peut s'afficher.
+   * L'inscription requise garde son propre bloc, avec l'action « Inscrire cet élève ».
+   */
+  protected readonly ineligibility = computed<Ineligibility | null>(() => {
+    const form = this.form(), student = this.student();
+    if (!form || !student || this.loading() || form.nextStep !== 'COLLECT' || this.canCreateOtherFee()) return null;
+    const type = `« ${form.feeTypeName} »`;
+    if (!form.options.length) return {
+      title: 'Aucun frais à encaisser pour ce type',
+      detail: `Aucun frais ${type} n’est prévu pour ${fullName(student)} cette année, ni pour sa classe. Créez-le dans l’onglet « Frais » ou choisissez un autre type.`,
+      blockingFees: []
+    };
+    const open = form.options.filter(option => option.balance !== 0);
+    if (!open.length) return {
+      title: 'Frais déjà soldés',
+      detail: `Tous les frais ${type} de ${fullName(student)} sont déjà réglés pour cette année.`,
+      blockingFees: []
+    };
+    if (open.every(option => option.paymentEligibility?.blocked)) {
+      const fees = new Map(open.flatMap(option => option.paymentEligibility?.blockingFees ?? []).map(fee => [fee.chargeId, fee]));
+      return {
+        title: 'Paiement bloqué par l’ordre de paiement',
+        detail: `${fullName(student)} doit d’abord régler des frais prioritaires avant de pouvoir payer ${type}.`,
+        blockingFees: [...fees.values()]
+      };
+    }
+    return null;
+  });
+
   constructor() {
     this.toast.connect(this.error, 'error');
     effect(() => {
-      this.establishmentId(); this.academicYearId();
+      this.establishmentId(); this.academicYearId(); this.fixedStudent();
       untracked(() => this.reset());
     });
     effect(() => {
@@ -129,6 +167,7 @@ export class FeeCollectionComponent {
 
   protected selectType(id: string): void {
     this.feeTypeId.set(id);
+    this.feeTypeChange.emit(id);
     this.studentExists.set(null);
     this.schoolClassId.set('');
     this.result.set(null); this.enrollment.set(null);
@@ -146,6 +185,7 @@ export class FeeCollectionComponent {
   }
 
   protected changeStudent(): void {
+    if (this.fixedStudent()) return;
     this.student.set(null);
     this.studentExists.set(null);
     this.schoolClassId.set('');
@@ -197,8 +237,8 @@ export class FeeCollectionComponent {
       next: form => {
         this.form.set(form);
         this.loading.set(false);
-        const open = form.options.filter(option => option.balance !== 0);
-        const kept = form.options.find(option => option.feeId === previousChoice && option.balance !== 0);
+        const open = form.options.filter(option => option.balance !== 0 && !option.paymentEligibility?.blocked);
+        const kept = open.find(option => option.feeId === previousChoice);
         this.selectFee(kept?.feeId ?? (open.length === 1 && !this.canCreateOtherFee() ? open[0].feeId : open.length === 0 && this.canCreateOtherFee() ? CUSTOM_FEE : ''));
       },
       error: (error: unknown) => { this.form.set(null); this.loadError.set(apiError(error)); this.loading.set(false); }
@@ -296,10 +336,16 @@ export class FeeCollectionComponent {
     this.request?.unsubscribe();
     this.operation.complete();
     this.resetPayment();
-    this.feeTypeId.set(''); this.student.set(null); this.studentExists.set(null); this.schoolClassId.set('');
+    // Toujours émis : un formulaire recréé (retour sur l'onglet) ne doit pas laisser la liste filtrée sur un ancien type.
+    this.feeTypeChange.emit('');
+    this.feeTypeId.set(''); this.student.set(this.fixedStudent()); this.studentExists.set(null); this.schoolClassId.set('');
     this.form.set(null); this.result.set(null); this.enrollment.set(null); this.journeyOpen.set(false);
     this.loading.set(false); this.loadError.set(null); this.error.set(null);
   }
 }
 
 function cents(value: number): number { return Math.round(value * 100) / 100; }
+
+function fullName(student: Student): string { return `${student.firstName} ${student.lastName}`; }
+
+interface Ineligibility { readonly title: string; readonly detail: string; readonly blockingFees: readonly BlockingFee[] }

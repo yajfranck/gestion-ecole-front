@@ -9,6 +9,8 @@ export interface SchoolClass {
   classroomCount: number;
   totalCapacity: number;
   enrolledStudentCount: number;
+  /** Inscrits de l'année sans salle ; 0 sans academicYearId. */
+  unassignedStudentCount?: number;
 }
 
 export type SchoolClassRequest = Pick<SchoolClass, 'code' | 'name' | 'series'>;

@@ -1,16 +1,32 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { EMPTY, expand, Observable, reduce } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import type { Page } from '../../models/page/page.model';
 import { CreateSubjectsRequest, SchoolClassSubject, Subject, UpdateSubjectRequest } from '../../models/subject/subject.model';
+
+/** Plus grande page acceptée par GET .../subjects. */
+const MAX_SUBJECT_PAGE_SIZE = 100;
 
 @Injectable({ providedIn: 'root' })
 export class SubjectService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = environment.apiUrl;
 
+  /** Page de matières actives, triées par nom ; `search` cherche dans le nom ou le code (100 caractères au plus). */
+  getSubjectsPage(establishmentId: string, page = 0, size = 20, search = ''): Observable<Page<Subject>> {
+    let params = new HttpParams().set('page', page).set('size', size);
+    const term = search.trim().slice(0, 100);
+    if (term) params = params.set('search', term);
+    return this.http.get<Page<Subject>>(this.subjectsUrl(establishmentId), { params });
+  }
+
+  /** Toutes les matières actives (listes déroulantes) : pages de 100 lues tant que `last` vaut false. */
   getSubjects(establishmentId: string): Observable<Subject[]> {
-    return this.http.get<Subject[]>(this.subjectsUrl(establishmentId));
+    return this.getSubjectsPage(establishmentId, 0, MAX_SUBJECT_PAGE_SIZE).pipe(
+      expand(result => result.last ? EMPTY : this.getSubjectsPage(establishmentId, result.page + 1, MAX_SUBJECT_PAGE_SIZE)),
+      reduce((all, result) => [...all, ...result.content], [] as Subject[])
+    );
   }
 
   getSubject(establishmentId: string, subjectId: string): Observable<Subject> {

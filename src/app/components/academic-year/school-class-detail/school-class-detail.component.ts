@@ -1,17 +1,20 @@
-import { Component, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { Classroom } from '../../../models/classroom/classroom.model';
+import type { ClassroomAssignmentResult } from '../../../models/classroom-assignment/classroom-assignment.model';
 import { ClassStudent } from '../../../models/enrollment/enrollment.model';
 import { ClassroomService } from '../../../service/classroom-service/classroom.service';
 import { EnrollmentService } from '../../../service/enrollment-service/enrollment.service';
 import { apiError } from '../../../shared/api-error';
+import { classroomSeatsLabel } from '../../../shared/classroom-seats';
+import { ClassroomAssignmentComponent } from '../../enrollment/classroom-assignment/classroom-assignment.component';
 
 @Component({
   selector: 'app-school-class-detail',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, ClassroomAssignmentComponent],
   templateUrl: './school-class-detail.component.html',
   styleUrl: './school-class-detail.component.css'
 })
@@ -23,6 +26,14 @@ export class SchoolClassDetailComponent implements OnInit {
   readonly establishmentId = input.required<string>();
   readonly academicYearId = input.required<string>();
   readonly schoolClassId = input.required<string>();
+  /** `unassignedStudentCount` de /classes ; absent si la liste des classes ne le fournit pas. */
+  readonly unassignedStudentCount = input<number | null | undefined>(null);
+  readonly assigned = output<ClassroomAssignmentResult>();
+  protected readonly assignmentOpen = signal(false);
+  protected canAssign(): boolean {
+    return this.access.hasPermission('can_enrollment_read', this.establishmentId()) && this.access.hasPermission('can_enrollment_update', this.establishmentId());
+  }
+  protected readonly roomLabel = classroomSeatsLabel;
   protected readonly students = signal<ClassStudent[]>([]);
   protected readonly classrooms = signal<Classroom[]>([]);
   protected readonly isLoadingStudents = signal(true);
@@ -33,6 +44,12 @@ export class SchoolClassDetailComponent implements OnInit {
   private roomsRevision = 0;
 
   ngOnInit(): void { this.loadRooms(); this.loadStudents(); }
+
+  /** Les places et la liste changent après un rattachement : relire salles et élèves. */
+  protected onAssigned(result: ClassroomAssignmentResult): void {
+    this.loadRooms(); this.loadStudents();
+    this.assigned.emit(result);
+  }
 
   setClassrooms(rooms: Classroom[]): void {
     this.roomsRevision++;

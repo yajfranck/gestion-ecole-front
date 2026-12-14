@@ -23,6 +23,7 @@ import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { PendingChangesService } from '../../../shared/pending-changes.service';
 import { paymentOrderError } from '../../../shared/payment-order-error';
 import { apiError } from '../../../shared/api-error';
+import { classroomFull, classroomSeatsLabel } from '../../../shared/classroom-seats';
 import { EnrollmentContextService } from '../../../service/enrollment-context-service/enrollment-context.service';
 
 interface FeeLine { fee: TuitionFee; balance: number; previouslyPaid: number; amount: number | null; method: string; reference: string; description: string; minimum?: number; configured?: boolean }
@@ -181,7 +182,7 @@ export class EnrollmentFormComponent implements OnDestroy {
         !this.classes().some((item) => item.id === this.schoolClassId && item.enabled && item.establishmentId === this.establishmentId()) ||
         !this.rooms().some((room) => room.id === this.classroomId)) { this.error.set('Choisissez un élève non inscrit, une classe et une salle active de cette classe.'); return; }
     const selectedRoom = this.rooms().find((room) => room.id === this.classroomId);
-    if (selectedRoom && this.roomOccupancy(selectedRoom.id) >= selectedRoom.maxStudents) {
+    if (selectedRoom && classroomFull(selectedRoom)) {
       this.error.set('Cette salle a atteint sa capacité maximale. Choisissez une autre salle ou augmentez sa capacité si vous y êtes autorisé.');
       return;
     }
@@ -285,8 +286,9 @@ export class EnrollmentFormComponent implements OnDestroy {
   }
 
   protected studentName(): string { const student = this.students().find((item) => item.id === this.studentId); return student ? `${student.firstName} ${student.lastName}` : ''; }
-  protected roomOccupancy(roomId: string): number { return this.enrollments().filter((enrollment) => enrollment.classroomId === roomId && enrollment.status !== 'CANCELLED').length; }
-  protected roomFull(room: Classroom): boolean { return this.roomOccupancy(room.id) >= room.maxStudents; }
+  // Places calculées par le serveur (remainingSeats) : aucun comptage à partir des inscriptions.
+  protected roomFull(room: Classroom): boolean { return classroomFull(room); }
+  protected roomLabel(room: Classroom): string { return classroomSeatsLabel(room); }
   protected methodName(code: string): string { return this.methods().find((method) => method.code === code)?.name ?? code; }
   protected className(): string { return this.classes().find((item) => item.id === this.schoolClassId)?.name ?? ''; }
   protected roomName(): string { return this.rooms().find((item) => item.id === this.classroomId)?.name ?? ''; }

@@ -1,3 +1,4 @@
+import { flushSubjectsPage } from '../../../testing/page-fixture';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
@@ -27,7 +28,7 @@ describe('ClassSubjectManagerComponent', () => {
     return fixture;
   }
   function loaded(assignments: unknown[] = []) {
-    const fixture = setup(); http.expectOne(`${base}/subjects`).flush([subject]); http.expectOne(url).flush(assignments); fixture.detectChanges(); return fixture;
+    const fixture = setup(); flushSubjectsPage(http, `${base}/subjects`, [subject]); http.expectOne(url).flush(assignments); fixture.detectChanges(); return fixture;
   }
 
   it('consulte les affectations sans charger les salles ou les élèves', () => {
@@ -64,7 +65,7 @@ describe('ClassSubjectManagerComponent', () => {
 
   it('prépare plusieurs lignes sans doublonner les matières et retire une saisie sans API', () => {
     const fixture = setup();
-    http.expectOne(`${base}/subjects`).flush([subject, { ...subject, id: 'french', name: 'Français' }]); http.expectOne(url).flush([]); fixture.detectChanges();
+    flushSubjectsPage(http, `${base}/subjects`, [subject, { ...subject, id: 'french', name: 'Français' }]); http.expectOne(url).flush([]); fixture.detectChanges();
     const component = fixture.componentInstance;
     component['rows'][0].subjectId = 'math'; component['add']();
     expect(component['options'](component['rows'][1].key).map(item => item.id)).toEqual(['french']);
@@ -74,7 +75,7 @@ describe('ClassSubjectManagerComponent', () => {
   });
 
   it('reprend uniquement les affectations en échec après un succès partiel', () => {
-    const fixture = setup(); http.expectOne(`${base}/subjects`).flush([subject, { ...subject, id: 'french', name: 'Français' }]); http.expectOne(url).flush([]); fixture.detectChanges();
+    const fixture = setup(); flushSubjectsPage(http, `${base}/subjects`, [subject, { ...subject, id: 'french', name: 'Français' }]); http.expectOne(url).flush([]); fixture.detectChanges();
     const component = fixture.componentInstance;
     component['rows'][0].subjectId = 'math'; component['add'](); component['rows'][1].subjectId = 'french'; component['save']();
     http.expectOne(`${url}/math`).flush(assignment);
@@ -86,7 +87,7 @@ describe('ClassSubjectManagerComponent', () => {
   });
 
   it('renvoie vers le catalogue lorsque les matières doivent être créées', () => {
-    const fixture = setup(); http.expectOne(`${base}/subjects`).flush([]); http.expectOne(url).flush([]); fixture.detectChanges();
+    const fixture = setup(); flushSubjectsPage(http, `${base}/subjects`, []); http.expectOne(url).flush([]); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('a').getAttribute('href')).toBe('/establishments/school/referentials');
   });
 

@@ -65,4 +65,17 @@ describe('StudentAutocompleteComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Accès refusé');
   });
+
+  it('affiche l’élève initial sans rechercher, puis signale une saisie modifiée', () => {
+    const { fixture, field, type, http } = create();
+    const cleared = jasmine.createSpy('cleared');
+    fixture.componentInstance.cleared.subscribe(cleared);
+    fixture.componentRef.setInput('initialStudent', student('1'));
+    fixture.detectChanges();
+    expect(field.value).toBe('Ada Lovelace · STU-1');
+    http.expectNone(() => true);
+    type('Ad');
+    expect(cleared).toHaveBeenCalledTimes(1);
+    search(http, 'Ad').flush(page([]));
+  });
 });

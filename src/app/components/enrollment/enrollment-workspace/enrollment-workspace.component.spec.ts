@@ -109,18 +109,18 @@ describe('EnrollmentWorkspaceComponent', () => {
     const component = fixture.componentInstance; const enrollment = component['enrollments']()[0]; component['roomsByClass'].update((current) => ({ ...current, 'c-1': [...current['c-1'], { ...current['c-1'][0], id: 'room-b', name: 'Salle B' }] }));
     component['startChangingRoom'](enrollment); component['targetRoomId'] = 'room-b'; component['changeRoom'](enrollment);
     const request = http.expectOne(`${base}/school-years/year-1/enrollments/e-1`); expect(request.request.method).toBe('PATCH'); expect(request.request.body).toEqual({ classroomId: 'room-b' }); request.flush({ ...enrollment, classroomId: 'room-b' });
-    expect(component['enrollments']()[0].id).toBe('e-1'); expect(component['enrollments']()[0].classroomId).toBe('room-b'); http.verify();
+    expect(component['enrollments']()[0].id).toBe('e-1'); expect(component['enrollments']()[0].classroomId).toBe('room-b');
+    http.expectOne(`${base}/school-years/year-1/classes/c-1/classrooms`).flush([]); http.verify();
   });
 
-  it('refuse un changement vers une salle pleine avant l’appel API', () => {
+  it('refuse un changement vers une salle que le serveur annonce pleine avant l’appel API', () => {
     TestBed.overrideProvider(WorkspaceAccessService, { useValue: withPermissionChecks({ authorities: signal(['can_enrollment_read', 'can_enrollment_update', 'can_student_read', 'can_school_class_read']) }) });
     const http = TestBed.inject(HttpTestingController); const fixture = TestBed.createComponent(EnrollmentWorkspaceComponent); fixture.detectChanges();
     const enrollment = { id: 'e-1', establishmentId: 'school-1', studentId: 'st-1', academicYearId: 'year-1', schoolClassId: 'c-1', classroomId: 'room', advanceAccepted: false, paymentDecisionBy: null, createdAt: '' };
     flushAll(http, [enrollment]); fixture.detectChanges();
     const component = fixture.componentInstance;
-    const fullRoom = { id: 'room-b', establishmentId: 'school-1', academicYearId: 'year-1', schoolClassId: 'c-1', code: 'B', name: 'Salle B', maxStudents: 1, enabled: true };
+    const fullRoom = { id: 'room-b', establishmentId: 'school-1', academicYearId: 'year-1', schoolClassId: 'c-1', code: 'B', name: 'Salle B', maxStudents: 1, enabled: true, occupiedSeats: 1, remainingSeats: 0 };
     component['roomsByClass'].update((current) => ({ ...current, 'c-1': [...current['c-1'], fullRoom] }));
-    component['enrollments'].update((items) => [...items, { ...enrollment, id: 'e-2', studentId: 'st-2', classroomId: 'room-b' }]);
     component['targetRoomId'] = 'room-b'; component['changeRoom'](enrollment);
 
     http.expectNone(`${base}/school-years/year-1/enrollments/e-1`);
@@ -236,11 +236,10 @@ describe('EnrollmentWorkspaceComponent', () => {
       http.verify();
     });
 
-    it('rend la place d’une inscription annulée disponible pour un changement de salle', () => {
-      // Salle B n'est occupée que par une inscription annulée : le serveur a libéré sa capacité.
-      const { http, component } = mount([active, cancelled], [room('room-a', 'Salle A', 1), room('room-b', 'Salle B', 1)]);
+    it('s’appuie sur les places restantes du serveur pour le changement de salle', () => {
+      const { http, component } = mount([active, cancelled], [{ ...room('room-a', 'Salle A', 1), occupiedSeats: 1, remainingSeats: 0 }, { ...room('room-b', 'Salle B', 1), occupiedSeats: 0, remainingSeats: 1 }]);
 
-      expect(component['roomOccupancy']('room-b', 'e-1')).toBe(0);
+      expect(component['roomLabel'](component['roomsByClass']()['c-1'][1])).toBe('Salle B · 0/1 · 1 place libre');
       component['startChangingRoom'](active);
       component['targetRoomId'] = 'room-b';
       component['changeRoom'](active);
@@ -249,6 +248,19 @@ describe('EnrollmentWorkspaceComponent', () => {
       expect(request.request.body).toEqual({ classroomId: 'room-b' });
       request.flush({ ...active, classroomId: 'room-b' });
       expect(component['actionError']()).toBeNull();
+      // Les places ont changé : la salle de la classe est relue.
+      http.expectOne(`${base}/school-years/year-1/classes/c-1/classrooms`).flush([]);
+      http.verify();
+    });
+
+    it('refuse localement une salle que le serveur annonce complète', () => {
+      const { http, component } = mount([active], [room('room-a', 'Salle A', 1), { ...room('room-b', 'Salle B', 1), occupiedSeats: 1, remainingSeats: 0 }]);
+
+      component['startChangingRoom'](active);
+      component['targetRoomId'] = 'room-b';
+      component['changeRoom'](active);
+
+      expect(component['actionError']()).toContain('capacité maximale');
       http.verify();
     });
 

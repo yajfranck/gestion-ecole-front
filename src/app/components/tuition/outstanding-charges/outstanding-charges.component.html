@@ -2,7 +2,7 @@
   <div class="section-header">
     <div>
       <h2 id="outstanding-title" class="section-title">Créances et soldes à régler</h2>
-      <p class="section-hint">Un paiement ne peut pas dépasser le solde. Le modèle de paiement décide si un versement partiel est accepté.</p>
+      <p class="section-hint">Tous les élèves qui doivent au moins un frais cette année. « Encaisser » demande le type de frais, puis affiche le formulaire de son modèle de paiement.</p>
     </div>
     <button class="state-retry" type="button" (click)="reload()" [disabled]="isLoading()">Actualiser</button>
   </div>
@@ -12,116 +12,92 @@
   } @else if (loadError()) {
     <div class="state-error" role="alert"><p>{{ loadError() }}</p><button class="state-retry" type="button" (click)="reload()">Réessayer</button></div>
   } @else if (outstandingCharges().length) {
+    <div class="border-b border-line-soft px-5 py-4 sm:px-6">
+      <form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(16rem,1fr)_14rem_13rem_auto] lg:items-end" aria-label="Filtrer les créances" (submit)="$event.preventDefault(); submitSearch()">
+        <div class="form-field min-w-0 sm:col-span-2 lg:col-span-1">
+          <label class="form-label" for="outstanding-search">Nom de l’élève</label>
+          <div class="flex gap-2">
+            <input id="outstanding-search" class="form-control min-w-0 flex-1" type="search" name="outstandingSearch" autocomplete="off"
+              placeholder="Nom, prénom ou matricule" [ngModel]="searchDraft()" (ngModelChange)="searchDraft.set($event)" />
+            <button type="submit" class="btn btn-primary shrink-0">Rechercher</button>
+          </div>
+        </div>
+        <label class="form-field min-w-0" for="outstanding-fee-type"><span class="form-label">Type de frais</span>
+          <select id="outstanding-fee-type" class="form-control" name="outstandingFeeType" [ngModel]="feeTypeFilter()" (ngModelChange)="feeTypeFilter.set($event)" [disabled]="!feeTypeOptions().length">
+            <option value="">Tous les types</option>
+            @for (type of feeTypeOptions(); track type.id) { <option [value]="type.id">{{ type.name }}</option> }
+          </select>
+        </label>
+        <label class="form-field min-w-0" for="outstanding-overdue"><span class="form-label">Retard</span>
+          <select id="outstanding-overdue" class="form-control" name="outstandingOverdue" [ngModel]="overdueFilter()" (ngModelChange)="overdueFilter.set($event)">
+            <option value="">Toutes les échéances</option>
+            <option value="overdue">En retard ({{ overdueStudentCount() }} élève{{ overdueStudentCount() > 1 ? 's' : '' }})</option>
+            <option value="upcoming">Non échues ({{ upcomingStudentCount() }} élève{{ upcomingStudentCount() > 1 ? 's' : '' }})</option>
+          </select>
+        </label>
+        <div class="flex min-h-11 items-center sm:col-span-2 lg:col-span-1">
+          @if (hasFilters()) { <button type="button" class="px-2 text-sm font-semibold text-brand-500 underline underline-offset-4" (click)="clearFilters()">Effacer les filtres</button> }
+        </div>
+      </form>
+      <p class="mt-3 text-sm text-ink-3" aria-live="polite">{{ studentRows().length }} élève{{ studentRows().length > 1 ? 's' : '' }}{{ hasFilters() ? ' sur ' + studentCount() : '' }} · {{ filteredCharges().length }} créance{{ filteredCharges().length > 1 ? 's' : '' }} à régler</p>
+      @if (!feeTypeOptions().length) { <p class="form-hint">Le filtre par type demande la consultation des frais et des types de frais.</p> }
+    </div>
+    @if (!studentRows().length) {
+      <div class="state-empty"><p>{{ feeTypeFilter() && !overdueFilter() && !searchTerm() ? 'Aucun élève ne doit de frais « ' + feeTypeName(feeTypeFilter()) + ' » pour cette année.' : 'Aucun élève ne correspond à ces filtres.' }}</p><button class="state-retry" type="button" (click)="clearFilters()">Effacer les filtres</button></div>
+    } @else {
     <div class="table-wrap" role="region" aria-labelledby="outstanding-title" tabindex="0">
       <table class="w-full min-w-[48rem] text-left text-sm">
-        <caption class="sr-only">Créances impayées de l’année</caption>
+        <caption class="sr-only">Élèves qui doivent payer un frais cette année</caption>
         <thead class="table-head">
           <tr>
             <th scope="col" class="px-4 py-3 font-semibold sm:pl-6">Élève</th>
-            <th scope="col" class="px-4 py-3 font-semibold">Frais</th>
-            <th scope="col" class="px-4 py-3 font-semibold">Payé</th>
-            <th scope="col" class="px-4 py-3 font-semibold">Solde</th>
-            <th scope="col" class="px-4 py-3 font-semibold">Échéance</th>
+            <th scope="col" class="px-4 py-3 font-semibold">Frais à régler</th>
+            <th scope="col" class="px-4 py-3 font-semibold">Solde total</th>
+            <th scope="col" class="px-4 py-3 font-semibold">Prochaine échéance</th>
             <th scope="col" class="px-4 py-3 text-right font-semibold sm:pr-6">Actions</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-line-soft">
-          @for (charge of outstandingCharges(); track charge.id) {
-            <tr class="hover:bg-subtle">
+          @for (row of studentRows(); track row.student.id) {
+            <tr class="align-top hover:bg-subtle">
               <th scope="row" class="px-4 py-4 text-left font-semibold text-ink sm:pl-6">
-                {{ studentName(charge) }}<span class="mt-0.5 block font-mono text-xs font-normal text-ink-4">{{ charge.studentNumber }}</span>
+                {{ studentName(row) }}<span class="mt-0.5 block font-mono text-xs font-normal text-ink-4">{{ row.student.studentNumber }}</span>
               </th>
-              <td class="px-4 py-4 text-ink-3">{{ charge.name }}</td>
-              <td class="whitespace-nowrap px-4 py-4 tabular-nums text-ink-4">{{ formatAmount(charge.totalPaid, charge.currency) }} / {{ formatAmount(charge.amount, charge.currency) }}</td>
-              <td class="whitespace-nowrap px-4 py-4 font-semibold tabular-nums text-warning">{{ formatAmount(charge.balance, charge.currency) }}</td>
-              <td class="whitespace-nowrap px-4 py-4">
-                <span class="text-ink-4">{{ charge.dueDate }}</span>
-                @if (charge.overdue) { <span class="ml-2 inline-flex rounded-full border border-danger-line bg-danger-soft px-2 py-0.5 text-[11px] font-semibold text-danger">En retard</span> }
+              <td class="px-4 py-4">
+                <ul class="space-y-1.5" [attr.aria-label]="'Frais à régler par ' + studentName(row)">
+                  @for (charge of row.charges; track charge.id) {
+                    <li class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span class="text-ink-2">{{ charge.name }}</span>
+                      <span class="tabular-nums text-ink-4">{{ formatAmount(charge.balance, charge.currency) }}</span>
+                      @if (charge.overdue) { <span class="inline-flex rounded-full border border-danger-line bg-danger-soft px-2 py-0.5 text-[11px] font-semibold text-danger">En retard</span> }
+                      @if (charge.paymentEligibility?.blocked) { <span class="text-xs text-danger" [attr.title]="'Réglez d’abord : ' + blockingNames(charge)">🔒 bloqué</span> }
+                    </li>
+                  }
+                </ul>
               </td>
+              <td class="whitespace-nowrap px-4 py-4 font-semibold tabular-nums text-warning">
+                @for (total of row.totals; track total.currency) { <span class="block">{{ formatAmount(total.amount, total.currency) }}</span> }
+              </td>
+              <td class="whitespace-nowrap px-4 py-4 text-ink-4">{{ row.nextDueDate }}</td>
               <td class="px-4 py-3 text-right sm:pr-6">
-                <app-payment-order-status [eligibility]="charge.paymentEligibility" />
-                <app-table-actions [label]="'Actions du solde de ' + studentName(charge)">
-                  <button *appPermission="{ all: ['can_payment_record', 'can_tuition_read'] }" type="button" appTableAction="pay"
-                    [disabled]="charge.paymentEligibility?.blocked || isLoading()" (click)="startPayment(charge)">{{ charge.paymentEligibility?.blocked ? '🔒 Bloqué' : 'Encaisser' }}</button>
+                <app-table-actions [label]="'Actions de ' + studentName(row)">
+                  <button *appPermission="{ all: ['can_payment_record', 'can_tuition_read', 'can_tuition_fee_type_read', 'can_student_read'] }" type="button" appTableAction="pay" aria-haspopup="dialog"
+                    [disabled]="isLoading()" (click)="startPayment(row, $event)">Encaisser</button>
                 </app-table-actions>
-
               </td>
             </tr>
           }
         </tbody>
       </table>
     </div>
+    }
   } @else {
     <p class="state-empty">Aucun solde impayé pour cette année.</p>
   }
 </section>
 
-@if (selectedCharge(); as charge) {
-  <app-form-modal [title]="paymentStep() === 'fee' ? 'Choisir le frais à régler' : 'Encaisser un paiement'" [busy]="savingChargeId() === charge.id" [showTrigger]="false" [open]="true" (closed)="cancelPayment()"><ng-template>
-    <div class="px-5 pt-5 sm:px-6">
-      <app-stepper [steps]="paymentSteps" [current]="paymentStep() === 'fee' ? 1 : 2" label="Étapes de l’encaissement" (selected)="$event === 1 ? backToFee() : confirmFee()" />
-    </div>
-
-    @if (paymentStep() === 'fee') {
-      <div class="form-grid">
-        <p class="form-title">{{ studentName(charge) }} <span class="font-mono text-xs font-normal text-ink-4">{{ charge.studentNumber }}</span></p>
-        <p class="form-hint form-field-wide">Quel frais souhaitez-vous encaisser ? Un frais bloqué par l’ordre de paiement ne peut pas être choisi.</p>
-        <div class="grid gap-3 sm:grid-cols-2 md:col-span-2" role="radiogroup" aria-label="Frais à régler">
-          @for (item of studentCharges(); track item.id) {
-            <app-option-card [title]="item.name" [description]="chargeSummary(item)" [selected]="paymentChargeId() === item.id"
-              [disabled]="item.paymentEligibility?.blocked ?? false" (chosen)="selectFee(item)"><svg lucideReceipt [size]="18" aria-hidden="true"></svg></app-option-card>
-          }
-        </div>
-        @if (paymentError()) { <p class="form-error" role="alert">{{ paymentError() }}</p> }
-        <div class="form-actions">
-          <button class="btn btn-secondary" type="button" (click)="cancelPayment()">Annuler</button>
-          <button class="btn btn-primary" type="button" [disabled]="!selectedCharge()" (click)="confirmFee()">Continuer vers le paiement</button>
-        </div>
-      </div>
-    } @else {
-      <form class="form-grid" (ngSubmit)="recordPayment(charge)" [attr.aria-busy]="savingChargeId() === charge.id">
-        <div class="form-title justify-between">
-          <span>{{ studentName(charge) }} · {{ charge.name }}</span>
-          <button class="text-sm font-semibold text-brand-500 underline" type="button" [disabled]="savingChargeId() === charge.id" (click)="backToFee()">Changer de frais</button>
-        </div>
-        <div class="form-row">
-          <label class="form-field">
-            <span class="form-label is-required">Montant reçu</span>
-            <input class="form-control" [name]="'paymentAmount' + charge.id" type="number" min="0.01" [max]="charge.balance" step="0.01" [(ngModel)]="paymentAmount" required>
-            <span class="form-hint">Solde restant : {{ formatAmount(charge.balance, charge.currency) }}.</span>
-          </label>
-          <label class="form-field">
-            <span class="form-label is-required">Mode de paiement</span>
-            <select class="form-control" [name]="'paymentMethod' + charge.id" [(ngModel)]="paymentMethodCode" required>
-              <option value="" disabled>Choisir un mode</option>
-              @for (method of paymentMethods(); track method.code) { <option [value]="method.code">{{ method.name }}</option> }
-            </select>
-            <span class="form-hint">Le mode « Autre » demande une description.</span>
-          </label>
-        </div>
-        <!-- La description du mode « Autre » suit immédiatement le choix du mode. -->
-        <app-other-payment-description [method]="paymentMethodCode" [(description)]="paymentDescription" [disabled]="savingChargeId() === charge.id" />
-        <label class="form-field">
-          <span class="form-label">Référence <span class="font-normal text-ink-4">(facultative)</span></span>
-          <input class="form-control" [name]="'paymentReference' + charge.id" [(ngModel)]="paymentReference" maxlength="120">
-          <span class="form-hint">Numéro de chèque, de bordereau ou de transaction.</span>
-        </label>
-        @if (derogationRequired()) {
-          @if (access.hasPermission('can_payment_schedule_override', establishmentId())) {
-            <label class="form-field form-field-wide">
-              <span class="form-label is-required">Motif de la dérogation</span>
-              <textarea class="form-control min-h-20" [name]="'derogationReason' + charge.id" [(ngModel)]="derogationReason" maxlength="1000" rows="3" required></textarea>
-            </label>
-          } @else { <p class="form-hint form-field-wide">Votre compte ne permet pas d’accorder cette dérogation. Encaissez le montant attendu ou adressez-vous à une personne habilitée.</p> }
-        }
-        @if (paymentError()) { <p class="form-error" role="alert">{{ paymentError() }}</p> }
-        @if (!paymentMethods().length) { <p class="form-error">Configurez au moins un moyen de paiement avant l’encaissement.</p> }
-        <p class="form-legend">* Champ obligatoire</p>
-        <div class="form-actions">
-          <button class="btn btn-secondary" type="button" (click)="cancelPayment()">Annuler</button>
-          <button class="btn btn-primary" type="submit" [disabled]="savingChargeId() === charge.id || !paymentMethods().length">{{ savingChargeId() === charge.id ? 'Enregistrement…' : 'Enregistrer le paiement' }}</button>
-        </div>
-      </form>
-    }
-  </ng-template></app-form-modal>
+@if (paymentStudent(); as student) {
+  <app-dialog [title]="'Encaisser · ' + student.firstName + ' ' + student.lastName" size="wide" [busy]="collection()?.saving() ?? false" [returnFocusTo]="paymentTrigger" (dismiss)="closePayment()">
+    <app-fee-collection [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [fixedStudent]="student" [feeTypes]="feeTypes()" [classes]="classes()" [paymentMethods]="paymentMethods()" (collected)="onCollected()" />
+  </app-dialog>
 }

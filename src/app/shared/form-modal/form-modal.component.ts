@@ -18,6 +18,8 @@ export class FormModalComponent {
   readonly title = input.required<string>();
   readonly label = input('');
   readonly showTrigger = input(true);
+  /** Avec `showTrigger` à false : élément qui reprend le focus à la fermeture. */
+  readonly returnFocusTo = input<HTMLElement | null>(null);
   readonly busy = input(false);
   readonly working = signal(false);
   readonly guarded = input(false);

@@ -1,0 +1,13 @@
+import type { Classroom } from '../models/classroom/classroom.model';
+
+/** « Sixième A · 22/30 · 8 places libres », à partir des seuls nombres du serveur. */
+export function classroomSeatsLabel(room: Classroom): string {
+  if (room.occupiedSeats == null || room.remainingSeats == null) return `${room.name} · ${room.maxStudents} places`;
+  const free = room.remainingSeats === 0 ? 'complète' : `${room.remainingSeats} place${room.remainingSeats > 1 ? 's' : ''} libre${room.remainingSeats > 1 ? 's' : ''}`;
+  return `${room.name} · ${room.occupiedSeats}/${room.maxStudents} · ${free}`;
+}
+
+/** Sans nombre serveur, on ne bloque pas : le serveur reste juge de la capacité. */
+export function classroomFull(room: Classroom): boolean {
+  return room.remainingSeats != null && room.remainingSeats <= 0;
+}

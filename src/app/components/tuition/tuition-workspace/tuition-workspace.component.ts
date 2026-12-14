@@ -12,11 +12,12 @@ import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, OnInit, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucidePlus } from '@lucide/angular';
 import { SchoolClass } from '../../../models/school-class/school-class.model';
 import { Student } from '../../../models/student/student.model';
+import { StudentAutocompleteComponent } from '../../../shared/student-autocomplete/student-autocomplete.component';
 import {
   CreateTuitionFeeTypeRequest,
   FeeCreationResponse,
@@ -31,7 +32,6 @@ import {
 } from '../../../models/tuition/tuition.model';
 import { TuitionService } from '../../../service/tuition-service/tuition.service';
 import { formatMoney } from '../../../shared/tuition';
-import { FeeCollectionComponent } from '../fee-collection/fee-collection.component';
 import { OutstandingChargesComponent } from '../outstanding-charges/outstanding-charges.component';
 import { PaymentPlanManagerComponent } from '../payment-plan-manager/payment-plan-manager.component';
 import { PaymentScheduleService } from '../../../service/payment-schedule-service/payment-schedule.service';
@@ -43,7 +43,7 @@ type FinanceView = 'collections' | 'models' | 'fees' | 'history' | 'settings' | 
 @Component({
   selector: 'app-tuition-workspace',
   standalone: true,
-  imports: [FeeCollectionComponent, OutstandingChargesComponent, PaymentPlanManagerComponent, PaymentOrderSettingsComponent, PaymentReceiptDownloadComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucidePlus, TuitionFeeWizardComponent, PaymentScheduleWorkspaceComponent],
+  imports: [OutstandingChargesComponent, PaymentPlanManagerComponent, PaymentOrderSettingsComponent, PaymentReceiptDownloadComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucidePlus, TuitionFeeWizardComponent, PaymentScheduleWorkspaceComponent, StudentAutocompleteComponent],
   templateUrl: './tuition-workspace.component.html',
   styleUrl: './tuition-workspace.component.css'
 })
@@ -58,7 +58,6 @@ export class TuitionWorkspaceComponent implements OnInit {
   protected readonly access = inject(WorkspaceAccessService);
   private readonly tuitionService = inject(TuitionService);
   private readonly paymentSchedules = inject(PaymentScheduleService);
-  private readonly outstandingCharges = viewChild(OutstandingChargesComponent);
 
   readonly establishmentId = input.required<string>();
   readonly academicYearId = input.required<string>();
@@ -98,6 +97,14 @@ export class TuitionWorkspaceComponent implements OnInit {
   protected readonly successMessage = signal<string | null>(null);
 
   protected readonly historyStudentId = signal('');
+  /** Élève choisi par la recherche ; à défaut, celui de la liste chargée (lien profond). */
+  private readonly historyStudentChoice = signal<Student | null>(null);
+  protected readonly historyStudent = computed(() => {
+    const id = this.historyStudentId();
+    if (!id) return null;
+    const chosen = this.historyStudentChoice();
+    return chosen?.id === id ? chosen : this.students().find(student => student.id === id) ?? null;
+  });
   protected readonly studentCharges = signal<StudentFeeCharge[]>([]);
   protected readonly isLoadingStudentCharges = signal(false);
   protected readonly studentChargesError = signal<string | null>(null);
@@ -383,12 +390,6 @@ export class TuitionWorkspaceComponent implements OnInit {
     });
   }
 
-  /** Un encaissement modifie les soldes et peut créer un frais « Autres ». */
-  protected onCollected(): void {
-    this.outstandingCharges()?.reload();
-    this.loadFees();
-  }
-
   protected openFeeWizard(): void {
     if (!this.access.hasPermission('can_payment_plan_read', this.establishmentId())) { this.feeWizardOpen.set(true); return; }
     // Sans cette liste, l'assistant ignorerait le modèle du type et imposerait un règlement propre au frais.
@@ -446,12 +447,22 @@ export class TuitionWorkspaceComponent implements OnInit {
     });
   }
 
-  protected onHistoryStudentChanged(event: Event): void {
-    const studentId = (event.target as HTMLSelectElement).value;
-    this.historyStudentId.set(studentId);
+  /** Élève choisi dans la recherche de l'historique (autocomplétion côté serveur). */
+  protected onHistoryStudentSelected(student: Student): void {
+    if (student.establishmentId !== this.establishmentId()) return;
+    this.historyStudentChoice.set(student);
     this.studentCharges.set([]);
     this.receipt.set(null);
-    if (studentId) this.loadStudentCharges(studentId);
+    this.loadStudentCharges(student.id);
+  }
+
+  /** La saisie a été modifiée après un choix : l'historique affiché ne correspond plus au champ. */
+  protected clearHistoryStudent(): void {
+    this.historyStudentId.set('');
+    this.historyStudentChoice.set(null);
+    this.studentCharges.set([]);
+    this.studentChargesError.set(null);
+    this.receipt.set(null);
   }
 
   protected loadReceipt(payment: TuitionPayment | string): void {

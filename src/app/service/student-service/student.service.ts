@@ -12,11 +12,12 @@ export class StudentService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = environment.apiUrl;
 
-  getStudents(establishmentId: string, page = 0, size = 20): Observable<Page<Student>> {
-    return this.http.get<Page<Student>>(
-      `${this.apiUrl}/establishments/${establishmentId}/students`,
-      { params: new HttpParams().set('page', page).set('size', size) }
-    );
+  /** `search` : nom complet dans les deux ordres ou numéro, filtré par le serveur (100 caractères au plus). */
+  getStudents(establishmentId: string, page = 0, size = 20, search = ''): Observable<Page<Student>> {
+    let params = new HttpParams().set('page', page).set('size', size);
+    const term = search.trim().slice(0, 100);
+    if (term) params = params.set('search', term);
+    return this.http.get<Page<Student>>(`${this.apiUrl}/establishments/${establishmentId}/students`, { params });
   }
 
   getAllStudents(establishmentId: string): Observable<Student[]> {

@@ -1,4 +1,5 @@
-<section class="section" aria-labelledby="fee-collection-title">
+<section [class.section]="!fixedStudent()" [attr.aria-labelledby]="fixedStudent() ? null : 'fee-collection-title'" [attr.aria-label]="fixedStudent() ? 'Encaisser un frais' : null">
+  @if (!fixedStudent()) {
   <div class="section-header">
     <div>
       <h3 id="fee-collection-title" class="section-title">Encaisser un frais</h3>
@@ -8,25 +9,31 @@
       <a class="btn btn-secondary" [routerLink]="['/establishments', establishmentId(), 'school-years', academicYearId(), 'enrollments']">Inscriptions et dossiers en cours</a>
     }
   </div>
+  }
 
   @if (!canCollect()) {
     <p class="state-empty">Votre compte ne permet pas d’encaisser un frais depuis ce formulaire.</p>
   } @else {
     <div class="form-grid">
+      @if (fixedStudent() && student(); as current) {
+        <p class="flex flex-wrap items-baseline gap-2 rounded-lg border border-line bg-subtle px-4 py-3 text-sm md:col-span-2"><span class="text-ink-4">Élève</span> <span class="font-semibold text-ink">{{ current.firstName }} {{ current.lastName }}</span> <span class="font-mono text-xs text-ink-4">{{ current.studentNumber }}</span></p>
+      }
       <label class="form-field form-field-wide">
         <span class="form-label is-required">Type de frais</span>
         <select class="form-control md:max-w-md" name="collectionFeeType" [ngModel]="feeTypeId()" (ngModelChange)="selectType($event)" [disabled]="saving()">
           <option value="" disabled>Choisir un type de frais</option>
           @for (type of feeTypes(); track type.id) { <option [value]="type.id">{{ type.name }}</option> }
         </select>
+        @if (fixedStudent() && !feeTypeId()) { <span class="form-hint">Le type choisi détermine si l’élève peut payer maintenant et quel modèle de paiement s’applique.</span> }
+        @if (!feeTypes().length) { <span class="form-error">Aucun type de frais n’est configuré pour l’établissement.</span> }
       </label>
 
-      @if (student(); as current) {
+      @if (!fixedStudent() && student(); as current) {
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-subtle px-4 py-3 text-sm md:col-span-2">
           <p class="flex flex-wrap items-baseline gap-2"><span class="text-ink-4">Élève</span> <span class="font-semibold text-ink">{{ current.firstName }} {{ current.lastName }}</span> <span class="font-mono text-xs text-ink-4">{{ current.studentNumber }}</span></p>
           <button class="text-sm font-semibold text-brand-500 underline" type="button" [disabled]="saving()" (click)="changeStudent()">Changer d’élève</button>
         </div>
-      } @else if (form(); as currentForm) {
+      } @else if (!fixedStudent() && form(); as currentForm) {
         @if (currentForm.studentCreationAllowed) {
           <fieldset class="m-0 min-w-0 border-0 p-0 md:col-span-2">
             <legend class="form-label is-required">L’élève a-t-il déjà un dossier dans l’établissement ?</legend>
@@ -68,11 +75,28 @@
 
     @if (student() && form(); as currentForm) {
       @if (currentForm.nextStep === 'ENROLL_STUDENT') {
-        <div class="border-t border-line-soft px-5 py-5 text-sm sm:px-6">
-          <p class="text-ink-2">Cet élève n’est pas encore inscrit pour cette année. L’inscription vérifie ses tuteurs, l’affecte à une classe et encaisse les frais requis.</p>
+        <div class="border-t border-line-soft px-5 py-5 text-sm sm:px-6" role="status">
+          <div class="rounded-lg border border-warning-line bg-warning-soft px-4 py-3">
+            <p class="font-semibold text-warning">Inscription requise</p>
+            <p class="mt-1 text-ink-2">{{ student()?.firstName }} {{ student()?.lastName }} n’a pas encore d’inscription pour cette année. Seule la préinscription peut s’encaisser avant l’inscription : « {{ currentForm.feeTypeName }} » ne peut pas être réglé maintenant.</p>
+            <p class="mt-1 text-ink-3">L’inscription vérifie ses tuteurs, l’affecte à une classe et encaisse les frais requis.</p>
+          </div>
           @if (canEnroll()) { <button class="btn btn-primary mt-4" type="button" aria-haspopup="dialog" [disabled]="loading()" (click)="startEnrollment()">Inscrire cet élève</button> }
           @else { <p class="form-hint mt-2">Votre compte ne permet pas d’inscrire un élève.</p> }
           @if (error()) { <p class="form-error mt-3" role="alert">{{ error() }}</p> }
+        </div>
+      } @else if (ineligibility(); as reason) {
+        <div class="border-t border-line-soft px-5 py-5 text-sm sm:px-6">
+          <div class="rounded-lg border border-danger-line bg-danger-soft px-4 py-3" role="status">
+            <p class="font-semibold text-danger">@if (reason.blockingFees.length) { <span aria-hidden="true">🔒 </span> }{{ reason.title }}</p>
+            <p class="mt-1 text-ink-2">{{ reason.detail }}</p>
+            @if (reason.blockingFees.length) {
+              <ul class="mt-2 list-inside list-disc text-ink-2" aria-label="Frais à régler d’abord">
+                @for (fee of reason.blockingFees; track fee.chargeId) { <li>{{ fee.name }} : {{ money(fee.remainingDue, fee.currency) }} à régler</li> }
+              </ul>
+            }
+          </div>
+          <p class="form-hint mt-3">Choisissez un autre type de frais ci-dessus pour continuer.</p>
         </div>
       } @else {
         <form class="form-grid border-t border-line-soft" (ngSubmit)="submit()" [attr.aria-busy]="saving()">
@@ -93,7 +117,7 @@
               <select class="form-control md:max-w-md" name="collectionFee" required [ngModel]="choice()" (ngModelChange)="selectFee($event)" [disabled]="saving()">
                 <option value="" disabled>Choisir un frais</option>
                 @for (item of currentForm.options; track item.feeId) {
-                  <option [value]="item.feeId" [disabled]="item.balance === 0">{{ item.name }}{{ item.balance === 0 ? ' · soldé' : item.balance === null ? '' : ' · reste ' + money(item.balance, item.currency) }}</option>
+                  <option [value]="item.feeId" [disabled]="item.balance === 0 || !!item.paymentEligibility?.blocked">{{ item.name }}{{ item.balance === 0 ? ' · soldé' : item.paymentEligibility?.blocked ? ' · 🔒 bloqué' : item.balance === null ? '' : ' · reste ' + money(item.balance, item.currency) }}</option>
                 }
                 @if (canCreateOtherFee()) { <option [value]="customFee">Nouveau paiement (tenue, APE…)</option> }
               </select>
