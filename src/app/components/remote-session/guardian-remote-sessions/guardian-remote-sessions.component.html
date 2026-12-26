@@ -1,0 +1,39 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <a class="text-sm text-brand-700 underline" [routerLink]="['/parent/children', studentId()]" [queryParams]="{ academicYearId: yearId() }">Dossier enfant</a>
+      <h1 class="page-heading">Séances à distance</h1>
+      @if (child(); as current) { <p class="page-subtitle">{{ current.firstName }} {{ current.lastName }}</p> }
+    </div>
+    <button class="btn btn-secondary" type="button" [disabled]="loading()" (click)="load(page()?.page)">Actualiser</button>
+  </header>
+  <section class="section" [attr.aria-busy]="loading()">
+    <div class="tab-bar px-3" role="group" aria-label="Période">
+      <button class="tab" type="button" [attr.aria-pressed]="!past()" (click)="select(false)">Aujourd’hui et à venir</button>
+      <button class="tab" type="button" [attr.aria-pressed]="past()" (click)="select(true)">Passées</button>
+    </div>
+    @if (error()) { <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="load(page()?.page)">Réessayer</button></div> }
+    @if (loading() && !page()) { <p class="state-loading" role="status">Chargement des séances…</p> }
+    @if (page(); as result) {
+      <ul class="divide-y divide-line-soft">
+        @for (item of result.content; track item.id) {
+          <li class="flex flex-wrap items-start justify-between gap-3 px-5 py-4 sm:px-6">
+            <div class="min-w-0 flex-1 basis-64">
+              <p class="text-sm font-semibold break-words">{{ item.title }}</p>
+              <p class="mt-0.5 text-sm text-ink-2">{{ item.startsAt | date:'EEEE d MMMM, HH:mm' }} · {{ item.durationMinutes }} min</p>
+              <p class="mt-0.5 text-xs text-ink-4">{{ item.subjectName }} · {{ item.teacherName }}</p>
+              @if (item.instructions) { <p class="mt-2 text-sm leading-6 whitespace-pre-wrap break-words">{{ item.instructions }}</p> }
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="status-badge" [class]="tone(item)">{{ item.status === 'CANCELLED' ? 'Annulée' : phases[item.phase] }}</span>
+              @if (item.participationStatus) { <span class="status-badge" [class]="item.participationStatus === 'PRESENT' ? 'status-success' : 'status-danger'">{{ participation[item.participationStatus] }}</span> }
+              @if (joinUrl(item); as url) { <a class="btn btn-primary" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Rejoindre ' + item.title + ' (nouvel onglet)'">Rejoindre</a> }
+              @if (secureUrl(item.replayUrl); as url) { <a class="btn btn-secondary" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Revoir ' + item.title + ' (nouvel onglet)'">Revoir</a> }
+            </div>
+          </li>
+        } @empty { <li class="state-empty">{{ past() ? 'Aucune séance passée.' : 'Aucune séance à venir.' }}</li> }
+      </ul>
+      <app-pagination [page]="result" noun="séances" [disabled]="loading()" (pageChange)="load($event)" />
+    }
+  </section>
+</section>

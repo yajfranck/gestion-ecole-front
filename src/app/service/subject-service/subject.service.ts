@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '../../models/page/page.model';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { EMPTY, expand, Observable, reduce } from 'rxjs';
@@ -14,7 +15,7 @@ export class SubjectService {
   private readonly apiUrl = environment.apiUrl;
 
   /** Page de matières actives, triées par nom ; `search` cherche dans le nom ou le code (100 caractères au plus). */
-  getSubjectsPage(establishmentId: string, page = 0, size = 20, search = ''): Observable<Page<Subject>> {
+  getSubjectsPage(establishmentId: string, page = 0, size = DEFAULT_PAGE_SIZE, search = ''): Observable<Page<Subject>> {
     let params = new HttpParams().set('page', page).set('size', size);
     const term = search.trim().slice(0, 100);
     if (term) params = params.set('search', term);

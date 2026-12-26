@@ -8,7 +8,7 @@ import { environment } from '../../../environments/environment';
 import { WorkspaceContextService } from '../../shared/workspace-context.service';
 import { DashboardComponent } from './dashboard.component';
 
-const school = { id: 'school', name: 'École Nord', academicYear: { id: 'year', name: '2026-2027', startsOn: '2026-09-01', endsOn: '2027-06-30' }, license: { state: 'ACTIVE', offerCode: 'SCHOOL', validFrom: null, validUntil: null, features: [] }, counts: { students: 12, employees: 3, subjects: 2, classes: 2, enrollments: 10 }, classes: [{ id: 'class', code: '6', name: 'Sixième', series: 'Scientifique', students: 10 }], attendance: { date: '2026-10-17', present: 8, absent: 1, justifiedAbsent: 1, notRecorded: 1 }, finance: [{ currency: 'XOF', amountBilled: 100, amountPaid: 25, balance: 75, overdueBalance: 10 }, { currency: 'EUR', amountBilled: 20, amountPaid: 10, balance: 10, overdueBalance: 0 }], learning: { draftLessons: 1, publishedLessons: 2, draftAssignments: 3, publishedAssignments: 4 } };
+const school = { id: 'school', name: 'École Nord', academicYear: { id: 'year', name: '2026-2027', startsOn: '2026-09-01', endsOn: '2027-06-30' }, license: { state: 'ACTIVE', offerCode: 'SCHOOL', validFrom: null, validUntil: null, features: [] }, counts: { students: 12, employees: 3, subjects: 2, classes: 2, enrollments: 10 }, classes: [{ id: 'class', code: '6', name: 'Sixième', series: 'Scientifique', students: 10 }], attendance: { date: '2026-10-17', present: 8, absent: 1, late: 2, justifiedAbsent: 1, notRecorded: 1 }, finance: [{ currency: 'XOF', amountBilled: 100, amountPaid: 25, balance: 75, overdueBalance: 10 }, { currency: 'EUR', amountBilled: 20, amountPaid: 10, balance: 10, overdueBalance: 0 }], learning: { draftLessons: 1, publishedLessons: 2, draftAssignments: 3, publishedAssignments: 4 } };
 
 describe('DashboardComponent', () => {
   let http: HttpTestingController;
@@ -37,8 +37,8 @@ describe('DashboardComponent', () => {
     flushYears(); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('École Nord');
     expect(fixture.nativeElement.textContent).toContain('Scientifique');
-    expect(fixture.nativeElement.textContent).toContain('XOF');
-    expect(fixture.nativeElement.textContent).toContain('EUR');
+    expect(fixture.nativeElement.textContent).toContain('Franc CFA d’Afrique de l’Ouest');
+    expect(fixture.nativeElement.textContent).toContain('euro');
     expect(TestBed.inject(WorkspaceContextService).current()?.academicYearId).toBe('year');
     fixture.componentInstance['date'] = '2026-10-18';
     fixture.componentInstance['load'](true);
@@ -66,5 +66,26 @@ describe('DashboardComponent', () => {
     fixture.componentInstance['date'] = '2026-10-18'; fixture.componentInstance['load'](true);
     http.expectOne(`${environment.apiUrl}/establishments/school/school-years/year/dashboard?date=2026-10-18`).flush(payload);
     expect(fixture.componentInstance['date']).toBe('2026-10-18');
+  });
+
+  it('affiche les retards à part et permet de revenir à la vue plateforme', () => {
+    TestBed.inject(WorkspaceContextService).current.set({ establishmentId: 'school', establishmentName: 'École Nord', academicYearId: 'year', academicYearName: '2026-2027' });
+    const fixture = TestBed.createComponent(DashboardComponent); fixture.detectChanges();
+    http.expectOne(`${environment.apiUrl}/establishments/school/school-years/year/dashboard`).flush({ scope: 'ESTABLISHMENT', establishment: school, platform: null });
+    flushYears(); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('En retard');
+    ([...fixture.nativeElement.querySelectorAll('[role=group] button')] as HTMLButtonElement[])[1].click();
+    http.expectOne(`${environment.apiUrl}/dashboard`).flush({ scope: 'PLATFORM', establishment: null, platform: {} });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Gérer les établissements');
+  });
+
+  it('oriente un compte d’établissement sans contexte vers le choix d’une école', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ imports: [DashboardComponent], providers: [providePermissionFixture(['can_dashboard_read']), provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(DashboardComponent); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Choisir un établissement');
+    http.expectNone(() => true);
   });
 });

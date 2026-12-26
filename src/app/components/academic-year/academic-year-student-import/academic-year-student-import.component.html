@@ -26,6 +26,7 @@
         @if (file(); as chosen) {
           <p class="form-hint">{{ chosen.name }} · {{ chosen.size / 1024 | number:'1.0-0' }} Ko</p>
         }
+        <app-deferral-approval [allowed]="canApproveDeferral()" [required]="false" [disabled]="busy()" [(reason)]="deferralReason" />
         @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
       </div>
 
@@ -73,7 +74,7 @@
               <caption class="sr-only">Lignes du fichier à corriger</caption>
               <thead class="table-head"><tr><th class="p-3">Ligne</th><th class="p-3">Colonne</th><th class="p-3">Cause</th><th class="p-3">Détail du serveur</th></tr></thead>
               <tbody class="divide-y divide-line-soft">
-                @for (failure of state.errors; track failure.line + ':' + (failure.column ?? '') + ':' + failure.code) {
+                @for (failure of errorPages.rows(); track failure.line + ':' + (failure.column ?? '') + ':' + failure.code) {
                   <tr>
                     <td class="p-3 whitespace-nowrap">{{ failure.line }}</td>
                     <td class="p-3 whitespace-nowrap">{{ failure.column ?? 'Toute la ligne' }}</td>
@@ -84,6 +85,7 @@
               </tbody>
             </table>
           </div>
+          <app-pagination [page]="errorPages.info()" noun="erreurs" (pageChange)="errorPages.go($event)" />
           <p class="form-hint px-5 py-3 sm:px-6">Le numéro de ligne compte l’en-tête du fichier. Corrigez puis déposez à nouveau le fichier complet.</p>
         }
       </section>

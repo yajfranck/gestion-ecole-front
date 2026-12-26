@@ -1,0 +1,59 @@
+@let current = subscription();
+<section class="section" aria-labelledby="subscription-title">
+  <header class="section-header">
+    <div class="min-w-0">
+      <h2 id="subscription-title" class="section-title break-words">{{ current.establishmentName }}</h2>
+      <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-3"><span class="status-badge" [class]="tone(current.status)">{{ statuses[current.status] }}</span>{{ current.offerName }} · {{ current.price | money:current.currency }} · {{ periods[current.billingPeriod] }}</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      @if (canInvoice() && current.status !== 'CANCELLED') { <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="issueInvoice()">Facturer la période suivante</button> }
+      @if (canUpdate()) {
+        @if (!terminated()) { <button class="btn btn-secondary" type="button" aria-haspopup="dialog" [disabled]="busy()" (click)="editingQuotas.set(true)">Modifier les limites</button> }
+        @if (current.status === 'SUSPENDED') { <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="askTransition('reactivate')">Réactiver</button> }
+        @else if (!terminated()) { <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="askTransition('suspend')">Suspendre</button> }
+        @if (!terminated()) { <button class="btn btn-danger" type="button" [disabled]="busy()" (click)="askTransition('cancel')">Résilier</button> }
+      }
+      <button class="btn btn-quiet" type="button" (click)="closed.emit()">Fermer</button>
+    </div>
+  </header>
+  <div class="section-body flex flex-col gap-5">
+    <dl class="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+      <div><dt class="meta-label">Début</dt><dd>{{ current.startsOn | date:'dd/MM/yyyy' }}</dd></div>
+      <div><dt class="meta-label">Fin de l’essai</dt><dd>{{ current.trialEndsOn ? (current.trialEndsOn | date:'dd/MM/yyyy') : '—' }}</dd></div>
+      <div><dt class="meta-label">Période en cours</dt><dd>@if (current.currentPeriodStart && current.currentPeriodEnd) { {{ current.currentPeriodStart | date:'dd/MM/yyyy' }} – {{ current.currentPeriodEnd | date:'dd/MM/yyyy' }} } @else { — }</dd></div>
+      <div><dt class="meta-label">Reste à payer</dt><dd class="font-semibold">{{ current.balanceDue | money:current.currency }}</dd></div>
+    </dl>
+    <app-subscription-usage [subscription]="current" />
+  </div>
+  @if (loading() && !invoices()) { <p class="state-loading" role="status">Chargement des factures…</p> }
+  @if (loadError()) { <div class="state-error" role="alert"><p>{{ loadError() }}</p><button class="state-retry" type="button" (click)="load()">Réessayer</button></div> }
+  @if (invoices(); as items) {
+    <h3 class="form-group-title border-t border-line-soft px-5 pt-5 sm:px-6">Factures</h3>
+    <app-saas-invoice-list [invoices]="items" [canPay]="canPay()" [canCancel]="canInvoice()" [disabled]="busy()" (pay)="paying.set($event)" (cancelInvoice)="askCancelInvoice($event)" (reverse)="askReversal($event)" />
+  }
+  @if (events(); as items) {
+    <h3 class="form-group-title border-t border-line-soft px-5 pt-5 sm:px-6">Historique</h3>
+    <ol class="divide-y divide-line-soft px-5 pb-3 text-sm sm:px-6">
+      @for (event of items; track event.id) {
+        <li class="py-3"><p class="font-medium">{{ eventLabel(event) }}@if (event.toStatus && event.toStatus !== event.fromStatus) { · {{ event.fromStatus ? statuses[event.fromStatus] + ' → ' : '' }}{{ statuses[event.toStatus] }} }</p>
+          @if (event.details) { <p class="break-words text-ink-3">{{ eventDetails(event) }}</p> }
+          <p class="text-xs text-ink-4">{{ event.createdAt | date:'dd/MM/yyyy HH:mm' }} · {{ eventActor(event) }}</p></li>
+      } @empty { <li class="py-3 text-ink-4">Aucun événement.</li> }
+    </ol>
+  }
+</section>
+@if (editingQuotas()) {
+  <app-dialog title="Modifier les limites" [busy]="busy()" (dismiss)="editingQuotas.set(false)">
+    <app-subscription-quota-form [subscription]="current" (busyChange)="busy.set($event)" (saved)="onQuotasSaved()" (cancelled)="editingQuotas.set(false)" />
+  </app-dialog>
+}
+@if (paying(); as invoice) {
+  <app-dialog title="Enregistrer un paiement d’abonnement" size="wide" [busy]="busy()" (dismiss)="paying.set(null)">
+    <app-saas-payment-form [invoice]="invoice" (busyChange)="busy.set($event)" (recorded)="onPaid()" (cancelled)="paying.set(null)" />
+  </app-dialog>
+}
+@if (reason(); as request) {
+  <app-dialog [title]="request.title" [busy]="busy()" (dismiss)="reason.set(null)">
+    <app-subscription-reason-form [explanation]="request.explanation" [action]="request.action" [busy]="busy()" [error]="reasonError()" (confirmed)="confirmReason($event)" (cancelled)="reason.set(null)" />
+  </app-dialog>
+}

@@ -94,6 +94,16 @@ describe('authInterceptor', () => {
     expect(authService.session()).toBeNull();
   });
 
+  it('ne rafraîchit pas et ne joint aucun jeton lorsque la déconnexion est refusée', () => {
+    authenticate();
+    authService.logout();
+    const request = httpTesting.expectOne(`${environment.apiUrl}/logout`);
+    expect(request.request.headers.has('Authorization')).toBeFalse();
+    request.flush(null, { status: 401, statusText: 'Unauthorized' });
+    httpTesting.expectNone(`${environment.apiUrl}/refresh`);
+    expect(authService.session()).toBeNull();
+  });
+
   it('shares one rotating refresh request for concurrent unauthorized calls', () => {
     authenticate();
 

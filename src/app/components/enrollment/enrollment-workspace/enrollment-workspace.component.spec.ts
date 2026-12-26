@@ -11,6 +11,7 @@ import { environment } from '../../../../environments/environment';
 import { EnrollmentWorkspaceComponent } from './enrollment-workspace.component';
 import { ENROLLMENT_DRAFT_OWNER, ENROLLMENT_DRAFT_STORAGE, EnrollmentDraftService } from '../../../service/enrollment-draft-service/enrollment-draft.service';
 import { flushStudentsPage } from '../../../testing/page-fixture';
+import { ToastService } from '../../../service/toast-service/toast.service';
 
 describe('EnrollmentWorkspaceComponent', () => {
   const base = `${environment.apiUrl}/establishments/school-1`;
@@ -172,14 +173,14 @@ describe('EnrollmentWorkspaceComponent', () => {
     const pending = store.create('school-1', 'year-1'); pending.identity = { firstName: 'Maya', lastName: 'Diallo' }; pending.selection.schoolClassId = 'c-1'; store.save(pending);
     const oldDraft = store.create('school-1', 'year-1'); oldDraft.studentId = 'st-1'; oldDraft.identity = { firstName: 'Ada', lastName: 'Lovelace' }; store.save(oldDraft);
     const http = TestBed.inject(HttpTestingController); const fixture = TestBed.createComponent(EnrollmentWorkspaceComponent); fixture.detectChanges();
-    flushAll(http, [{ id: 'e-1', establishmentId: 'school-1', studentId: 'st-1', academicYearId: 'year-1', schoolClassId: 'c-1', classroomId: 'room', createdAt: '2026-10-01T00:00:00Z', advanceAccepted: true, paymentDecisionBy: 'operator' }]); fixture.detectChanges();
+    flushAll(http, [{ id: 'e-1', establishmentId: 'school-1', studentId: 'st-1', academicYearId: 'year-1', schoolClassId: 'c-1', classroomId: 'room', createdAt: '2026-10-01T00:00:00Z', advanceAccepted: true, paymentDecisionBy: 'operator', paymentStatus: 'PARTIALLY_PAID' }]); fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelectorAll('table').length).toBe(1);
     expect(root.querySelector('thead')!.textContent).toContain('Statut');
     expect(root.textContent).not.toContain('Inscriptions à reprendre'); expect(root.textContent).not.toContain('Inscriptions finalisées');
     const rows = [...root.querySelectorAll('tbody tr')]; expect(rows.length).toBe(2);
     const completed = rows.find(row => row.textContent?.includes('Ada Lovelace'))!;
-    expect(completed.textContent).toContain('Terminé'); expect(completed.textContent).toContain('Avance acceptée'); expect(completed.textContent).not.toContain('Reprendre');
+    expect(completed.textContent).toContain('Terminé'); expect(completed.textContent).toContain('Frais réglés en partie · avance acceptée'); expect(completed.textContent).not.toContain('Reprendre');
     const current = rows.find(row => row.textContent?.includes('Maya Diallo'))!;
     expect(current.textContent).toContain('En cours'); expect(current.textContent).toContain('Identité à compléter');
     current.querySelector<HTMLButtonElement>('app-table-actions > button')!.click(); fixture.detectChanges();
@@ -230,9 +231,34 @@ describe('EnrollmentWorkspaceComponent', () => {
       expect(row.textContent).toContain('Annulée');
       expect(row.textContent).not.toContain('Terminé');
       expect(row.textContent).toContain('Inscription annulée · Départ de l’élève');
-      expect(row.textContent).not.toContain('Avance acceptée');
+      expect(row.textContent).not.toContain('avance acceptée');
       expect(row.textContent).toContain('05/11/2026');
       expect(row.querySelector('button[appTableAction="move"]')).toBeNull();
+      http.verify();
+    });
+
+    it('garde l’inscription annulée et permet d’inscrire à nouveau l’élève', () => {
+      const { http, fixture, component } = mount([cancelled], [room('room-b', 'Salle B', 40)]);
+      expect(component['hasEnrollment']('st-2')).toBeFalse();
+      component['enrollments'].update(items => [...items, { ...cancelled, id: 'e-3', status: 'ACTIVE' as const, createdAt: '2026-11-10T00:00:00Z', cancelledAt: null, cancellationReason: null }]);
+      fixture.detectChanges();
+      expect(component['hasEnrollment']('st-2')).toBeTrue();
+      const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr')].map(row => row.textContent!);
+      expect(rows.length).toBe(2);
+      expect(rows[0]).toContain('Terminé');
+      expect(rows[1]).toContain('Annulée');
+      http.verify();
+    });
+
+    it('décrit le règlement d’après les soldes, sans rien affirmer quand ils sont inconnus', () => {
+      const { http, fixture, component } = mount([active], [room('room-a', 'Salle A', 40)]);
+      const row = () => { fixture.detectChanges(); return (fixture.nativeElement as HTMLElement).querySelector('tbody tr')!.textContent!; };
+      expect(row()).toContain('Inscription confirmée');
+      expect(row()).not.toContain('Frais');
+      for (const [paymentStatus, label] of [['UNPAID', 'Frais non réglés'], ['PAID', 'Frais réglés'], ['NO_FEES', 'Aucun frais à régler']] as const) {
+        component['enrollments'].set([{ ...active, paymentStatus }]);
+        expect(row()).toContain(label);
+      }
       http.verify();
     });
 
@@ -248,6 +274,7 @@ describe('EnrollmentWorkspaceComponent', () => {
       expect(request.request.body).toEqual({ classroomId: 'room-b' });
       request.flush({ ...active, classroomId: 'room-b' });
       expect(component['actionError']()).toBeNull();
+      expect(TestBed.inject(ToastService).notifications().at(-1)?.message).toContain('Salle B');
       // Les places ont changé : la salle de la classe est relue.
       http.expectOne(`${base}/school-years/year-1/classes/c-1/classrooms`).flush([]);
       http.verify();

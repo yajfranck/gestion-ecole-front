@@ -1,0 +1,25 @@
+<form class="form-grid" (ngSubmit)="save()" [attr.aria-busy]="saving()">
+  <p class="form-title">Statut actuel <app-student-status-badge [status]="current()" /></p>
+  <label class="form-field"><span class="form-label is-required">Nouveau statut</span>
+    <select class="form-control" name="studentStatus" required [ngModel]="status()" (ngModelChange)="status.set($event); error.set(null)" [disabled]="saving()">
+      <option value="" disabled>Choisir un statut</option>
+      @for (choice of choices(); track choice.value) { <option [value]="choice.value">{{ choice.label }}</option> }
+    </select>
+  </label>
+  <label class="form-field"><span class="form-label">Date d’effet</span><input class="form-control" type="date" name="effectiveDate" [(ngModel)]="effectiveDate" [disabled]="saving()"><span class="form-hint">Sans date, le changement prend effet aujourd’hui.</span></label>
+  @if (status() === 'TRANSFERRED') {
+    <label class="form-field form-field-wide"><span class="form-label">École de destination</span><input class="form-control" name="destinationSchool" maxlength="200" [(ngModel)]="destinationSchool" [disabled]="saving()"></label>
+  }
+  <label class="form-field form-field-wide"><span class="form-label" [class.is-required]="reasonRequired()">Motif</span><textarea class="form-control" name="statusReason" rows="3" maxlength="500" [required]="reasonRequired()" [(ngModel)]="reason" [disabled]="saving()"></textarea></label>
+  @switch (status()) {
+    @case ('PRE_REGISTERED') { <p class="form-hint form-field-wide">L’élève pourra de nouveau être inscrit dans une classe. Son dossier redeviendra actif avec cette inscription.</p> }
+    @case ('ARCHIVED') { <p class="form-hint form-field-wide">Le dossier ne sera plus proposé dans les listes ; son historique est conservé.</p> }
+    @case ('') { <p class="form-hint form-field-wide">Un dossier devient actif lorsque l’élève est inscrit dans une classe.</p> }
+    @default { <p class="form-hint form-field-wide">L’élève ne pourra plus être inscrit tant qu’il n’est pas réintégré.</p> }
+  }
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+  <div class="form-actions">
+    <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
+    <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Changer le statut' }}</button>
+  </div>
+</form>

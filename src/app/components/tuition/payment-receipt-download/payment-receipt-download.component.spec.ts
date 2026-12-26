@@ -8,6 +8,7 @@ import { TuitionService } from '../../../service/tuition-service/tuition.service
 import { PaymentReceiptDownloadComponent } from './payment-receipt-download.component';
 
 const PDF = new Blob(['%PDF-1.7'], { type: 'application/pdf' });
+import { ToastService } from '../../../service/toast-service/toast.service';
 
 describe('PaymentReceiptDownloadComponent', () => {
   let api: jasmine.SpyObj<TuitionService>;
@@ -50,12 +51,12 @@ describe('PaymentReceiptDownloadComponent', () => {
     const fixture = await create();
     fixture.componentInstance['download']();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Impossible de télécharger');
+    expect(TestBed.inject(ToastService).notifications().at(-1)?.message).toContain('Impossible de télécharger');
     expect(fixture.componentInstance['loading']()).toBeFalse();
     api.downloadReceipt.and.returnValue(of(PDF));
     fixture.componentInstance['download']();
     expect(files.save).toHaveBeenCalledTimes(1);
-    expect(fixture.componentInstance['error']()).toBeNull();
+    expect(TestBed.inject(ToastService).notifications()).toHaveSize(1);
   });
   it('bloque les doubles clics et ignore une réponse d’une autre année', async () => {
     const response = new Subject<Blob>();

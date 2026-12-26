@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AcademicYearFormComponent } from '../academic-year-form/academic-year-form.component';
 import { SchoolYearOnboardingService } from '../../../core/school-year-onboarding.service';
+import { ToastService } from '../../../service/toast-service/toast.service';
 import { AcademicYear } from '../../../models/academic-year/academic-year.model';
 
 @Component({
@@ -17,6 +18,7 @@ export class SchoolYearOnboardingComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
 
   ngOnInit(): void {
     this.check();
@@ -34,6 +36,7 @@ export class SchoolYearOnboardingComponent implements OnInit {
       });
   }
   protected onCreated(year: AcademicYear): void {
+    this.toast.success(`L’année scolaire « ${year.name} » a été créée.`);
     if (this.onboarding.complete(year) && this.onboarding.status() === 'ready') this.continue();
   }
   private continue(): void {

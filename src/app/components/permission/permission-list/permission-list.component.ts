@@ -1,3 +1,5 @@
+import { paginate } from '../../../shared/pagination/paginate';
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
@@ -11,6 +13,7 @@ import { describePermission } from './permission-description';
 
 @Component({
   selector: 'app-permissions',
+  imports: [PaginationComponent],
   templateUrl: './permission-list.component.html',
   styleUrl: './permission-list.component.css'
 })
@@ -22,6 +25,7 @@ export class PermissionsComponent implements OnInit {
   protected readonly global = this.route.snapshot?.data?.['global'] === true;
   protected readonly establishmentId = signal('');
   protected readonly permissions = signal<RolePermission[]>([]);
+  protected readonly pages = paginate(this.permissions);
   protected readonly roles = signal<EstablishmentRole[]>([]);
   protected readonly isLoading = signal(true);
   protected readonly errorMessage = signal<string | null>(null);

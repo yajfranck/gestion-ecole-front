@@ -19,19 +19,22 @@ import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/c
 import { DialogComponent } from '../../../shared/dialog/dialog.component';
 import { OptionCardComponent } from '../../../shared/option-card/option-card.component';
 import { StepperComponent, StepperStep } from '../../../shared/stepper/stepper.component';
+import { DeferralApprovalComponent } from '../../../shared/deferral-approval/deferral-approval.component';
+import { DEFERRAL_APPROVAL_MESSAGE, deferralApprovalNeeded } from '../../../shared/payment-rule-error';
 import { CURRENCY_OPTIONS, formatMoney, validTuitionAmount } from '../../../shared/tuition';
 
 import { FeePaymentEditorComponent } from '../fee-payment-editor/fee-payment-editor.component';
 import type { PaymentPlan } from '../../../models/payment-schedule/payment-schedule.model';
 import { paymentModelSummary } from '../../../shared/payment-model';
 import { newFeePayment, previewFeePayment } from '../../../shared/fee-payment';
+import { subscriptionError } from '../../../shared/subscription-error';
 
 const DEFAULT_CURRENCY = 'XOF';
 const LAST_STEP = 3;
 
 @Component({
   selector: 'app-tuition-fee-wizard',
-  imports: [FeePaymentEditorComponent, FormsModule, DatePipe, DialogComponent, StepperComponent, OptionCardComponent, LucideSchool, LucideUsers, LucideUser, LucideTriangleAlert],
+  imports: [DeferralApprovalComponent, FeePaymentEditorComponent, FormsModule, DatePipe, DialogComponent, StepperComponent, OptionCardComponent, LucideSchool, LucideUsers, LucideUser, LucideTriangleAlert],
   templateUrl: './tuition-fee-wizard.component.html',
   styleUrl: './tuition-fee-wizard.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -79,6 +82,11 @@ export class TuitionFeeWizardComponent {
   protected readonly studentId = signal('');
   protected readonly isSaving = signal(false);
   protected readonly error = signal<string | null>(null);
+
+  /** Le serveur a demandé l'approbation du report pour les élèves déjà inscrits. */
+  protected readonly deferralAsked = signal(false);
+  protected readonly deferralReason = signal('');
+  protected readonly canApproveDeferral = computed(() => this.access.hasPermission('can_payment_schedule_override', this.establishmentId()));
 
   protected readonly creatingType = signal(false);
   protected readonly newTypeCode = signal('');
@@ -229,7 +237,7 @@ export class TuitionFeeWizardComponent {
 
   protected submit(): void {
     if (this.isSaving() || ![1, 2, 3].every(step => this.isValid(step))) return;
-    if (!this.canCreateFee()) return;
+    if (!this.canCreateFee() || (this.deferralAsked() && !this.deferralReason().trim())) return;
     const scope = this.scope();
     const request: CreateTuitionFeeRequest = {
       name: this.name().trim(),
@@ -239,6 +247,7 @@ export class TuitionFeeWizardComponent {
       dueDate: this.paymentPreview().dueDate,
       ...(this.description().trim() ? { description: this.description().trim() } : {}),
       ...(this.ownTerms() ? { paymentTerms: this.paymentPreview().terms! } : {}),
+      ...(this.deferralAsked() ? { deferralApprovalReason: this.deferralReason().trim() } : {}),
       ...(scope === 'SCHOOL_CLASS' ? { schoolClassIds: [...this.selectedClassIds()] } : {}),
       ...(scope === 'STUDENT' ? { studentId: this.studentId() } : {})
     };
@@ -250,6 +259,7 @@ export class TuitionFeeWizardComponent {
         this.created.emit(result);
       },
       error: (error: unknown) => {
+        if (deferralApprovalNeeded(error)) this.deferralAsked.set(true);
         this.error.set(this.feeErrorFor(error));
         if (error instanceof HttpErrorResponse && error.status === 409) this.step.set(1);
         this.isSaving.set(false);
@@ -288,6 +298,8 @@ export class TuitionFeeWizardComponent {
   }
 
   private typeErrorFor(error: unknown): string {
+    const subscription = subscriptionError(error);
+    if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
       if (error.status === 400) return 'Le code ou le libellé du type de frais est invalide.';
       if (error.status === 403) return 'Votre compte ne dispose pas de la permission nécessaire pour gérer les types de frais.';
@@ -298,8 +310,11 @@ export class TuitionFeeWizardComponent {
   }
 
   private feeErrorFor(error: unknown): string {
+    const subscription = subscriptionError(error);
+    if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
       if (error.error?.code === 'FEE_DESCRIPTION_REQUIRED') return 'Décrivez l’objet de ce frais de type Autres (tenue, APE…).';
+      if (deferralApprovalNeeded(error)) return DEFERRAL_APPROVAL_MESSAGE;
       if (error.status === 400) return 'Certaines données sont invalides. Vérifiez les champs puis réessayez.';
       if (error.status === 403) return 'Votre compte ne dispose pas de la permission nécessaire.';
       if (error.status === 404) return 'L’établissement, l’année, la classe ou l’élève demandé est introuvable.';

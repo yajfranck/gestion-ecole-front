@@ -1,7 +1,10 @@
 import { withPermissionChecks } from '../../testing/permission-fixture';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { ToastService } from '../../service/toast-service/toast.service';
 import { AuthService } from '../../core/auth.service';
 import { WorkspaceAccessService } from '../../core/workspace-access.service';
 import { WorkspaceContextService } from '../workspace-context.service';
@@ -14,6 +17,8 @@ describe('AuthenticatedLayoutComponent', () => {
     providers: [
       provideZonelessChangeDetection(),
       provideRouter([]),
+      provideHttpClient(),
+      provideHttpClientTesting(),
       { provide: AuthService, useValue: { logout: jasmine.createSpy('logout') } },
       { provide: LicenseAccessService, useValue: { canRead: () => true, canUse: () => false, notice: () => null } },
       { provide: WorkspaceAccessService, useValue: withPermissionChecks({ has: (permission: string) => ['can_establishment_read', 'can_dashboard_read', 'can_employee_read_self', 'can_guardian_read_children'].includes(permission), hasPermission: (permission: string) => permission === 'can_establishment_read' }) }
@@ -179,6 +184,70 @@ describe('AuthenticatedLayoutComponent', () => {
       fixture.detectChanges();
       await fixture.whenStable();
       expect(sidebar.classList).not.toContain('is-open');
+    });
+  });
+
+  describe('menus sans doublon', () => {
+    async function mount(permissions: string[], options: { platform?: string[]; schools?: Record<string, string[]> } = {}) {
+      const has = (permission: string) => permissions.includes(permission);
+      const hasPlatformPermission = (permission: string) => !!options.platform?.includes(permission);
+      TestBed.overrideProvider(WorkspaceAccessService, { useValue: { ...withPermissionChecks({ has, hasPermission: has }), hasPlatformPermission,
+        allowsPlatform: (rule: unknown) => typeof rule === 'string' && hasPlatformPermission(rule),
+        establishmentPermissions: () => options.schools ?? {}, notice: signal<string | null>(null) } });
+      TestBed.inject(WorkspaceContextService).current.set({ establishmentId: 'school-1', establishmentName: 'École', academicYearId: null, academicYearName: null });
+      const openYear = { id: 'year-1', establishmentId: 'school-1', name: 'year-1', startsOn: '2025-09-01', endsOn: '2026-06-30', enabled: true };
+      TestBed.inject(WorkspaceContextService).academicYears.set([openYear]);
+      TestBed.inject(WorkspaceContextService).selectAcademicYear(openYear);
+      const fixture = TestBed.createComponent(AuthenticatedLayoutComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      const hrefs = (selector: string) => [...root.querySelectorAll(`${selector} a`)].map((link) => link.getAttribute('href'));
+      return { fixture, sidebar: hrefs('aside'), all: hrefs(':scope') };
+    }
+    const year = '/establishments/school-1/school-years/year-1';
+
+    it('propose une seule fois inscriptions, présences et finances à l’école', async () => {
+      const { sidebar, all } = await mount(['can_academic_year_read', 'can_enrollment_read', 'can_enrollment_create', 'can_student_read', 'can_school_class_read',
+        'can_attendance_read', 'can_attendance_write', 'can_tuition_read', 'can_permission_read']);
+      for (const path of ['enrollments', 'attendance', 'finance']) expect(all.filter((href) => href === `${year}/${path}`)).withContext(path).toHaveSize(1);
+      expect(sidebar.some((href) => href?.startsWith(year))).toBeFalse();
+      expect(all).toContain('/establishments/school-1/team/permissions');
+      expect(all).not.toContain('/platform/permissions');
+    });
+
+    it('réserve le catalogue des permissions à la plateforme', async () => {
+      const { sidebar } = await mount(['can_permission_read'], { platform: ['can_permission_read'] });
+      expect(sidebar).toContain('/platform/permissions');
+    });
+
+    it('laisse un seul accès aux annonces et aux messages du parent', async () => {
+      const { all } = await mount(['can_guardian_read_children', 'can_communication_read_self']);
+      expect(all.filter((href) => href === '/announcements')).toHaveSize(1);
+      expect(all.filter((href) => href === '/parent/messages')).toHaveSize(1);
+    });
+
+    it('garde les messages du parent quand l’icône ouvre la boîte de l’école', async () => {
+      const staff = await mount(['can_guardian_read_children', 'can_communication_read_self', 'can_conversation_read'], { schools: { 'school-1': ['can_conversation_read'] } });
+      expect(staff.sidebar).toContain('/parent/messages');
+    });
+
+    it('garde les messages du parent sans icône d’en-tête', async () => {
+      expect((await mount(['can_guardian_read_children'])).sidebar).toContain('/parent/messages');
+    });
+
+    it('notifie chaque refus de droits, même identique au précédent', async () => {
+      const { fixture } = await mount([]);
+      const access = TestBed.inject(WorkspaceAccessService);
+      const toast = TestBed.inject(ToastService);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        access.notice.set('Accès refusé.');
+        await fixture.whenStable();
+        expect(toast.notifications().map((item) => item.message)).toEqual(['Accès refusé.']);
+        expect(access.notice()).toBeNull();
+        toast.clear();
+      }
+      expect(fixture.nativeElement.querySelector('main [role="alert"]')).toBeNull();
     });
   });
 });

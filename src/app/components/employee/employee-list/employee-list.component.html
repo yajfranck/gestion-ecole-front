@@ -1,32 +1,29 @@
 <section class="page">
 
-  @if (actionError()) {
-    <p class="rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">{{ actionError() }}</p>
-  }
   <section class="section" aria-labelledby="employees-title">
     <div class="section-header">
-      <h2 id="employees-title" class="section-title">Membres du personnel</h2>
+      <h2 id="employees-title" class="page-heading">Membres du personnel</h2>
       <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
         <label class="block w-full sm:w-72">
           <span class="sr-only">Rechercher</span>
-          <input class="form-control" name="employeeSearch" type="search" [(ngModel)]="searchTerm" placeholder="Rechercher : nom, e-mail ou matricule" aria-label="Rechercher un membre du personnel">
+          <input class="form-control" name="employeeSearch" type="search" [(ngModel)]="searchTerm" placeholder="Nom, e-mail ou matricule" aria-label="Rechercher un membre du personnel">
         </label>
         <button *appPermission="'can_employee_create'; establishment: establishmentId()" class="btn btn-primary" type="button" aria-haspopup="dialog" (click)="openInvitation($event)">Inviter un membre du personnel</button>
       </div>
     </div>
-    @if (isLoading()) {
+    @if (!pages.page() && !employeeError() && pages.loading()) {
       <p class="state-loading" aria-live="polite">Chargement du personnel…</p>
     } @else if (employeeError()) {
       <div class="state-error" role="alert"><p>{{ employeeError() }}</p><button class="state-retry" type="button" (click)="loadEmployees()">Réessayer</button></div>
-    } @else if (filteredEmployees().length === 0) {
-      <p class="state-empty">{{ searchTerm ? 'Aucun membre ne correspond à cette recherche.' : 'Aucun membre du personnel enregistré.' }}</p>
+    } @else if (!employees().length) {
+      <p class="state-empty">{{ searchTerm() ? 'Aucun membre ne correspond à cette recherche.' : 'Aucun membre du personnel enregistré.' }}</p>
     } @else {
-      <div class="overflow-x-auto">
+      <div class="table-wrap" [attr.aria-busy]="pages.loading()">
         <table class="min-w-max w-full text-left text-sm">
           <caption class="sr-only">Membres du personnel de l’établissement</caption>
           <thead class="table-head"><tr><th class="px-4 py-3 font-semibold sm:px-5">Membre</th><th class="px-4 py-3 font-semibold sm:px-5">Poste</th><th class="px-4 py-3 font-semibold sm:px-5">Rôles</th><th class="px-4 py-3 font-semibold sm:px-5">État</th><th class="px-4 py-3 text-right font-semibold sm:px-5">Actions</th></tr></thead>
           <tbody class="divide-y divide-line-soft">
-            @for (employee of filteredEmployees(); track employee.id) {
+            @for (employee of employees(); track employee.id) {
               <tr class="align-top">
                 <td class="min-w-56 px-4 py-3 sm:px-5">
                   <a class="font-semibold text-ink-2 no-underline hover:text-brand-700 hover:underline" [routerLink]="['/establishments', establishmentId(), 'team', 'employees', employee.id]">{{ employee.firstName }} {{ employee.lastName }}</a>
@@ -34,11 +31,11 @@
                   <p class="mt-0.5 font-mono text-xs text-ink-4">{{ employee.employeeNumber }}</p>
                 </td>
                 <td class="px-4 py-3 text-ink-3 sm:px-5">{{ employee.positionName }}</td>
-                <td class="px-4 py-3 sm:px-5"><div class="flex max-w-sm flex-wrap gap-1.5">@for (role of employee.roles; track role) { <span class="rounded-md border border-line px-2 py-1 text-[11px] text-ink-3">{{ roleLabel(role) }}</span> }</div></td>
+                <td class="px-4 py-3 sm:px-5"><div class="flex max-w-sm flex-wrap gap-1.5">@for (role of employee.roles; track role) { <span class="rounded-md border border-line px-2 py-1 text-xs text-ink-3">{{ roleLabel(role) }}</span> }</div></td>
                 <td class="px-4 py-3 sm:px-5">
                   <div class="flex flex-col items-start gap-1.5">
-                    <span class="rounded-full px-2.5 py-1 text-[11px] font-semibold" [class.bg-success-soft]="employee.enabled" [class.text-brand-500]="employee.enabled" [class.bg-muted]="!employee.enabled" [class.text-ink-3]="!employee.enabled">{{ employee.enabled ? 'Actif' : 'Désactivé' }}</span>
-                    @if (!employee.loginEnabled && employee.enabled) { <span class="rounded-full bg-warning-soft px-2.5 py-1 text-[11px] font-semibold text-warning">Invitation en attente</span> }
+                    <span class="rounded-full px-2.5 py-1 text-xs font-semibold" [class.bg-success-soft]="employee.enabled" [class.text-success]="employee.enabled" [class.bg-muted]="!employee.enabled" [class.text-ink-3]="!employee.enabled">{{ employee.enabled ? 'Actif' : 'Désactivé' }}</span>
+                    @if (!employee.loginEnabled && employee.enabled) { <span class="rounded-full bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning">Invitation en attente</span> }
                   </div>
                 </td>
                 <td class="whitespace-nowrap px-4 py-3 text-right sm:px-5">
@@ -46,16 +43,19 @@
                   @if (employee.enabled) {
                     <button *appPermission="'can_employee_update'" type="button" aria-haspopup="dialog" (click)="startEditing(employee, $event)" appTableAction="edit">Modifier</button>
                     <button *appPermission="employee.directRoleCodes.includes('ESTABLISHMENT_ADMIN') ? ['can_employee_assign_roles', 'can_employee_assign_administrator'] : 'can_employee_assign_roles'" type="button" (click)="startEditingRoles(employee)" appTableAction="roles">Rôles</button>
+                    @if (!employee.loginEnabled) { <button *appPermission="'can_employee_create'" type="button" [disabled]="!!pendingActionId()" (click)="confirmInvitation(employee)" appTableAction="mail">Renvoyer l’invitation</button> }
                     <button *appPermission="'can_employee_delete'" type="button" (click)="confirmDeactivation(employee)" appTableAction="power" actionDanger>Désactiver</button>
+                  } @else {
+                    <button *appPermission="'can_employee_delete'" type="button" [disabled]="!!pendingActionId()" (click)="confirmReactivation(employee)" appTableAction="resume">Réactiver</button>
                   }
                 </app-table-actions>
 </td>
               </tr>
               @if (editingRolesId() === employee.id) {
-                <tr><td class="p-0" colspan="5"><app-form-modal title="Modifier les rôles du personnel" [busy]="isSaving()" *appPermission="employee.directRoleCodes.includes('ESTABLISHMENT_ADMIN') ? ['can_employee_assign_roles', 'can_employee_assign_administrator'] : 'can_employee_assign_roles'" (closed)="cancel()" [showTrigger]="false" [open]="true" [error]="actionError()"><ng-template>
+                <tr><td class="p-0" colspan="5"><app-form-modal title="Modifier les rôles du personnel" [busy]="isSaving()" [error]="actionError()" *appPermission="employee.directRoleCodes.includes('ESTABLISHMENT_ADMIN') ? ['can_employee_assign_roles', 'can_employee_assign_administrator'] : 'can_employee_assign_roles'" (closed)="cancel()" [showTrigger]="false" [open]="true" [error]="actionError()"><ng-template>
 <form *appPermission="employee.directRoleCodes.includes('ESTABLISHMENT_ADMIN') ? ['can_employee_assign_roles', 'can_employee_assign_administrator'] : 'can_employee_assign_roles'" class="form-grid" [attr.aria-label]="'Rôles de ' + employee.firstName + ' ' + employee.lastName" (ngSubmit)="saveRoles(employee)" [attr.aria-busy]="isSaving()">
                     <p class="form-title"><span>Rôles de {{ employee.firstName }} {{ employee.lastName }}</span><span class="form-mode">Modification</span></p>
-                    <fieldset class="form-field form-field-wide min-w-0 border-0 p-0"><legend class="form-label is-required">Rôles directs</legend><div class="mt-2 flex flex-wrap gap-x-5 gap-y-3"><label class="inline-flex min-h-9 items-center gap-2 text-sm text-ink-2"><input class="accent-brand-700" type="checkbox" [checked]="directRoleCodes.includes('STAFF')" (change)="toggleRole('STAFF', $event)"> Personnel</label><label *appPermission="'can_employee_assign_administrator'" class="inline-flex min-h-9 items-center gap-2 text-sm text-ink-2"><input class="accent-brand-700" type="checkbox" [disabled]="!access.has('can_employee_assign_administrator') && !directRoleCodes.includes('ESTABLISHMENT_ADMIN')" [checked]="directRoleCodes.includes('ESTABLISHMENT_ADMIN')" (change)="toggleRole('ESTABLISHMENT_ADMIN', $event)"> Administrateur établissement</label></div><span class="form-hint mt-1">Les rôles hérités du poste restent actifs; le serveur décide des attributions permises.</span></fieldset>
+                    <fieldset class="form-field form-field-wide min-w-0 border-0 p-0"><legend class="form-label is-required">Rôles directs</legend><div class="mt-2 flex flex-wrap gap-x-5 gap-y-3"><label class="inline-flex min-h-11 items-center gap-2 text-sm text-ink-2"><input class="accent-brand-700" type="checkbox" [checked]="directRoleCodes.includes('STAFF')" (change)="toggleRole('STAFF', $event)"> Personnel</label><label *appPermission="'can_employee_assign_administrator'" class="inline-flex min-h-11 items-center gap-2 text-sm text-ink-2"><input class="accent-brand-700" type="checkbox" [disabled]="!access.has('can_employee_assign_administrator') && !directRoleCodes.includes('ESTABLISHMENT_ADMIN')" [checked]="directRoleCodes.includes('ESTABLISHMENT_ADMIN')" (change)="toggleRole('ESTABLISHMENT_ADMIN', $event)"> Administrateur établissement</label></div><span class="form-hint mt-1">Les rôles hérités du poste restent actifs; le serveur décide des attributions permises.</span></fieldset>
                     <div class="form-actions"><button class="btn btn-secondary" type="button" (click)="cancel()">Annuler</button><button class="btn btn-primary" type="submit" [disabled]="isSaving() || directRoleCodes.length === 0">{{ isSaving() ? 'Enregistrement…' : 'Enregistrer' }}</button></div>
                   </form>
 </ng-template></app-form-modal>
@@ -66,6 +66,7 @@
           </tbody>
         </table>
       </div>
+      <app-pagination [page]="pages.info()" noun="membres du personnel" [disabled]="pages.loading()" (pageChange)="pages.go($event)" />
     }
   </section>
 

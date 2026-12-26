@@ -12,9 +12,10 @@ export class StudentImportService {
    * Dépose le fichier et répond immédiatement en 202, statut `PENDING`.
    * L'en-tête `Location` n'est pas lisible entre origines : le suivi utilise l'`id` du corps.
    */
-  submit(establishmentId: string, academicYearId: string, file: File): Observable<StudentImport> {
+  submit(establishmentId: string, academicYearId: string, file: File, deferralApprovalReason = ''): Observable<StudentImport> {
     const body = new FormData();
     body.append('file', file, file.name);
+    if (deferralApprovalReason) body.append('deferralApprovalReason', deferralApprovalReason);
     return this.http.post<StudentImport>(this.url(establishmentId, academicYearId), body);
   }
 

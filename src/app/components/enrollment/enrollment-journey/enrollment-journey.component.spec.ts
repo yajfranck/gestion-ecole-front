@@ -112,6 +112,17 @@ describe('EnrollmentJourneyComponent', () => {
     expect(TestBed.inject(PendingChangesService).dirty()).toBeTrue();
   });
 
+  it('refuse un élève transféré ou sorti et indique comment le réintégrer', () => {
+    const fixture = setup();
+    fixture.componentInstance['switchMode']('existing');
+    fixture.componentInstance['existing'].set({ ...student, status: 'TRANSFERRED' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('utilisez « Changer le statut » pour le réintégrer');
+    expect(fixture.componentInstance['canContinue']()).toBeFalse();
+    fixture.componentInstance['chooseExisting']();
+    expect(fixture.componentInstance['student']()).toBeNull();
+  });
+
   it('ne réutilise pas une fiche archivée, inconnue ou déjà inscrite', () => {
     const draft = TestBed.inject(EnrollmentDraftService).create('school', 'year'); draft.studentId = 'absent'; draft.step = 3;
     const fixture = setup(draft);
@@ -149,7 +160,7 @@ describe('EnrollmentJourneyComponent', () => {
     http.expectNone(request => request.method === 'POST');
     fixture.nativeElement.querySelector('app-enrollment-form form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); fixture.detectChanges();
     await fixture.whenStable();
-    expect([...fixture.nativeElement.querySelectorAll('footer button')].map((button: unknown) => (button as HTMLButtonElement).textContent?.trim())).toEqual(['Étape précédente', 'Terminer']);
+    expect([...fixture.nativeElement.querySelectorAll('footer button')].map((button: unknown) => (button as HTMLButtonElement).textContent?.trim())).toEqual(['Étape précédente', 'Confirmer l’inscription']);
     fixture.nativeElement.querySelector('footer .btn-secondary').click(); fixture.detectChanges(); await fixture.whenStable();
     expect([...fixture.nativeElement.querySelectorAll('footer button')].map((button: unknown) => (button as HTMLButtonElement).textContent?.trim())).toEqual(['Étape précédente', 'Enregistrer et quitter', 'Enregistrer et continuer']);
     http.expectNone(request => request.method === 'POST');

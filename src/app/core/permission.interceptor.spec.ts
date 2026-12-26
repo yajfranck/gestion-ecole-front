@@ -2,10 +2,10 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { environment } from '../../environments/environment';
 import { WorkspaceAccessService } from './workspace-access.service';
-import { permissionInterceptor, requestPermissions } from './permission.interceptor';
+import { permissionInterceptor, requestPermissions, SILENT_FORBIDDEN } from './permission.interceptor';
 
 describe('permissionInterceptor', () => {
   let http: HttpTestingController;
@@ -52,6 +52,15 @@ describe('permissionInterceptor', () => {
     expect(notice()).toBeNull();
   });
 
+  it('laisse l’appelant traiter le refus d’une lecture exploratoire, sans bandeau', () => {
+    const url = `${environment.apiUrl}/lecture-exploratoire`;
+    let status = 0;
+    client.get(url, { context: new HttpContext().set(SILENT_FORBIDDEN, true) }).subscribe({ error: (error: HttpErrorResponse) => status = error.status });
+    http.expectOne(url).flush({}, { status: 403, statusText: 'Forbidden' });
+    expect(status).toBe(403);
+    expect(notice()).toBeNull();
+  });
+
   it('laisse le backend contrôler la création d’établissement', () => {
     const url = `${environment.apiUrl}/establishments`;
     client.post(url, {}).subscribe();
@@ -83,6 +92,22 @@ describe('permissionInterceptor', () => {
     permissions = ['can_school_class_create'];
     client.post(url, { classes: [] }).subscribe();
     http.expectOne(url).flush([]);
+  });
+
+  it('exige le périmètre plateforme pour réactiver un établissement, pas un employé', () => {
+    permissions = ['can_establishment_delete', 'can_employee_delete'];
+    const school = `${environment.apiUrl}/establishments/school/reactivation`;
+    const employee = `${environment.apiUrl}/establishments/school/employees/employee/reactivation`;
+    let status = 0;
+    client.post(school, null).subscribe({ error: (error: HttpErrorResponse) => status = error.status });
+    expect(status).toBe(403);
+    http.expectNone(school);
+    client.post(employee, null).subscribe();
+    http.expectOne(employee).flush({});
+
+    platformPermissions = ['can_establishment_delete'];
+    client.post(school, null).subscribe();
+    http.expectOne(school).flush({});
   });
 
   it('signale un 403 serveur sans le convertir en déconnexion ou autre statut', () => {
@@ -123,6 +148,23 @@ describe('Permissions financières conditionnelles', () => {
     expect(requestPermissions('GET', `${imports}/import`, null)).toEqual(['can_student_import']);
     expect(requestPermissions('GET', '/establishments/school/school-years/year/reports/students/export/pdf', null))
       .toEqual(['can_student_report_read','can_student_read','can_tuition_read']);
+  });
+  it('exige le droit de dérogation pour approuver un report de paiement', () => {
+    const year = '/establishments/school/school-years/year';
+    const body = { deferralApprovalReason: 'Accord' };
+    expect(requestPermissions('POST', `${year}/tuition-fees`, body)).toEqual(['can_tuition_create', 'can_payment_schedule_override']);
+    expect(requestPermissions('POST', `${year}/tuition-fees/fee/apply`, body)).toEqual(['can_tuition_apply', 'can_payment_schedule_override']);
+    expect(requestPermissions('POST', `${year}/tuition-fees/fee/apply`, null)).toEqual(['can_tuition_apply']);
+    const form = new FormData();
+    form.append('file', new Blob(['a']), 'a.csv');
+    expect(requestPermissions('POST', `${year}/student-imports`, form)).not.toContain('can_payment_schedule_override');
+    form.append('deferralApprovalReason', 'Accord');
+    expect(requestPermissions('POST', `${year}/student-imports`, form)).toContain('can_payment_schedule_override');
+  });
+  it('exige le droit de santé seulement lorsque la note de santé est modifiée', () => {
+    const path = '/establishments/school/students/student';
+    expect(requestPermissions('PATCH', path, { firstName: 'Ada' })).toEqual(['can_student_update']);
+    expect(requestPermissions('PATCH', path, { healthNotes: '' })).toEqual(['can_student_update', 'can_student_health_read']);
   });
   it('ajoute aux encaissements les droits du frais « Autres » et de la dérogation', () => {
     const year = '/establishments/school/school-years/year';

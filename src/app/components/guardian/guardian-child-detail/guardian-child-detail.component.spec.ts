@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { GuardianChildDetailComponent } from './guardian-child-detail.component';
+import { pageOf } from '../../../testing/page-fixture';
 import { GuardianService } from '../../../service/guardian-service/guardian.service';
 import { GuardianPortalService } from '../../../service/guardian-service/guardian-portal.service';
 import { GuardianChildSummary } from '../../../models/guardian/guardian-portal.model';
@@ -35,8 +36,8 @@ describe('GuardianChildDetailComponent', () => {
     portal.payments.calls.reset();
     portal.summary.and.returnValue(of(summary));
     portal.fees.and.returnValue(of([]));
-    portal.attendance.and.returnValue(of({ records: [] }));
-    portal.payments.and.returnValue(of([]));
+    portal.attendance.and.returnValue(of(pageOf([])));
+    portal.payments.and.returnValue(of(pageOf([])));
     TestBed.configureTestingModule({ imports: [GuardianChildDetailComponent], providers: [provideZonelessChangeDetection(), provideRouter([]),
       { provide: ActivatedRoute, useValue: { paramMap: params, queryParamMap: query } },
       { provide: GuardianService, useValue: children }, { provide: GuardianPortalService, useValue: portal },
@@ -195,11 +196,15 @@ describe('GuardianChildDetailComponent', () => {
     component['from'] = '2026-09-01';
     component['to'] = '2026-09-30';
     component['loadPayments']({ chargeId: 'charge' } as never);
-    expect(portal.payments).toHaveBeenCalledOnceWith('school', 'child', yearId, 'charge', '2026-09-01', '2026-09-30');
+    expect(portal.payments).toHaveBeenCalledOnceWith('school', 'child', yearId, 'charge', { from: '2026-09-01', to: '2026-09-30' }, 0);
+    // Une autre page garde la période du tableau, même si les champs ont changé.
+    component['from'] = '2026-10-01';
+    component['loadPayments']({ chargeId: 'charge' } as never, 1);
+    expect(portal.payments).toHaveBeenCalledWith('school', 'child', yearId, 'charge', { from: '2026-09-01', to: '2026-09-30' }, 1);
   });
 
   it('distingue absence, présence et absence de pointages sans commentaire interne', async () => {
-    portal.attendance.and.returnValue(of({ records: [{ date: '2026-09-01', status: 'ABSENT', absenceJustified: true, parentComment: 'Certificat', comment: 'INTERNE' }] }));
+    portal.attendance.and.returnValue(of(pageOf([{ date: '2026-09-01', status: 'ABSENT', absenceJustified: true, parentComment: 'Certificat', comment: 'INTERNE' }])));
     const fixture = await create();
     fixture.componentInstance['open']('attendance');
     fixture.detectChanges();
@@ -207,7 +212,7 @@ describe('GuardianChildDetailComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Justifiée');
     expect(fixture.nativeElement.textContent).toContain('Certificat');
     expect(fixture.nativeElement.textContent).not.toContain('INTERNE');
-    portal.attendance.and.returnValue(of({ records: [] }));
+    portal.attendance.and.returnValue(of(pageOf([])));
     fixture.componentInstance['loadAttendance']();
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Aucun pointage renseigné');
@@ -226,7 +231,7 @@ describe('GuardianChildDetailComponent', () => {
     portal.summary.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
     const fixture = await create();
     fixture.componentInstance['open']('attendance');
-    expect(portal.attendance).toHaveBeenCalledWith('school', 'child', yearId, jasmine.any(String), jasmine.any(String));
+    expect(portal.attendance).toHaveBeenCalledWith('school', 'child', yearId, { from: jasmine.any(String), to: jasmine.any(String) }, 0);
     expect(fixture.nativeElement.textContent).toContain('Cours et devoirs');
   });
 
@@ -240,5 +245,13 @@ describe('GuardianChildDetailComponent', () => {
     await fixture.whenStable();
     late.next([]);
     expect(fixture.componentInstance['fees']()).toBeNull();
+  });
+
+  it('affiche un retard dans l’historique du parent', async () => {
+    portal.attendance.and.returnValue(of(pageOf([{ date: '2026-09-01', status: 'LATE', absenceJustified: false, parentComment: null }])));
+    const fixture = await create();
+    fixture.componentInstance['open']('attendance');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('En retard');
   });
 });

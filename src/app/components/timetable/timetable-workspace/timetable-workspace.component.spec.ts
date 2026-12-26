@@ -25,6 +25,7 @@ import {
   timetableYear,
 } from '../testing/timetable.fixtures';
 import { TimetableWorkspaceComponent } from './timetable-workspace.component';
+import { ToastService } from '../../../service/toast-service/toast.service';
 
 describe('TimetableWorkspaceComponent', () => {
   const school = `${environment.apiUrl}/establishments/school`;
@@ -235,7 +236,7 @@ describe('TimetableWorkspaceComponent', () => {
     fixture.detectChanges();
     expect(component['editor']()).toBeNull();
     expect(root.querySelector('app-dialog')).toBeNull();
-    expect(root.textContent).toContain('Le créneau a été enregistré.');
+    expect(TestBed.inject(ToastService).notifications().at(-1)?.message).toContain('Le créneau a été enregistré.');
     expect(TestBed.inject(PendingChangesService).saving()).toBeFalse();
   });
   it('archive le créneau récurrent puis recharge les occurrences', () => {
@@ -246,21 +247,17 @@ describe('TimetableWorkspaceComponent', () => {
     expect(request.request.method).toBe('DELETE');
     request.flush(null);
     flushPlanning(http);
-    expect(component['success']()).toContain('archivé');
+    expect(TestBed.inject(ToastService).notifications().at(-1)?.message).toContain('archivé');
   });
-  it('efface les messages de la salle précédente lors du changement de salle', () => {
+  it('retire le lien vers le planning copié lors du changement de salle', () => {
     const { component, root, http } = start();
-    component['success'].set('Planning copié vers une autre salle.');
     component['copiedTarget'].set({ ...timetableRoom, id: 'room-b' });
-    component['actionError'].set('Ancienne erreur');
     const select = root.querySelectorAll<HTMLSelectElement>(
       'section[aria-label="Sélection du planning"] select',
     )[1];
     component['changeRoom']('room-b', select);
     flushPlanning(http, `${classUrl}/classrooms/room-b/timetable`);
-    expect(component['success']()).toBeNull();
     expect(component['copiedTarget']()).toBeNull();
-    expect(component['actionError']()).toBeNull();
   });
   it('annule le suivi d’un archivage lors d’un changement d’année', () => {
     const { component, fixture, http } = start();
@@ -272,7 +269,7 @@ describe('TimetableWorkspaceComponent', () => {
     fixture.detectChanges();
     expect(archive.cancelled).toBeTrue();
     expect(TestBed.inject(PendingChangesService).saving()).toBeFalse();
-    expect(component['success']()).toBeNull();
+    expect(TestBed.inject(ToastService).notifications()).toEqual([]);
     expect(component['entries']()).toEqual([]);
   });
   it('bloque les actions si l’accès de lecture disparaît avant le rafraîchissement de la vue', () => {
@@ -314,7 +311,6 @@ describe('TimetableWorkspaceComponent', () => {
     http.expectOne(`${classUrl}/classrooms`).flush([timetableRoom, target]);
     flushPlanning(http, `${classUrl}/classrooms/room-b/timetable`);
     expect(component['classroomId']()).toBe(target.id);
-    expect(component['success']()).toBeNull();
     expect(component['copiedTarget']()).toBeNull();
   });
   it('ferme le calendrier après succès et recharge les vues datées', () => {
@@ -334,7 +330,7 @@ describe('TimetableWorkspaceComponent', () => {
     flushPlanning(http);
     fixture.detectChanges();
     expect(root.querySelector('app-dialog')).toBeNull();
-    expect(component['success']()).toContain('enregistrés pour toute l’année');
+    expect(TestBed.inject(ToastService).notifications().at(-1)?.message).toContain('enregistrés pour toute l’année');
     expect(TestBed.inject(PendingChangesService).saving()).toBeFalse();
   });
   it('refuse une date hors année sans envoyer de requête', () => {
@@ -343,7 +339,7 @@ describe('TimetableWorkspaceComponent', () => {
     component['changeDate']('2027-09-01');
     expect(component['date']()).toBe(previous);
     http.expectNone((request) => request.url.startsWith(base));
-    expect(component['actionError']()).toContain('année scolaire');
+    expect(TestBed.inject(ToastService).notifications().at(-1)?.message).toContain('année scolaire');
   });
   it('navigue du lundi au dimanche en conservant la classe et la salle sélectionnées', () => {
     route.snapshot.queryParamMap = convertToParamMap({ classId: 'class', classroomId: 'room-b' });

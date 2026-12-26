@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { LucidePlus, LucideTrash2 } from '@lucide/angular';
 import { concatMap, from, tap } from 'rxjs';
+import { CampusAccessService } from '../../../core/campus-access.service';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { Classroom, ClassroomRequest } from '../../../models/classroom/classroom.model';
 import { ClassroomService } from '../../../service/classroom-service/classroom.service';
@@ -18,6 +19,8 @@ interface RoomRow {
   code: string;
   name: string;
   maxStudents: number | null;
+  /** Chaîne vide : aucun campus. */
+  campusId: string;
 }
 
 @Component({
@@ -32,11 +35,15 @@ export class ClassroomManagerComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
   protected readonly access = inject(WorkspaceAccessService);
+  private readonly campusAccess = inject(CampusAccessService);
+  /** Sans l'option « plusieurs campus », la colonne n'existe pas et rien n'est envoyé. */
+  protected readonly showCampus = computed(() => this.campusAccess.available(this.establishmentId()));
+  protected readonly campuses = computed(() => this.campusAccess.campuses(this.establishmentId()));
+  protected readonly headings = computed(() => ['Code *', 'Nom de la salle *', 'Capacité maximale *', ...(this.showCampus() ? ['Campus'] : [])]);
   readonly establishmentId = input.required<string>();
   readonly academicYearId = input.required<string>();
   readonly schoolClassId = input.required<string>();
   readonly changed = output<Classroom[]>();
-  readonly canceled = output<void>();
   readonly saving = signal(false);
   protected readonly loading = signal(false);
   protected readonly loadError = signal<string | null>(null);
@@ -57,7 +64,7 @@ export class ClassroomManagerComponent implements OnInit {
     this.api.list(this.establishmentId(), this.academicYearId(), this.schoolClassId()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: rooms => {
         this.rows = rooms.filter(room => room.enabled && room.establishmentId === this.establishmentId() && room.academicYearId === this.academicYearId() && room.schoolClassId === this.schoolClassId())
-          .map(room => ({ key: this.nextKey++, saved: room, code: room.code, name: room.name, maxStudents: room.maxStudents }));
+          .map(room => ({ key: this.nextKey++, saved: room, code: room.code, name: room.name, maxStudents: room.maxStudents, campusId: room.campusId ?? '' }));
         this.emitRooms(); this.loading.set(false);
         if (!this.rows.length) this.add();
       },
@@ -67,7 +74,7 @@ export class ClassroomManagerComponent implements OnInit {
 
   protected add(): void {
     if (this.saving() || !this.can('create') || this.rows.filter(row => !row.saved).length >= 100) return;
-    this.rows = [...this.rows, { key: this.nextKey++, saved: null, code: '', name: '', maxStudents: null }];
+    this.rows = [...this.rows, { key: this.nextKey++, saved: null, code: '', name: '', maxStudents: null, campusId: '' }];
   }
 
   protected canAdd(): boolean { return this.can('create') && this.rows.filter(row => !row.saved).length < 100; }
@@ -113,7 +120,7 @@ export class ClassroomManagerComponent implements OnInit {
           ? this.api.update(this.establishmentId(), this.academicYearId(), this.schoolClassId(), row.saved.id, request)
           : this.api.create(this.establishmentId(), this.academicYearId(), this.schoolClassId(), request);
         return call.pipe(tap(room => {
-          row.saved = room; row.code = room.code; row.name = room.name; row.maxStudents = room.maxStudents;
+          row.saved = room; row.code = room.code; row.name = room.name; row.maxStudents = room.maxStudents; row.campusId = room.campusId ?? '';
           this.emitRooms();
         }));
       }),
@@ -125,12 +132,23 @@ export class ClassroomManagerComponent implements OnInit {
   }
 
   private request(row: RoomRow): ClassroomRequest {
-    return { code: row.code.trim().toUpperCase(), name: row.name.trim(), maxStudents: Number(row.maxStudents) };
+    const request: ClassroomRequest = { code: row.code.trim().toUpperCase(), name: row.name.trim(), maxStudents: Number(row.maxStudents) };
+    if (this.campusModified(row)) Object.assign(request, row.campusId ? { campusId: row.campusId } : { clearCampus: true });
+    return request;
+  }
+
+  private campusModified(row: RoomRow): boolean {
+    return this.showCampus() && row.campusId !== (row.saved?.campusId ?? '');
+  }
+
+  /** Campus archivé encore porté par la salle : affiché, mais plus proposé aux autres. */
+  protected formerCampus(row: RoomRow): Classroom | null {
+    return row.saved?.campusId && !this.campuses().some(campus => campus.id === row.saved?.campusId) ? row.saved : null;
   }
 
   private isModified(row: RoomRow): boolean {
     const value = this.request(row);
-    return row.saved?.code !== value.code || row.saved?.name !== value.name || row.saved?.maxStudents !== value.maxStudents;
+    return row.saved?.code !== value.code || row.saved?.name !== value.name || row.saved?.maxStudents !== value.maxStudents || this.campusModified(row);
   }
 
   private emitRooms(): void { this.changed.emit(this.rows.flatMap(row => row.saved ? [row.saved] : [])); }

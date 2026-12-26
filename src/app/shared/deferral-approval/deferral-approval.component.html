@@ -1,0 +1,9 @@
+@if (allowed()) {
+  <label class="form-field">
+    <span class="form-label" [class.is-required]="required()">Motif d’approbation du report{{ required() ? '' : ' (facultatif)' }}</span>
+    <textarea class="form-control min-h-20" name="deferralApprovalReason" rows="3" maxlength="1000" [required]="required()" [disabled]="disabled()" [ngModel]="reason()" (ngModelChange)="reason.set($event)"></textarea>
+    <span class="form-hint">Nécessaire lorsque le modèle de paiement soumet le report du solde à approbation. Le motif et votre compte sont conservés dans l’historique.</span>
+  </label>
+} @else if (required()) {
+  <p class="form-error" role="alert">Le modèle de paiement soumet ce report à l’approbation d’une personne habilitée. Votre compte ne permet pas de l’accorder.</p>
+}

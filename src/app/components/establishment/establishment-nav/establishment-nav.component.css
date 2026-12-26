@@ -8,7 +8,7 @@
 .nav-trigger svg { transition: transform 150ms; }
 .nav-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
 .nav-trigger[aria-expanded="true"] { @apply bg-muted; }
-.nav-trigger.is-active { @apply bg-success-soft text-brand-700; }
+.nav-trigger.is-active { @apply bg-brand-50 text-brand-700; }
 .context-panel[hidden] { display: none; }
 .context-link.is-active { @apply bg-brand-700 text-white; }
 .compact-trigger { display: none; }

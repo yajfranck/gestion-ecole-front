@@ -39,4 +39,12 @@ describe('StudentImportService', () => {
     request.flush({ id: 'import', status: 'COMPLETED' });
     http.verify();
   });
+
+  it('n’ajoute le motif d’approbation du report que s’il est renseigné', () => {
+    const file = new File(['x'], 'eleves.csv');
+    api.submit('school', 'year', file).subscribe();
+    expect((http.expectOne(base).request.body as FormData).has('deferralApprovalReason')).toBeFalse();
+    api.submit('school', 'year', file, 'Accord de la direction').subscribe();
+    expect((http.expectOne(base).request.body as FormData).get('deferralApprovalReason')).toBe('Accord de la direction');
+  });
 });

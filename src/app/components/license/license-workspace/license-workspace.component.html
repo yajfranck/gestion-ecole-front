@@ -6,11 +6,11 @@
   @if (license.loading()) { <p class="state-loading" role="status">Chargement des licences…</p> }
   @if (license.licenses(); as licenses) {
     @if (!licenses.length) { <p class="state-empty">Aucune licence attribuée.</p> }
-    <div class="table-wrap"><table class="w-full min-w-xl text-left text-sm"><thead><tr><th>Offre</th><th>État</th><th>Début</th><th>Fin exclusive</th><th>Fonctionnalités</th>@if (canManage()) { <th>Actions</th> }</tr></thead><tbody>
-      @for (item of licenses; track item.id) {
+    <div class="section"><div class="table-wrap rounded-t-xl"><table class="w-full min-w-3xl text-left text-sm"><thead><tr><th>Offre</th><th>État</th><th>Début</th><th>Fin</th><th>Fonctionnalités</th>@if (canManage()) { <th class="text-right">Actions</th> }</tr></thead><tbody>
+      @for (item of pages.rows(); track item.id) {
         <tr><td>{{ item.offerName }}</td><td><span class="badge">{{ states[item.state] }}</span></td><td>{{ item.validFrom | date:'short' }}</td><td>{{ item.validUntil ? (item.validUntil | date:'short') : 'Sans échéance' }}</td><td>
           @if (license.offers(); as offers) {
-            @for (offer of offers; track offer.id) { @if (offer.id === item.offerId) { {{ offer.features.join(', ') }} } }
+            @for (offer of offers; track offer.id) { @if (offer.id === item.offerId) { {{ featureLabels(offer) }} } }
           } @else { Non communiquées par le service }
         </td>
         @if (canManage()) { <td class="text-right">
@@ -23,13 +23,21 @@
 </td> }
         </tr>
       }
-    </tbody></table></div>
+    </tbody></table></div><app-pagination [page]="pages.info()" noun="licences" (pageChange)="pages.go($event)" /></div>
   }
   @if (!canManage()) { <p class="mt-4 text-sm text-ink-4">L’attribution et le renouvellement relèvent de l’administration de la plateforme. Aucune demande de renouvellement en ligne n’est disponible.</p> }
-  @if (canAssign()) {
-    <div class="mt-6 flex justify-end">
+  @if (canAssign() || canCreateOffer()) {
+    <div class="mt-6 flex flex-wrap justify-end gap-2">
+      @if (canCreateOffer()) { <button class="btn btn-secondary" type="button" aria-haspopup="dialog" [disabled]="busy()" (click)="openOffer($event)">Créer une offre</button> }
+      @if (canAssign()) {
       <button class="btn btn-primary" type="button" aria-haspopup="dialog" [disabled]="busy() || license.loading() || !establishment()" (click)="openAssignment($event)">Attribuer ou renouveler une offre</button>
+      }
     </div>
+    @if (offerOpen()) {
+      <app-dialog title="Créer une offre de licence" size="wide" [busy]="busy()" [returnFocusTo]="offerTrigger" (dismiss)="offerOpen.set(false)">
+        <app-license-offer-form (busyChange)="busy.set($event)" (created)="onOfferCreated($event)" (cancelled)="offerOpen.set(false)" />
+      </app-dialog>
+    }
     @if (assignmentOpen()) {
       @if (establishment(); as target) {
         <app-dialog title="Attribuer ou renouveler une licence" size="wide" [busy]="busy()" [returnFocusTo]="assignmentTrigger" (dismiss)="closeAssignment()">

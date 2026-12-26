@@ -121,8 +121,6 @@ export class TimetableWorkspaceComponent implements OnDestroy {
   protected readonly referencesError = signal<string | null>(null);
   protected readonly employeesError = signal<string | null>(null);
   protected readonly planningError = signal<string | null>(null);
-  protected readonly actionError = signal<string | null>(null);
-  protected readonly success = signal<string | null>(null);
   protected readonly editor = signal<Editor | null>(null);
   protected readonly selectedEntry = signal<TimetableEntry | null>(null);
   protected readonly view = signal<View>('week');
@@ -220,8 +218,6 @@ export class TimetableWorkspaceComponent implements OnDestroy {
   private archiveRequest?: Subscription;
 
   constructor() {
-    this.toast.connect(this.success, 'success');
-    this.toast.connect(this.actionError, 'error');
     effect(() => {
       const key = this.canRead() ? `${this.establishmentId()}/${this.academicYearId()}` : '';
       untracked(() => {
@@ -283,8 +279,6 @@ export class TimetableWorkspaceComponent implements OnDestroy {
     this.planningError.set(null);
     this.referencesError.set(null);
     this.employeesError.set(null);
-    this.actionError.set(null);
-    this.success.set(null);
     this.loadingClasses.set(false);
     this.loadingRooms.set(false);
     this.loadingPlanning.set(false);
@@ -363,8 +357,6 @@ export class TimetableWorkspaceComponent implements OnDestroy {
     this.roomsError.set(null);
     this.referencesError.set(null);
     this.planningError.set(null);
-    this.actionError.set(null);
-    this.success.set(null);
     this.copiedTarget.set(null);
     this.loadingPlanning.set(false);
     this.loadingRooms.set(false);
@@ -412,8 +404,6 @@ export class TimetableWorkspaceComponent implements OnDestroy {
     }
     this.editor.set(null);
     this.selectedEntry.set(null);
-    this.actionError.set(null);
-    this.success.set(null);
     this.copiedTarget.set(null);
     this.classroomId.set(this.rooms().some((room) => room.id === value) ? value : '');
     this.loadPlanning();
@@ -482,11 +472,10 @@ export class TimetableWorkspaceComponent implements OnDestroy {
     const year = this.year();
     if (!year || !dateInYear(value, year)) {
       if (input) input.value = this.date();
-      this.actionError.set('Choisissez une date comprise dans l’année scolaire.');
+      this.toast.error('Choisissez une date comprise dans l’année scolaire.');
       return;
     }
     this.date.set(value);
-    this.actionError.set(null);
     this.loadPlanning();
   }
   protected shiftDate(direction: number): void {
@@ -584,7 +573,6 @@ export class TimetableWorkspaceComponent implements OnDestroy {
     this.editor.set(editor);
     this.trigger = trigger ?? null;
     this.pending.dirty.set(false);
-    this.actionError.set(null);
   }
   protected editEntry(entry: TimetableEntry): void {
     const scope = this.scope();
@@ -603,7 +591,6 @@ export class TimetableWorkspaceComponent implements OnDestroy {
     this.editor.set('entry');
     this.trigger = null;
     this.pending.dirty.set(false);
-    this.actionError.set(null);
   }
   protected closeEditor(): void {
     if (!this.pending.confirmLeave(() => this.closeEditor())) return;
@@ -616,7 +603,7 @@ export class TimetableWorkspaceComponent implements OnDestroy {
     this.editor.set(null);
     this.selectedEntry.set(null);
     this.copiedTarget.set(null);
-    this.success.set(message);
+    this.toast.success(message);
     this.loadPlanning();
   }
   protected copySaved(result: { entries: TimetableEntry[]; target: Classroom }): void {
@@ -641,8 +628,6 @@ export class TimetableWorkspaceComponent implements OnDestroy {
     
     this.confirmation.confirm('Archiver ce créneau récurrent pour toute sa période de validité ?', () => {
     this.pending.saving.set(true);
-    this.actionError.set(null);
-    this.success.set(null);
     const revision = this.contextRevision;
     this.archiveRequest = this.api
       .archive(scope, entry.id)
@@ -652,13 +637,13 @@ export class TimetableWorkspaceComponent implements OnDestroy {
           if (revision !== this.contextRevision) return;
           this.pending.saving.set(false);
           this.copiedTarget.set(null);
-          this.success.set('Le créneau a été archivé.');
+          this.toast.success('Le créneau a été archivé.');
           this.loadPlanning();
         },
         error: (error: unknown) => {
           if (revision !== this.contextRevision) return;
           this.pending.saving.set(false);
-          this.actionError.set(timetableError(error));
+          this.toast.error(timetableError(error));
         },
       });
 

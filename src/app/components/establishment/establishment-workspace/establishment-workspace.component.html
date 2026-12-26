@@ -2,12 +2,16 @@
   <nav class="mb-3 text-sm text-ink-4" aria-label="Fil d’Ariane">
     <a class="text-brand-500 no-underline hover:text-brand-700" routerLink="/establishments">Établissements</a>
     <span class="px-2" aria-hidden="true">/</span>
-    <span class="text-ink-2">{{ establishmentName() || 'Espace établissement' }}</span>
+    @if (section(); as current) {
+      <a class="text-brand-500 no-underline hover:text-brand-700" [routerLink]="['/establishments', establishmentId()]">{{ establishmentName() || 'Espace établissement' }}</a>
+      @if (current.year && yearName()) { <span class="px-2" aria-hidden="true">/</span><span class="whitespace-nowrap">{{ yearName() }}</span> }
+      <span class="px-2" aria-hidden="true">/</span>
+      <span class="text-ink-2" aria-current="page">{{ current.label }}</span>
+    } @else {
+      <span class="text-ink-2" aria-current="page">{{ establishmentName() || 'Espace établissement' }}</span>
+    }
   </nav>
   <h1 class="sr-only">{{ establishmentName() || 'Établissement' }}</h1>
-  @if (licenseRegistered()) {
-    <p class="mb-4 border-l-4 border-brand-500 bg-success-soft p-4 text-sm text-success" role="status">La licence de l’établissement a été enregistrée.</p>
-  }
 
   @if (isLoading()) {
     <div class="h-36 animate-pulse rounded-xl border border-line bg-white" aria-label="Chargement de l’établissement"></div>

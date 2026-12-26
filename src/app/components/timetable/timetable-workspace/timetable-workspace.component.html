@@ -2,7 +2,7 @@
   <header class="page-header">
     <div class="flex min-w-0 items-start gap-3 sm:gap-4">
       <span
-        class="hidden size-12 shrink-0 items-center justify-center rounded-xl border border-brand-100 bg-success-soft text-brand-500 sm:flex"
+        class="hidden size-12 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-500 sm:flex"
       >
         <svg lucideCalendarDays class="size-6" aria-hidden="true"></svg>
       </span>
@@ -31,23 +31,12 @@
       établissement et une licence adaptée.
     </p>
   } @else if (year(); as currentYear) {
-    @if (success()) {
-      <output class="form-success block"
-        >{{ success() }}
-        @if (copiedTarget()) {
-          <button
-            class="ml-2 font-semibold underline"
-            type="button"
-            (click)="showCopied()"
-            [disabled]="pending.saving()"
-          >
-            Voir le planning copié
-          </button>
-        }
-      </output>
-    }
-    @if (actionError()) {
-      <p class="form-error" role="alert">{{ actionError() }}</p>
+    @if (copiedTarget(); as target) {
+      <p>
+        <button class="btn btn-secondary" type="button" (click)="showCopied()" [disabled]="pending.saving()">
+          Voir le planning copié dans « {{ target.name }} »
+        </button>
+      </p>
     }
     @if (loadingClasses()) {
       <p class="state-loading" role="status">Chargement des classes…</p>

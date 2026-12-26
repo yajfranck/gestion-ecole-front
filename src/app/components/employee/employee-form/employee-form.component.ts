@@ -1,4 +1,3 @@
-import { ToastService } from '../../../service/toast-service/toast.service';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -6,9 +5,11 @@ import { Component, computed, DestroyRef, effect, inject, input, output, signal,
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
-import { Employee, UpdateEmployeeRequest } from '../../../models/employee/employee.model';
+import { employeeConflict } from '../../../shared/employee-conflict';
+import { Employee, EmployeeInvitationResponse, UpdateEmployeeRequest } from '../../../models/employee/employee.model';
 import { EmployeePosition } from '../../../models/position/position.model';
 import { EmployeeService } from '../../../service/employee-service/employee.service';
+import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
   selector: 'app-employee-form',
@@ -17,7 +18,6 @@ import { EmployeeService } from '../../../service/employee-service/employee.serv
   styleUrl: './employee-form.component.css'
 })
 export class EmployeeFormComponent {
-  private readonly toast = inject(ToastService);
   protected readonly access = inject(WorkspaceAccessService);
   private readonly service = inject(EmployeeService);
   private readonly destroyRef = inject(DestroyRef);
@@ -28,7 +28,7 @@ export class EmployeeFormComponent {
   readonly positionError = input<string | null>(null);
   readonly employee = input<Employee | null>(null);
   readonly saved = output<void>();
-  readonly invited = output<string>();
+  readonly invited = output<{ email: string; status: EmployeeInvitationResponse['status'] }>();
   protected readonly permission = computed(() => this.employee() ? 'can_employee_update' : 'can_employee_create');
   protected readonly availablePositions = computed(() => this.positions().filter(position =>
     position.establishmentId === this.establishmentId() && (position.enabled || position.id === this.employee()?.positionId)));
@@ -38,18 +38,15 @@ export class EmployeeFormComponent {
 
   protected readonly isSaving = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
-  protected employeeNumber = '';
   protected firstName = '';
   protected lastName = '';
   protected email = '';
   protected positionId = '';
 
   constructor() {
-    this.toast.connect(this.errorMessage, 'error');
     effect(() => {
       const employee = this.employee();
       untracked(() => {
-        this.employeeNumber = employee?.employeeNumber ?? '';
         this.firstName = employee?.firstName ?? '';
         this.lastName = employee?.lastName ?? '';
         this.email = employee?.email ?? '';
@@ -65,13 +62,12 @@ export class EmployeeFormComponent {
     if (employee && employee.establishmentId !== this.establishmentId()) return;
     if (!employee && (this.isLoadingPositions() || this.positionError())) return;
     const request = {
-      employeeNumber: this.employeeNumber.trim(),
       firstName: this.firstName.trim(),
       lastName: this.lastName.trim(),
       email: this.email.trim(),
       positionId: this.positionId
     };
-    if (!request.employeeNumber || !request.firstName || !request.lastName || !request.email || !request.positionId) return;
+    if (!request.firstName || !request.lastName || !request.email || !request.positionId) return;
 
     const changingPosition = !employee || request.positionId !== employee.positionId;
     if (changingPosition && !this.availablePositions().some(position => position.id === request.positionId && position.enabled)) return;
@@ -82,12 +78,11 @@ export class EmployeeFormComponent {
     // Le PATCH permet de modifier l’identité sans réaffecter le poste actuel.
     const { positionId, ...identity } = request;
     const update: UpdateEmployeeRequest = { ...identity, ...(changingPosition ? { positionId } : {}) };
-    const operation: Observable<unknown> = employee
+    const operation: Observable<Employee | EmployeeInvitationResponse> = employee
       ? this.service.updateEmployee(this.establishmentId(), employee.id, update)
       : this.service.inviteEmployee(this.establishmentId(), request);
     operation.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.employeeNumber = '';
+      next: (result) => {
         this.firstName = '';
         this.lastName = '';
         this.email = '';
@@ -95,7 +90,7 @@ export class EmployeeFormComponent {
         this.isSaving.set(false);
         this.busyChange.emit(false);
         if (employee) this.saved.emit();
-        else this.invited.emit(request.email);
+        else this.invited.emit({ email: request.email, status: (result as EmployeeInvitationResponse).status });
       },
       error: (error: unknown) => {
         this.errorMessage.set(this.errorFor(error));
@@ -106,10 +101,12 @@ export class EmployeeFormComponent {
   }
 
   private errorFor(error: unknown): string {
+    const subscription = subscriptionError(error);
+    if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
       if (error.status === 403) return 'Votre compte ne dispose pas de l’autorisation nécessaire.';
       if (error.status === 404) return 'La fiche ou le poste sélectionné est introuvable ou inaccessible.';
-      if (error.status === 409) return 'Un membre possède déjà cet e-mail ou ce matricule.';
+      if (error.status === 409) return employeeConflict(error);
       if (error.status === 503 && !this.employee()) return 'Le service de courriel est indisponible, l’invitation n’a pas été envoyée.';
       if (error.status === 0) return 'Le serveur est inaccessible. Vérifiez la connexion puis réessayez.';
     }

@@ -4,7 +4,8 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { providePermissionFixture } from '../../../testing/permission-fixture';
-import type { StudentFeeCharge } from '../../../models/tuition/tuition.model';
+import type { OutstandingChargesPage, StudentFeeCharge } from '../../../models/tuition/tuition.model';
+import { pageOf } from '../../../testing/page-fixture';
 import { OutstandingChargesComponent } from './outstanding-charges.component';
 
 const CASHIER = ['can_tuition_read', 'can_tuition_outstanding_read', 'can_payment_record', 'can_tuition_fee_type_read', 'can_student_read'];
@@ -36,9 +37,14 @@ describe('OutstandingChargesComponent', () => {
     return { fixture, http };
   }
 
-  function settle(http: HttpTestingController, charges: StudentFeeCharge[] = [charge]) {
+  const outstanding = (charges: StudentFeeCharge[], overrides: Partial<OutstandingChargesPage> = {}): OutstandingChargesPage =>
+    ({ ...pageOf(charges), totals: charges.length ? [{ currency: 'XAF', balance: 91000, overdueBalance: 21000 }] : [], ...overrides });
+  const outstandingRequest = (http: HttpTestingController, year = 'year') =>
+    http.expectOne((request) => request.url.endsWith(`/school-years/${year}/tuition-fees/outstanding`));
+
+  function settle(http: HttpTestingController, charges: StudentFeeCharge[] = [charge], overrides: Partial<OutstandingChargesPage> = {}) {
     http.expectOne((request) => request.url.endsWith('/establishments/school/payment-methods')).flush([{ code: 'CASH', name: 'Espèces', enabled: true }]);
-    http.expectOne((request) => request.url.endsWith('/school-years/year/tuition-fees/outstanding')).flush(charges);
+    outstandingRequest(http).flush(outstanding(charges, overrides));
   }
 
   it('charge les créances de l’année et les moyens de paiement du périmètre', () => {
@@ -116,7 +122,7 @@ describe('OutstandingChargesComponent', () => {
     fixture.componentInstance['closePayment']();
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).querySelector('dialog')).toBeNull();
-    settle(http);
+    outstandingRequest(http).flush(outstanding([charge]));
     expect(emitted).toHaveBeenCalledTimes(1);
     http.verify();
   });
@@ -127,6 +133,8 @@ describe('OutstandingChargesComponent', () => {
     fixture.detectChanges();
     openRow(fixture);
     fixture.componentInstance['closePayment']();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-fee-collection')).toBeNull();
     http.expectNone(request => request.url.endsWith('/tuition-fees/outstanding'));
     http.verify();
   });
@@ -139,162 +147,160 @@ describe('OutstandingChargesComponent', () => {
     http.verify();
   });
 
-  describe('liste par élève', () => {
-    it('affiche une ligne par élève avec tous ses frais à régler et le solde total', () => {
+  describe('liste paginée par le serveur', () => {
+    const plain = (fixture: ReturnType<typeof mount>['fixture']) => (fixture.nativeElement as HTMLElement).textContent!.replace(/\s+/g, ' ');
+
+    it('conserve l’ordre du serveur et affiche les totaux de tout le résultat, pas de la page', () => {
       const { fixture, http } = mount();
-      settle(http, [charge, secondCharge]);
+      settle(http, [secondCharge, { ...charge, overdue: true }], { totalElements: 45, totalPages: 3, last: false });
       fixture.detectChanges();
-      const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr')];
-      expect(rows.length).toBe(1);
-      expect(rows[0].querySelector('th')!.textContent).toContain('Ada Lovelace');
-      expect([...rows[0].querySelectorAll('li')].map(item => item.textContent)).toEqual([jasmine.stringContaining('Scolarité T1'), jasmine.stringContaining('Cantine T1')]);
-      expect(fixture.componentInstance['studentRows']()[0].totals).toEqual([{ currency: 'XAF', amount: 110 }]);
-      expect(fixture.componentInstance['studentRows']()[0].nextDueDate).toBe('2027-01-15');
+      const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr')].map(row => row.textContent!);
+      expect(rows.length).toBe(2);
+      expect(rows[0]).toContain('Cantine T1');
+      expect(rows[1]).toContain('En retard');
+      expect(plain(fixture)).toContain('45 créances à régler');
+      expect(plain(fixture)).toContain('Reste à payer : 91 000 FCFA');
+      expect(plain(fixture)).toContain('dont en retard : 21 000 FCFA');
+      expect(plain(fixture)).toContain('Page 1 sur 3');
       http.verify();
     });
 
-    it('place les élèves en retard en tête puis trie par nom', () => {
+    it('distingue les deux francs CFA lorsque les totaux portent sur plusieurs devises', () => {
       const { fixture, http } = mount();
-      settle(http, [
-        charge,
-        { ...charge, id: 'c-b', studentId: 'student-2', studentFirstName: 'Grace', studentLastName: 'Hopper' },
-        { ...charge, id: 'c-c', studentId: 'student-3', studentFirstName: 'Alan', studentLastName: 'Turing', overdue: true }
-      ]);
+      settle(http, [charge], { totals: [{ currency: 'XAF', balance: 1, overdueBalance: 0 }, { currency: 'XOF', balance: 2, overdueBalance: 0 }] });
       fixture.detectChanges();
-      const names = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody th')].map(cell => cell.firstChild!.textContent!.trim());
-      expect(names).toEqual(['Alan Turing', 'Grace Hopper', 'Ada Lovelace']);
-      expect((fixture.nativeElement as HTMLElement).querySelector('tbody')!.textContent).toContain('En retard');
+      expect(plain(fixture)).toContain('Afrique centrale) : 1 FCFA');
+      expect(plain(fixture)).toContain('Afrique de l’Ouest) : 2 FCFA');
       http.verify();
+    });
+
+    it('demande la page suivante au serveur', () => {
+      const { fixture, http } = mount();
+      settle(http, [charge], { totalElements: 21, totalPages: 2, last: false });
+      fixture.detectChanges();
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(button => button.textContent?.trim() === 'Suivant')!.click();
+      const request = outstandingRequest(http);
+      expect(request.request.params.get('page')).toBe('1');
+      expect(request.request.params.get('size')).toBe('10');
+      request.flush(outstanding([secondCharge], { page: 1, first: false, totalElements: 21, totalPages: 2 }));
+      fixture.detectChanges();
+      expect(plain(fixture)).toContain('Page 2 sur 2');
+      http.verify();
+    });
+
+    it('revient à la dernière page existante quand un encaissement vide la page affichée', () => {
+      const { fixture, http } = mount();
+      settle(http, [charge], { totalElements: 21, totalPages: 2, last: false });
+      fixture.componentInstance['load'](1);
+      outstandingRequest(http).flush(outstanding([secondCharge], { page: 1, first: false, totalElements: 21, totalPages: 2 }));
+      fixture.componentInstance['onCollected']();
+      fixture.componentInstance['closePayment']();
+      const same = outstandingRequest(http);
+      expect(same.request.params.get('page')).toBe('1');
+      same.flush(outstanding([], { page: 1, first: false, totalElements: 20, totalPages: 1 }));
+      const previous = outstandingRequest(http);
+      expect(previous.request.params.get('page')).toBe('0');
+      previous.flush(outstanding([charge], { totalElements: 20 }));
+      fixture.detectChanges();
+      expect(plain(fixture)).toContain('Ada Lovelace');
+      http.verify();
+    });
+
+    it('propose de réessayer la même page après une erreur', () => {
+      const { fixture, http } = mount();
+      settle(http);
+      fixture.componentInstance['load'](2);
+      outstandingRequest(http).flush(null, { status: 500, statusText: 'Erreur' });
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')!.textContent).toContain('Impossible de charger les soldes impayés.');
+      fixture.componentInstance.reload();
+      expect(outstandingRequest(http).request.params.get('page')).toBe('2');
     });
   });
 
   describe('filtres', () => {
-    const fee = (id: string, feeTypeId: string) => ({ id, feeTypeId } as unknown as import('../../../models/tuition/tuition.model').TuitionFee);
-    const late = { ...secondCharge, id: 'charge-3', feeId: 'fee-2', studentId: 'student-2', studentNumber: 'STU-2', studentFirstName: 'Alan', studentLastName: 'Turing', overdue: true };
-    function mountFiltered() {
-      const ctx = mount();
-      ctx.fixture.componentRef.setInput('fees', [fee('fee-1', 'type-1'), fee('fee-2', 'type-2')]);
-      settle(ctx.http, [charge, secondCharge, late]);
-      ctx.fixture.detectChanges();
-      return ctx;
-    }
-    const students = (fixture: ReturnType<typeof mount>['fixture']) =>
-      [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody th')].map(cell => cell.firstChild!.textContent!.trim());
-    const chargesOf = (fixture: ReturnType<typeof mount>['fixture']) =>
-      [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody li > span:first-child')].map(cell => cell.textContent!.trim());
-    const choose = (fixture: ReturnType<typeof mount>['fixture'], id: string, value: string) => {
-      const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(id)!;
-      select.value = value; select.dispatchEvent(new Event('change')); fixture.detectChanges();
-    };
+    beforeEach(() => jasmine.clock().install());
+    afterEach(() => jasmine.clock().uninstall());
 
-    it('propose les types présents parmi les créances et le nombre d’élèves en retard', async () => {
-      const { fixture, http } = mountFiltered();
-      await fixture.whenStable(); fixture.detectChanges();
-      const root = fixture.nativeElement as HTMLElement;
-      expect([...root.querySelectorAll<HTMLOptionElement>('#outstanding-fee-type option')].map(o => o.textContent?.trim())).toEqual(['Tous les types', 'Cantine', 'Scolarité']);
-      expect([...root.querySelectorAll<HTMLOptionElement>('#outstanding-overdue option')].map(o => o.textContent?.trim())).toEqual(['Toutes les échéances', 'En retard (1 élève)', 'Non échues (1 élève)']);
-      expect(root.textContent).toContain('2 élèves · 3 créances à régler');
-      http.verify();
-    });
-
-    it('filtre par type de frais, à l’intérieur de chaque ligne', async () => {
-      const { fixture, http } = mountFiltered();
-      await fixture.whenStable();
-      choose(fixture, '#outstanding-fee-type', 'type-2');
-      expect(students(fixture)).toEqual(['Alan Turing', 'Ada Lovelace']);
-      expect(chargesOf(fixture)).toEqual(['Cantine T1', 'Cantine T1']);
-      expect(fixture.nativeElement.textContent).toContain('2 élèves sur 2 · 2 créances à régler');
-      http.verify();
-    });
-
-    it('filtre les créances en retard ou non échues, cumulées avec le type', async () => {
-      const { fixture, http } = mountFiltered();
-      await fixture.whenStable();
-      choose(fixture, '#outstanding-overdue', 'overdue');
-      expect(students(fixture)).toEqual(['Alan Turing']);
-      choose(fixture, '#outstanding-overdue', 'upcoming');
-      expect(students(fixture)).toEqual(['Ada Lovelace']);
-      expect(chargesOf(fixture)).toEqual(['Scolarité T1', 'Cantine T1']);
-      choose(fixture, '#outstanding-fee-type', 'type-1');
-      expect(chargesOf(fixture)).toEqual(['Scolarité T1']);
-      http.verify();
-    });
-
-    const search = async (fixture: ReturnType<typeof mount>['fixture'], value: string) => {
-      const root = fixture.nativeElement as HTMLElement;
-      const input = root.querySelector<HTMLInputElement>('#outstanding-search')!;
+    const type = (fixture: ReturnType<typeof mount>['fixture'], value: string) => {
+      const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#outstanding-search')!;
       input.value = value; input.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
-      return () => { root.querySelector<HTMLButtonElement>('form[aria-label="Filtrer les créances"] button[type="submit"]')!.click(); fixture.detectChanges(); };
     };
 
-    it('recherche par nom au clic sur Rechercher, sans tenir compte des accents ni de l’ordre', async () => {
-      const { fixture, http } = mountFiltered();
-      await fixture.whenStable();
-      const submit = await search(fixture, 'turing ALAN');
-      // Rien n'est filtré tant que la recherche n'est pas lancée.
-      expect(students(fixture)).toEqual(['Alan Turing', 'Ada Lovelace']);
-      submit();
-      expect(students(fixture)).toEqual(['Alan Turing']);
-      expect(fixture.nativeElement.textContent).toContain('1 élève sur 2');
-      (await search(fixture, 'lövélace'))();
-      expect(students(fixture)).toEqual(['Ada Lovelace']);
-      (await search(fixture, 'STU-2'))();
-      expect(students(fixture)).toEqual(['Alan Turing']);
-      http.verify();
-    });
-
-    it('cumule la recherche par nom avec les autres filtres et l’efface avec eux', async () => {
-      const { fixture, http } = mountFiltered();
-      await fixture.whenStable();
-      (await search(fixture, 'ada'))();
-      choose(fixture, '#outstanding-fee-type', 'type-2');
-      expect(students(fixture)).toEqual(['Ada Lovelace']);
-      expect(chargesOf(fixture)).toEqual(['Cantine T1']);
-      choose(fixture, '#outstanding-overdue', 'overdue');
-      const root = fixture.nativeElement as HTMLElement;
-      expect(root.textContent).toContain('Aucun élève ne correspond à ces filtres.');
-      [...root.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Effacer les filtres')!.click();
-      fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-      expect(students(fixture).length).toBe(2);
-      expect(root.querySelector<HTMLInputElement>('#outstanding-search')!.value).toBe('');
-      http.verify();
-    });
-
-    it('indique l’absence de résultat et efface les filtres', async () => {
-      const { fixture, http } = mountFiltered();
-      await fixture.whenStable();
-      choose(fixture, '#outstanding-fee-type', 'type-1');
-      choose(fixture, '#outstanding-overdue', 'overdue');
-      const root = fixture.nativeElement as HTMLElement;
-      expect(root.textContent).toContain('Aucun élève ne correspond à ces filtres.');
-      [...root.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Effacer les filtres')!.click();
-      fixture.detectChanges();
-      expect(students(fixture).length).toBe(2);
-      http.verify();
-    });
-
-    it('désactive le filtre par type sans la liste des frais', async () => {
+    it('attend la fin de la saisie avant une seule recherche serveur', async () => {
       const { fixture, http } = mount();
-      settle(http, [charge]);
-      fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-      const root = fixture.nativeElement as HTMLElement;
-      expect(root.querySelector<HTMLSelectElement>('#outstanding-fee-type')!.disabled).toBeTrue();
-      expect(root.textContent).toContain('Le filtre par type demande la consultation des frais');
+      settle(http);
+      // ngModel raccorde le champ après une micro-tâche.
+      await Promise.resolve();
+      type(fixture, 'lov'); jasmine.clock().tick(200);
+      type(fixture, ' lovelace '); jasmine.clock().tick(200);
+      http.expectNone(request => request.url.endsWith('/outstanding'));
+      jasmine.clock().tick(200);
+      const request = outstandingRequest(http);
+      expect(request.request.params.get('search')).toBe('lovelace');
+      expect(request.request.params.get('page')).toBe('0');
+      request.flush(outstanding([]));
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('Aucune créance ne correspond à ces filtres.');
       http.verify();
     });
 
-    it('réinitialise les filtres au changement d’année', async () => {
-      const { fixture, http } = mountFiltered();
-      await fixture.whenStable();
-      choose(fixture, '#outstanding-overdue', 'overdue');
-      (await search(fixture, 'ada'))();
+    it('propose les échéances et les types de frais', () => {
+      const { fixture, http } = mount();
+      settle(http);
+      const options = (id: string) => [...(fixture.nativeElement as HTMLElement).querySelectorAll(`#${id} option`)].map(option => option.textContent!.trim());
+      expect(options('outstanding-due')).toEqual(['Toutes', 'En retard', 'Non échues']);
+      expect(options('outstanding-fee-type')).toEqual(['Tous les types', 'Scolarité', 'Cantine']);
+    });
+
+    it('cumule échéance, type de frais et classe, applique la saisie en attente, puis efface tout', async () => {
+      const { fixture, http } = mount();
+      settle(http);
+      // ngModel raccorde le champ après une micro-tâche.
+      await Promise.resolve();
+      type(fixture, 'ada');
+      fixture.componentInstance['onDueStatus']('NOT_OVERDUE');
+      const first = outstandingRequest(http);
+      expect(first.request.params.get('dueStatus')).toBe('NOT_OVERDUE');
+      expect(first.request.params.get('search')).toBe('ada');
+      fixture.componentInstance['onClassFilter']('class-1');
+      // La réponse du filtre précédent ne doit plus être attendue.
+      expect(first.cancelled).toBeTrue();
+      const second = outstandingRequest(http);
+      expect(second.request.params.get('schoolClassId')).toBe('class-1');
+      second.flush(outstanding([charge], { totalPages: 3, last: false }));
+      fixture.componentInstance['load'](2);
+      outstandingRequest(http).flush(outstanding([charge], { page: 2, totalPages: 3 }));
+      fixture.componentInstance['onFeeType']('type-2');
+      // Un nouveau filtre repart de la première page et garde les précédents.
+      const third = outstandingRequest(http);
+      expect(third.request.params.get('page')).toBe('0');
+      expect(third.request.params.get('feeTypeId')).toBe('type-2');
+      expect(third.request.params.get('dueStatus')).toBe('NOT_OVERDUE');
+      expect(third.request.params.get('schoolClassId')).toBe('class-1');
+      third.flush(outstanding([charge]));
+      fixture.componentInstance['clearFilters']();
+      const cleared = outstandingRequest(http).request.params;
+      expect(cleared.keys().sort()).toEqual(['page', 'size']);
+      jasmine.clock().tick(1000);
+      http.verify();
+    });
+
+    it('réinitialise les filtres et ignore la recherche en attente au changement d’année', async () => {
+      const { fixture, http } = mount();
+      settle(http);
+      // ngModel raccorde le champ après une micro-tâche.
+      await Promise.resolve();
+      type(fixture, 'ada');
       fixture.componentRef.setInput('academicYearId', 'year-2');
       fixture.detectChanges();
-      expect(fixture.componentInstance['overdueFilter']()).toBe('');
-      expect(fixture.componentInstance['searchTerm']()).toBe('');
+      jasmine.clock().tick(1000);
+      expect(fixture.componentInstance['searchDraft']()).toBe('');
+      expect(fixture.nativeElement.textContent).not.toContain('Ada Lovelace');
       http.expectOne(r => r.url.endsWith('/establishments/school/payment-methods')).flush([]);
-      http.expectOne(r => r.url.endsWith('/school-years/year-2/tuition-fees/outstanding')).flush([]);
+      const request = outstandingRequest(http, 'year-2');
+      expect(request.request.params.has('search')).toBeFalse();
+      request.flush(outstanding([]));
       http.verify();
     });
   });
@@ -305,7 +311,7 @@ describe('OutstandingChargesComponent', () => {
     http.expectNone((request) => request.url.endsWith('/tuition-fees/outstanding'));
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Aucun solde impayé');
+    expect(fixture.nativeElement.textContent).toContain('n’est pas autorisée pour votre compte');
     http.verify();
   });
 });

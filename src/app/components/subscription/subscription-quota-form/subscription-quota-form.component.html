@@ -1,0 +1,15 @@
+<form class="form-grid" (ngSubmit)="save()" [attr.aria-busy]="saving()">
+  <p class="text-sm leading-6 text-ink-2 md:col-span-2">Laissez un champ vide pour ne fixer aucune limite.</p>
+  @for (row of rows(); track row.key) {
+    <label class="form-field form-field-wide"><span class="form-label">{{ row.label }}</span>
+      <input class="form-control" type="number" inputmode="numeric" min="0" step="1" placeholder="Illimité" [name]="row.key" [ngModel]="row.value" (ngModelChange)="change(row.key, $event)" [disabled]="saving()">
+      <span class="form-hint">Utilisés actuellement : {{ row.used }}</span>
+      @if (row.below) { <span class="text-sm text-warning" role="status">Limite inférieure à l’usage actuel : rien n’est retiré, mais tout nouvel ajout sera refusé.</span> }
+    </label>
+  }
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+  <div class="form-actions">
+    <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
+    <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer les limites' }}</button>
+  </div>
+</form>

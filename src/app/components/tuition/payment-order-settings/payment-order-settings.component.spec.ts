@@ -6,6 +6,7 @@ import { PaymentOrderService } from '../../../service/payment-order-service/paym
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import type { PaymentOrderConfiguration } from '../../../models/tuition/payment-order.model';
+import { ToastService } from '../../../service/toast-service/toast.service';
 
 describe('PaymentOrderSettingsComponent', () => {
   const configuration: PaymentOrderConfiguration = {enabled: false, mode: 'FULL_PAYMENT', version: 0, feeTypes: [
@@ -32,7 +33,7 @@ describe('PaymentOrderSettingsComponent', () => {
     const saved = api.save.calls.mostRecent().args[1];
     expect(saved.feeTypes.map(type => type.feeTypeId)).toEqual(['second', 'first']);
     expect(saved.feeTypes.map(type => type.priority)).toEqual([1, 2]);
-    expect(element.textContent).toContain('Configuration enregistrée');
+    expect(TestBed.inject(ToastService).notifications().at(-1)?.message).toContain('ordre de paiement a été enregistré');
   });
   it('keeps blocking distinct from activation and enrollment requirements', async () => {
     const {fixture, api, confirm} = await setup(); const element: HTMLElement = fixture.nativeElement;

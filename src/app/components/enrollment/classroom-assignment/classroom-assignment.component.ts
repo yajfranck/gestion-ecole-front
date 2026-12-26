@@ -1,10 +1,13 @@
-import { CurrencyPipe } from '@angular/common';
+import { DEFAULT_PAGE_SIZE } from '../../../models/page/page.model';
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
+import { MoneyPipe } from '../../../shared/money/money.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
+import { CampusAccessService } from '../../../core/campus-access.service';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import type {
   ClassroomAssignmentCandidate, ClassroomAssignmentProblem, ClassroomAssignmentResult
@@ -12,6 +15,7 @@ import type {
 import type { Classroom } from '../../../models/classroom/classroom.model';
 import { ClassroomAssignmentService } from '../../../service/classroom-assignment-service/classroom-assignment.service';
 import { ClassroomService } from '../../../service/classroom-service/classroom.service';
+import { ToastService } from '../../../service/toast-service/toast.service';
 import { apiError } from '../../../shared/api-error';
 import { classroomSeatsLabel } from '../../../shared/classroom-seats';
 
@@ -23,12 +27,13 @@ const MAX_BATCH = 100;
  */
 @Component({
   selector: 'app-classroom-assignment',
-  imports: [CurrencyPipe, FormsModule, RouterLink],
+  imports: [PaginationComponent, MoneyPipe, FormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './classroom-assignment.component.html',
   styleUrl: './classroom-assignment.component.css'
 })
 export class ClassroomAssignmentComponent {
+  private readonly campusAccess = inject(CampusAccessService);
   protected readonly access = inject(WorkspaceAccessService);
   private readonly api = inject(ClassroomAssignmentService);
   private readonly roomsApi = inject(ClassroomService);
@@ -40,7 +45,7 @@ export class ClassroomAssignmentComponent {
   readonly studentIds = input<readonly string[]>([]);
   readonly assigned = output<ClassroomAssignmentResult>();
 
-  protected readonly pageSize = 20;
+  protected readonly pageSize = DEFAULT_PAGE_SIZE;
   protected readonly rooms = signal<Classroom[]>([]);
   protected readonly roomId = signal('');
   protected readonly roomsError = signal<string | null>(null);
@@ -53,7 +58,7 @@ export class ClassroomAssignmentComponent {
   protected readonly selected = signal<ReadonlyMap<string, ClassroomAssignmentCandidate>>(new Map());
   protected readonly submitting = signal(false);
   protected readonly refusal = signal<{ title: string; lines: string[] } | null>(null);
-  protected readonly success = signal<string | null>(null);
+  private readonly toast = inject(ToastService);
 
   protected readonly studentMode = computed(() => this.studentIds().length > 0);
   protected readonly room = computed(() => this.rooms().find(room => room.id === this.roomId()) ?? null);
@@ -91,7 +96,7 @@ export class ClassroomAssignmentComponent {
     this.destroyRef.onDestroy(() => clearTimeout(this.searchTimer));
   }
 
-  protected roomLabel(room: Classroom): string { return classroomSeatsLabel(room); }
+  protected roomLabel(room: Classroom): string { return classroomSeatsLabel(room, this.campusAccess.available(room.establishmentId)); }
 
   protected selectable(candidate: ClassroomAssignmentCandidate): boolean {
     return this.canUpdate() && candidate.eligible && !this.alreadyInRoom(candidate);
@@ -130,7 +135,7 @@ export class ClassroomAssignmentComponent {
   protected selectRoom(id: string): void {
     this.roomId.set(id);
     this.refusal.set(null);
-    this.success.set(null);
+
   }
 
   protected toggle(candidate: ClassroomAssignmentCandidate, checked: boolean): void {
@@ -213,7 +218,7 @@ export class ClassroomAssignmentComponent {
     const sent = this.toSend();
     const names = new Map(sent.map(candidate => [candidate.studentId, this.fullName(candidate)]));
     const [school, year, schoolClass, revision] = [this.establishmentId(), this.academicYearId(), this.schoolClassId(), this.candidatesRevision];
-    this.submitting.set(true); this.refusal.set(null); this.success.set(null);
+    this.submitting.set(true); this.refusal.set(null);
     this.assignRequest = this.api.assign(school, year, schoolClass, room.id, sent.map(candidate => candidate.studentId))
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: result => {
@@ -223,7 +228,7 @@ export class ClassroomAssignmentComponent {
           const updated = this.rooms().find(item => item.id === result.classroomId) ?? room;
           const moved = `${result.assignedCount} élève${result.assignedCount > 1 ? 's' : ''} rattaché${result.assignedCount > 1 ? 's' : ''} à ${room.name}`;
           const unchanged = result.unchangedCount ? ` (${result.unchangedCount} déjà dans la salle)` : '';
-          this.success.set(`${moved}${unchanged}. ${classroomSeatsLabel(updated)}.`);
+          this.toast.success(`${moved}${unchanged}. ${classroomSeatsLabel(updated)}.`);
           this.clearSelection();
           this.loadCandidates(revision === this.candidatesRevision ? this.pageInfo().page : 0);
           this.assigned.emit(result);
@@ -274,7 +279,7 @@ export class ClassroomAssignmentComponent {
     this.rooms.set([]); this.roomId.set(''); this.candidates.set([]); this.clearSelection();
     this.pageInfo.set({ page: 0, first: true, last: true, totalElements: 0, totalPages: 0 });
     this.search.set(''); this.withoutClassroomOnly.set(true);
-    this.submitting.set(false); this.refusal.set(null); this.success.set(null);
+    this.submitting.set(false); this.refusal.set(null);
     this.loadRooms();
     this.loadCandidates(0);
   }

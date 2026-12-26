@@ -1,0 +1,12 @@
+<form class="form-grid" (ngSubmit)="save()" [attr.aria-busy]="saving()">
+  <label class="form-field"><span class="form-label is-required">Nom du campus</span><input class="form-control" name="campusName" autofocus maxlength="100" required placeholder="Ex. Campus Nord" [(ngModel)]="value.name" [disabled]="saving()"></label>
+  <label class="form-field"><span class="form-label is-required">Code</span><input class="form-control font-mono uppercase" name="campusCode" autocomplete="off" maxlength="40" required placeholder="Ex. NORD" [(ngModel)]="value.code" [disabled]="saving()"></label>
+  <label class="form-field form-field-wide"><span class="form-label">Adresse</span><input class="form-control" name="campusAddress" maxlength="255" [(ngModel)]="value.address" [disabled]="saving()"></label>
+  <label class="form-field"><span class="form-label">Ville</span><input class="form-control" name="campusCity" maxlength="100" [(ngModel)]="value.city" [disabled]="saving()"></label>
+  <label class="form-field"><span class="form-label">Téléphone</span><input class="form-control" type="tel" name="campusPhone" maxlength="40" [(ngModel)]="value.phone" [disabled]="saving()"></label>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+  <div class="form-actions">
+    <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
+    <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : campus() ? 'Enregistrer' : 'Créer le campus' }}</button>
+  </div>
+</form>

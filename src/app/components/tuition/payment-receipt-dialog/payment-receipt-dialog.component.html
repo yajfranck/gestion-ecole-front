@@ -1,0 +1,19 @@
+@let current = receipt();
+<app-dialog [title]="'Reçu ' + current.receiptNumber" (dismiss)="closed.emit()">
+  <div class="p-5 sm:p-6">
+    <p class="text-sm text-ink-4">Montant reçu</p>
+    <p class="flex flex-wrap items-center gap-3"><span class="font-display text-3xl font-semibold text-ink tabular-nums">{{ current.amountPaid | money: current.currency }}</span><app-reversal-badge [amount]="current.amountPaid" [reversed]="current.reversedAmount" [currency]="current.currency" /></p>
+    @if (current.reversedAmount) { <p class="mt-2 text-sm text-ink-3">{{ current.reversedAmount | money: current.currency }} ont été annulés ou remboursés après ce paiement. Le reçu garde ses montants d’origine.</p> }
+    <dl class="mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3 border-t border-line-soft pt-5 text-sm">
+      <dt class="text-ink-4">Élève</dt><dd class="text-right font-medium text-ink-2">{{ current.studentFirstName }} {{ current.studentLastName }} · {{ current.studentNumber }}</dd>
+      <dt class="text-ink-4">Frais</dt><dd class="text-right text-ink-2">{{ current.feeName }}</dd>
+      <dt class="text-ink-4">Date</dt><dd class="text-right text-ink-2">{{ current.receivedAt | date: "d MMM y 'à' HH:mm" }}</dd>
+      <dt class="text-ink-4">Moyen de paiement</dt><dd class="text-right text-ink-2">{{ current.paymentMethodName ?? current.paymentMethodCode }}</dd>
+      @if (current.reference) { <dt class="text-ink-4">Référence</dt><dd class="text-right text-ink-2">{{ current.reference }}</dd> }
+      @if (current.description) { <dt class="text-ink-4">Description</dt><dd class="text-right text-ink-2">{{ current.description }}</dd> }
+      <dt class="text-ink-4">Solde après paiement</dt><dd class="text-right text-ink-2">{{ current.balanceAfterPayment | money: current.currency }}</dd>
+      <dt class="text-ink-4">Enregistré par</dt><dd class="text-right text-ink-2">{{ current.recordedBy }}</dd>
+    </dl>
+    <div class="mt-6 flex justify-end"><app-payment-receipt-download [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [paymentId]="current.paymentId" [receiptNumber]="current.receiptNumber" /></div>
+  </div>
+</app-dialog>

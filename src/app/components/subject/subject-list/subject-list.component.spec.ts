@@ -48,7 +48,7 @@ describe('SubjectListComponent', () => {
     const fixture = create();
     const first = http.expectOne(request => request.url === url);
     expect(first.request.params.get('page')).toBe('0');
-    expect(first.request.params.get('size')).toBe('20');
+    expect(first.request.params.get('size')).toBe('10');
     first.flush({ content: [{ id: 's-1', establishmentId: 'school-1', code: 'MATH', name: 'Mathematics', enabled: true }], page: 0, first: true, last: false, totalElements: 21, totalPages: 2 });
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
@@ -180,7 +180,7 @@ describe('SubjectListComponent', () => {
   });
 
   for (const successful of [true, false]) {
-    it(successful ? 'confirme la création par un toast et ferme la modale' : 'signale le refus par un toast et conserve la saisie', async () => {
+    it(successful ? 'confirme la création par un toast et ferme la modale' : 'signale le refus dans le formulaire, sans notification en double, et conserve la saisie', async () => {
       const http = TestBed.inject(HttpTestingController);
       const fixture = create();
       flushSubjectsPage(http, url, []);
@@ -206,8 +206,8 @@ describe('SubjectListComponent', () => {
       fixture.detectChanges();
       await fixture.whenStable();
       const notifications = TestBed.inject(ToastService).notifications();
-      expect(notifications).toHaveSize(1);
-      expect(notifications[0].type).toBe(successful ? 'success' : 'error');
+      expect(notifications.map((item) => item.type)).toEqual(successful ? ['success'] : []);
+      expect(root.querySelectorAll('dialog [role="alert"]')).toHaveSize(successful ? 0 : 1);
       if (successful) expect(root.querySelector('dialog')).toBeNull();
       else expect(root.querySelector<HTMLInputElement>('#subject-name')!.value).toBe('Mathématiques');
       http.verify();

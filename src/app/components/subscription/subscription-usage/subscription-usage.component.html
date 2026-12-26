@@ -1,0 +1,9 @@
+<dl class="grid gap-4 sm:grid-cols-3">
+  @for (row of rows(); track row.label) {
+    <div>
+      <dt class="text-sm text-ink-4">{{ row.label }}</dt>
+      <dd class="tabular mt-1 text-sm font-semibold" [class.text-danger]="row.reached">{{ row.used }} {{ row.max === null ? '· illimité' : 'sur ' + row.max }}@if (row.reached) { · limite atteinte }</dd>
+      @if (row.max !== null) { <progress class="usage" [class.is-reached]="row.reached" [max]="row.max || 1" [value]="row.max ? row.used : 1" [attr.aria-label]="row.label"></progress> }
+    </div>
+  }
+</dl>

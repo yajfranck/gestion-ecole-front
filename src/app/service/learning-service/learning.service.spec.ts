@@ -25,7 +25,7 @@ describe('LearningService', () => {
     const request = http.expectOne((item) => item.url === base);
     expect(request.request.params.get('type')).toBe('ASSIGNMENT');
     expect(request.request.params.get('page')).toBe('2');
-    expect(request.request.params.get('size')).toBe('20');
+    expect(request.request.params.get('size')).toBe('10');
     request.flush({ contents: [], page: 2, size: 20, totalElements: 0 });
   });
 

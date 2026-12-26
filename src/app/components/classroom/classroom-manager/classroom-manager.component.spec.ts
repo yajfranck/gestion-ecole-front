@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ClassroomManagerComponent } from './classroom-manager.component';
+import { CampusAccessService } from '../../../core/campus-access.service';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { environment } from '../../../../environments/environment';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
@@ -88,5 +89,41 @@ describe('ClassroomManagerComponent', () => {
     expect(fixture.nativeElement.querySelector('input').readOnly).toBeTrue();
     expect(fixture.nativeElement.textContent).not.toContain('Ajouter une salle');
     expect(fixture.nativeElement.querySelector('button[title="Archiver la salle"]')).toBeNull();
+  });
+
+  describe('campus', () => {
+    const north = { id: 'north', establishmentId: 'school', code: 'N', name: 'Campus Nord', address: null, city: null, phone: null, enabled: true, createdAt: '', updatedAt: '' };
+    function withCampuses() {
+      spyOn(TestBed.inject(CampusAccessService), 'available').and.returnValue(true);
+      spyOn(TestBed.inject(CampusAccessService), 'campuses').and.returnValue([north]);
+    }
+
+    it('reste invisible et n’envoie rien sans l’option', async () => {
+      const fixture = create([{ ...room, campusId: 'north', campusName: 'Campus Nord' }]); await fixture.whenStable();
+      expect(fixture.nativeElement.querySelector('select')).toBeNull();
+      fixture.componentInstance['rows'][0].name = 'Salle A'; fixture.componentInstance['save']();
+      expect(http.expectOne(`${url}/room`).request.body).toEqual({ code: 'A', name: 'Salle A', maxStudents: 40 });
+    });
+
+    it('rattache, retire et ne renvoie pas un campus inchangé', () => {
+      withCampuses();
+      const component = create([room, { ...roomB, campusId: 'north', campusName: 'Campus Nord' }]).componentInstance;
+      component['rows'][0].campusId = 'north'; component['rows'][1].campusId = ''; component['save']();
+      const attach = http.expectOne(`${url}/room`);
+      expect(attach.request.body.campusId).toBe('north');
+      attach.flush({ ...room, campusId: 'north', campusName: 'Campus Nord' });
+      const detach = http.expectOne(`${url}/room-b`);
+      expect(detach.request.body.clearCampus).toBeTrue();
+      expect('campusId' in detach.request.body).toBeFalse();
+      detach.flush(roomB);
+      component['save'](); http.expectNone(() => true);
+    });
+
+    it('garde visible le campus archivé d’une salle', () => {
+      withCampuses();
+      const fixture = create([{ ...room, campusId: 'old', campusName: 'Ancien site' }]);
+      const options = [...fixture.nativeElement.querySelectorAll('option')].map((option: HTMLOptionElement) => option.textContent?.trim());
+      expect(options).toEqual(['Aucun campus', 'Ancien site (archivé)', 'Campus Nord']);
+    });
   });
 });

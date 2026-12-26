@@ -1,0 +1,43 @@
+<section class="page">
+  <header class="page-header">
+    <div><h1 class="page-heading">Abonnements</h1><p class="page-subtitle">Abonnements des écoles au logiciel. Les frais scolaires se gèrent dans chaque école.</p></div>
+    @if (canCreate()) { <button class="btn btn-primary" type="button" aria-haspopup="dialog" (click)="creating.set(true)">Nouvel abonnement</button> }
+  </header>
+  <section class="section" [attr.aria-busy]="loading()">
+    <div class="section-header">
+      <label class="form-field w-full sm:w-60"><span class="form-label">État</span>
+        <select class="form-control" name="status" [ngModel]="status()" (ngModelChange)="filter($event)" [disabled]="loading()"><option value="">Tous</option>@for (item of statuses; track item[0]) { <option [value]="item[0]">{{ item[1] }}</option> }</select>
+      </label>
+      <button class="btn btn-secondary" type="button" [disabled]="loading()" (click)="load(page()?.page)">Actualiser</button>
+    </div>
+    @if (error()) { <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="load(page()?.page)">Réessayer</button></div> }
+    @if (loading() && !page()) { <p class="state-loading" role="status">Chargement des abonnements…</p> }
+    @if (page(); as result) {
+      @if (result.content.length) {
+        <div class="table-wrap"><table class="w-full min-w-3xl text-left text-sm">
+          <thead><tr><th>École</th><th>Offre</th><th>État</th><th>Prix</th><th>Fin de période</th><th>Reste à payer</th><th class="text-right">Actions</th></tr></thead>
+          <tbody class="divide-y divide-line-soft">
+            @for (item of result.content; track item.id) {
+              <tr [class.bg-brand-50]="selected()?.id === item.id">
+                <td class="max-w-xs break-words font-medium">{{ item.establishmentName }}</td>
+                <td>{{ item.offerName }}</td>
+                <td><span class="status-badge" [class]="tone(item.status)">{{ labels[item.status] }}</span></td>
+                <td>{{ item.price | money:item.currency }}<span class="block text-xs text-ink-4">{{ periods[item.billingPeriod] }}</span></td>
+                <td>{{ (item.currentPeriodEnd ?? item.trialEndsOn) ? ((item.currentPeriodEnd ?? item.trialEndsOn) | date:'dd/MM/yyyy') : '—' }}</td>
+                <td>{{ item.balanceDue | money:item.currency }}</td>
+                <td class="cell-actions text-right"><button class="btn btn-secondary" type="button" [attr.aria-label]="'Gérer l’abonnement de ' + item.establishmentName" [attr.aria-pressed]="selected()?.id === item.id" (click)="selected.set(item)">Gérer</button></td>
+              </tr>
+            }
+          </tbody>
+        </table></div>
+      } @else { <p class="state-empty">{{ status() ? 'Aucun abonnement dans cet état.' : 'Aucun abonnement pour le moment.' }}</p> }
+      <app-pagination [page]="result" noun="abonnements" [disabled]="loading()" (pageChange)="load($event)" />
+    }
+  </section>
+  @if (selected(); as subscription) { <app-subscription-detail [subscription]="subscription" (changed)="onChanged()" (closed)="selected.set(null)" /> }
+</section>
+@if (creating()) {
+  <app-dialog title="Nouvel abonnement" size="wide" [busy]="busy()" (dismiss)="creating.set(false)">
+    <app-subscription-form (busyChange)="busy.set($event)" (created)="onCreated($event)" (cancelled)="creating.set(false)" />
+  </app-dialog>
+}

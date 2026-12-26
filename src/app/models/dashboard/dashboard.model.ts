@@ -18,7 +18,7 @@ export interface EstablishmentDashboard {
   license: { state: 'ACTIVE' | 'SUSPENDED' | 'EXPIRED' | 'UPCOMING' | 'UNLICENSED'; offerCode: string | null; validFrom: string | null; validUntil: string | null; features: LicenseFeature[] };
   counts: { students: number; employees: number; subjects: number; classes: number; enrollments: number };
   classes: { id: string; code: string; name: string; series: string | null; students: number }[];
-  attendance: { date: string; present: number; absent: number; justifiedAbsent: number; notRecorded: number } | null;
+  attendance: { date: string; present: number; absent: number; late: number; justifiedAbsent: number; notRecorded: number } | null;
   finance: { currency: string; amountBilled: number; amountPaid: number; balance: number; overdueBalance: number }[] | null;
   learning: { draftLessons: number; publishedLessons: number; draftAssignments: number; publishedAssignments: number } | null;
 }

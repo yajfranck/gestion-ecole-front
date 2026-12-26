@@ -24,3 +24,11 @@ export function paymentRuleError(error: unknown): string | null {
     case 'FEE_DESCRIPTION_REQUIRED': return 'Décrivez l’objet du paiement (tenue, APE…) pour un frais de type Autres.';
   }
 }
+
+/** Report soumis à approbation : le serveur ne fournit pas de code, seulement ce détail. */
+export function deferralApprovalNeeded(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 400
+    && typeof error.error?.detail === 'string' && error.error.detail.startsWith('This deferral requires approval');
+}
+
+export const DEFERRAL_APPROVAL_MESSAGE = 'Le modèle de paiement soumet ce report à approbation : un motif saisi par une personne habilitée est nécessaire.';

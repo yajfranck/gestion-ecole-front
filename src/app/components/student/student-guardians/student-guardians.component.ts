@@ -14,6 +14,7 @@ import { FormModalComponent } from '../../../shared/form-modal/form-modal.compon
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { GuardianContactEditorComponent } from '../guardian-contact-editor/guardian-contact-editor.component';
 import { GuardianFormComponent } from '../guardian-form/guardian-form.component';
+import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
   selector: 'app-student-guardians',
@@ -53,7 +54,6 @@ export class StudentGuardiansComponent implements OnInit {
 
   constructor() {
     this.toast.connect(this.successMessage, 'success');
-    this.toast.connect(this.actionError, 'error');
   }
 
   snapshots(): LinkGuardianRequest[] { return this.editor()?.snapshot() ?? this.initialValues(); }
@@ -135,6 +135,8 @@ export class StudentGuardiansComponent implements OnInit {
   }
   private failLoad(error: unknown): void { this.loadError.set(this.errorMessage(error)); this.isLoading.set(false); this.busyChange.emit(false); this.guardiansLoaded.emit([]); }
   private errorMessage(error: unknown): string {
+    const subscription = subscriptionError(error);
+    if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
       if (error.status === 400) return 'Vérifiez le prénom, le nom et l’adresse e-mail du tuteur.';
       if (error.status === 403) return 'Votre compte ne dispose pas de l’autorisation nécessaire pour cette opération.';

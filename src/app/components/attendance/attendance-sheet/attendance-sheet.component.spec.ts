@@ -51,7 +51,7 @@ describe('AttendanceSheetComponent', () => {
     component['loadRooms']();
     http.expectOne(`${base}/classes/class-1/classrooms`).flush(availableRooms);
     const classroomId = availableRooms.length === 1 ? availableRooms[0].id : null;
-    const sheet: AttendanceSheet = { establishmentId: 'school-1', academicYearId: 'year-1', schoolClassId: 'class-1', classroomId, date: '2026-10-16', presentCount: 1, absentCount: 1, unreportedCount: 1,
+    const sheet: AttendanceSheet = { establishmentId: 'school-1', academicYearId: 'year-1', schoolClassId: 'class-1', classroomId, date: '2026-10-16', presentCount: 1, absentCount: 1, lateCount: 0, unreportedCount: 1,
       entries: [entry('student-1', 'NON_RENSEIGNE'), entry('student-2', 'ABSENT'), entry('student-3', 'PRESENT')] };
     const query = classroomId ? `?date=2026-10-16&classroomId=${classroomId}` : '?date=2026-10-16';
     http.expectOne(`${base}/classes/class-1/attendance${query}`).flush(sheet);
@@ -205,4 +205,17 @@ describe('AttendanceSheetComponent', () => {
     expect(component['rows']()[0].status).toBe(original.status);
   });
 
+  it('enregistre un retard, compté à part et sans justification d’absence', () => {
+    const { component, fixture, http, sheet } = setup();
+    component['status']('student-1', 'LATE');
+    fixture.detectChanges();
+    expect(component['late']()).toBe(1);
+    expect([component['present'](), component['absent'](), component['unreported']()]).toEqual([1, 1, 0]);
+    expect(fixture.nativeElement.textContent).toContain('En retard : 1');
+    component['save']();
+    const request = http.expectOne((item) => item.method === 'PUT');
+    expect(JSON.stringify(request.request.body)).toContain('"status":"LATE"');
+    expect(JSON.stringify(request.request.body)).not.toContain('"status":"LATE","absenceJustified":true');
+    request.flush({ ...sheet, lateCount: 1 });
+  });
 });

@@ -1,7 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { DEFAULT_PAGE_SIZE, Page } from '../../models/page/page.model';
 import { environment } from '../../../environments/environment';
-import { AttendanceHistory, AttendanceInput, AttendanceSheet } from '../../models/attendance/attendance.model';
+import { AttendanceHistoryEntry, AttendanceInput, AttendanceSheet } from '../../models/attendance/attendance.model';
 
 @Injectable({ providedIn: 'root' })
 export class AttendanceService {
@@ -17,8 +18,10 @@ export class AttendanceService {
     return this.http.put<AttendanceSheet>(`${this.base(establishmentId, academicYearId)}/classes/${schoolClassId}/attendance/${date}`, { classroomId, entries });
   }
 
-  getHistory(establishmentId: string, academicYearId: string, studentId: string, from: string, to: string) {
-    return this.http.get<AttendanceHistory>(`${this.base(establishmentId, academicYearId)}/students/${studentId}/attendance`, { params: { from, to } });
+  /** Pointages d'un élève, du plus récent au plus ancien, paginés par le serveur. */
+  searchHistory(establishmentId: string, academicYearId: string, studentId: string, range: { from: string; to: string }, page = 0) {
+    return this.http.get<Page<AttendanceHistoryEntry>>(`${this.base(establishmentId, academicYearId)}/students/${studentId}/attendance/search`,
+      { params: { ...range, page, size: DEFAULT_PAGE_SIZE } });
   }
 
   private base(establishmentId: string, academicYearId: string): string {

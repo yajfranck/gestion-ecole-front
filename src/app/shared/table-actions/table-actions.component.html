@@ -1,5 +1,5 @@
 @if (actions().length) {
-<button #trigger class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-ink-2 transition hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+<button #trigger class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold text-brand-500 transition-colors hover:bg-brand-50 hover:text-brand-700 aria-expanded:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
   type="button" aria-haspopup="menu" [attr.aria-label]="label()" [attr.aria-expanded]="expanded()" [attr.aria-controls]="menuId"
   (click)="toggle()" (keydown)="triggerKeydown($event)">
   Actions

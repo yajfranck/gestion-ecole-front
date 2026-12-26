@@ -1,8 +1,12 @@
-<section class="my-4 space-y-4 rounded-lg border border-line p-4" aria-label="Ordre de paiement" [attr.aria-busy]="busy()">
-  <h4 class="text-sm font-semibold text-ink-2">Priorité des paiements</h4>
-  <p class="form-hint">Cette fonction est facultative. Le caractère bloquant est indépendant du minimum obligatoire à l’inscription.</p>
+<section class="section" aria-labelledby="payment-order-title" [attr.aria-busy]="busy()">
+  <div class="section-header">
+    <div>
+      <h3 id="payment-order-title" class="section-title">Priorité des paiements</h3>
+      <p class="section-hint">Cette fonction est facultative. Le caractère bloquant est indépendant du minimum obligatoire à l’inscription.</p>
+    </div>
+  </div>
+  <div class="section-body space-y-4">
   @if (error()) { <p class="form-error" role="alert">{{ error() }}</p><button class="btn btn-secondary" type="button" (click)="load()">Recharger la configuration</button> }
-  @if (success()) { <p class="form-success" role="status">Configuration enregistrée.</p> }
   @if (configuration(); as config) {
     <fieldset class="space-y-4" [disabled]="busy() || !access.hasPermission('can_tuition_fee_type_update', establishmentId())">
       <label class="flex items-center gap-2 text-sm"><input type="checkbox" [ngModel]="config.enabled" (ngModelChange)="setEnabled($event)">Obliger à respecter l’ordre de paiement</label>
@@ -19,4 +23,5 @@
       @if (access.hasPermission('can_tuition_fee_type_update', establishmentId())) { <button type="button" class="btn btn-primary" (click)="save()">{{ busy() ? 'Enregistrement…' : 'Enregistrer la configuration' }}</button> }
     </fieldset>
   } @else if (!error()) { <p class="state-loading" role="status">Chargement de l’ordre…</p> }
+  </div>
 </section>

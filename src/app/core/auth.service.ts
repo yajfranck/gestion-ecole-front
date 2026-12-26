@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, defer, finalize, map, Observable, of, shareReplay, tap, throwError } from 'rxjs';
+import { catchError, defer, EMPTY, finalize, map, Observable, of, shareReplay, tap, throwError } from 'rxjs';
 import { tokenClaims } from './auth-claims';
 import { AuthorizationSnapshot } from '../models/authorization/authorization.model';
 import { WorkspaceContextService } from '../shared/workspace-context.service';
@@ -23,6 +23,7 @@ export interface AuthTokens {
   expiresIn: number;
   refreshToken: string;
   refreshExpiresIn: number;
+  /** Absent uniquement d'une session enregistrée avant l'ajout de ce champ : le rafraîchissement au démarrage la complète. */
   authorization?: AuthorizationSnapshot;
 }
 
@@ -115,8 +116,16 @@ export class AuthService {
     return this.refreshRequest;
   }
 
-  logout(destination = '/login'): void {
+  /**
+   * La session locale s'efface tout de suite ; la révocation serveur est tentée sans bloquer ni signaler d'échec.
+   * `revoke` à false : le serveur a déjà refusé ce jeton de rafraîchissement, il n'y a plus rien à révoquer.
+   */
+  logout(destination = '/login', revoke = true): void {
+    const refreshToken = revoke ? this.session()?.refreshToken : null;
     this.clearSession();
+    if (refreshToken) {
+      this.http.post<void>(`${this.apiUrl}/logout`, { refreshToken }).pipe(catchError(() => EMPTY)).subscribe();
+    }
     void this.router.navigateByUrl(destination);
   }
 

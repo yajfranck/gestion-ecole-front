@@ -50,12 +50,15 @@ for row in rows:
     permissions = re.findall(r"hasAuthority\('(can_\w+)'\)", row['expression'])
     if not permissions:
         continue
+    # « L'une ou l'autre » : le catalogue ne porte qu'une permission par route, le backend décide donc seul.
+    if re.fullmatch(r"hasAuthority\('can_\w+'\)(?: or hasAuthority\('can_\w+'\))+", row['expression']):
+        continue
     assert len(permissions) == 1 or '#request.' in row['expression'] or '#r.' in row['expression'] or permissions[0] in COMPOSED_PERMISSIONS or row['path'].endswith(COMPOSED_PATHS), 'Expression composée à traduire explicitement'
     entries.append(f"  [{json.dumps(row['method'])}, {json.dumps(row['path'])}, {json.dumps(permissions[0])}],")
 catalog = """// Source : annotations @PreAuthorize des controllers Spring Boot.
 // Actualisation : python3 scripts/audit-permissions.py --backend /chemin/backend --write
 export const API_PERMISSIONS = [
-""" + '\n'.join(entries) + "\n] as const;\n\nexport type BackendPermission = typeof API_PERMISSIONS[number][2]\n  | 'can_employee_assign_administrator' | 'can_payment_record' | 'can_timetable_delete' | 'can_payment_allocate' | 'can_payment_schedule_override';\n"
+""" + '\n'.join(entries) + "\n] as const;\n\nexport type BackendPermission = typeof API_PERMISSIONS[number][2]\n  | 'can_employee_assign_administrator' | 'can_payment_record' | 'can_timetable_delete' | 'can_payment_allocate' | 'can_payment_schedule_override' | 'can_student_health_read';\n"
 target = Path('src/app/core/api-permissions.ts')
 if args.write:
     target.write_text(catalog)

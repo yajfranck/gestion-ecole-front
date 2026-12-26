@@ -4,48 +4,43 @@
 }
 
 .login-visual {
-  background-color: var(--color-brand-700);
-}
-
-.login-visual img {
-  animation: image-arrive 900ms ease-out both;
+  background-color: var(--color-brand-900);
 }
 
 .visual-wash {
-  background: linear-gradient(180deg, rgb(20 43 32 / 15%) 0%, rgb(20 43 32 / 22%) 40%, rgb(20 43 32 / 84%) 100%);
+  background: linear-gradient(180deg, rgb(22 33 90 / 45%) 0%, rgb(22 33 90 / 10%) 35%, rgb(22 33 90 / 88%) 100%);
 }
 
-.brand-mark {
-  box-shadow: 0 8px 24px rgb(8 30 18 / 20%);
+/* Page de cahier : réglure horizontale et ligne de marge. */
+.login-page {
+  background:
+    linear-gradient(var(--color-margin), var(--color-margin)) 3.5rem 0 / 2px 100% no-repeat,
+    repeating-linear-gradient(transparent 0 31px, var(--color-line) 31px 32px),
+    var(--color-surface);
 }
 
-.login-display {
-  font-family: 'DM Serif Display', Georgia, serif;
-  font-weight: 400;
+/* Le formulaire est l'étiquette du cahier : la réglure ne passe jamais sous le texte. */
+.login-page > div {
+  max-width: 484px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 1rem;
+  background: var(--color-surface);
+  padding: 2.5rem 2rem;
 }
 
-.login-input {
-  min-height: 48px;
-}
-
+.login-input,
 .login-submit {
   min-height: 48px;
 }
 
-@keyframes image-arrive {
-  from {
-    transform: scale(1.035);
-    opacity: 0.75;
+@media (max-width: 639px) {
+  .login-page {
+    background: var(--color-surface);
+    border-top: 3px solid var(--color-margin);
   }
 
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .login-visual img {
-    animation: none;
+  .login-page > div {
+    border: 0;
+    padding: 0;
   }
 }

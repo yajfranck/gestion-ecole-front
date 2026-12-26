@@ -1,4 +1,8 @@
 import type { EnrollmentFinancialSelection } from '../payment-schedule/payment-schedule.model';
+
+/** Null sans droit de lire les frais, sans licence ou pour une inscription annulée. */
+export type EnrollmentPaymentStatus = 'NO_FEES' | 'PAID' | 'PARTIALLY_PAID' | 'UNPAID';
+
 export interface Enrollment {
   id: string;
   establishmentId: string;
@@ -13,6 +17,12 @@ export interface Enrollment {
   cancelledAt?: string | null;
   cancelledBy?: string | null;
   cancellationReason?: string | null;
+  paymentStatus?: EnrollmentPaymentStatus | null;
+}
+
+/** Une inscription annulée reste dans l'historique mais n'empêche pas d'inscrire l'élève à nouveau. */
+export function isActiveEnrollment(enrollment: Enrollment): boolean {
+  return enrollment.status !== 'CANCELLED';
 }
 
 export interface EnrollmentPaymentRequest {
@@ -36,6 +46,8 @@ export interface EnrollmentPayment extends Omit<EnrollmentPaymentRequest, 'refer
   reference: string | null;
   id: string;
   chargeId: string;
+  /** Ajouté par le formulaire d'inscription ; absent de la réponse du serveur. */
+  feeName?: string;
   receiptNumber: string;
   currency: string;
   paymentMethodName: string;

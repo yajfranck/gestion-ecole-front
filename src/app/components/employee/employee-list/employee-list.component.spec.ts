@@ -1,5 +1,7 @@
 import { ToastService } from '../../../service/toast-service/toast.service';
+import { pageOf } from '../../../testing/page-fixture';
 import { providePermissionFixture } from '../../../testing/permission-fixture';
+import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import { By } from '@angular/platform-browser';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { EmployeeFormComponent } from '../employee-form/employee-form.component';
@@ -34,23 +36,36 @@ describe('EmployeeListComponent', () => {
 
   afterEach(() => httpTesting.verify());
 
-  it('filters employees to the establishment in the nested team route', async () => {
+  function flushEmployees(employees: object[]): void {
+    httpTesting.expectOne(request => request.url === `${environment.apiUrl}/establishments/school-1/employees/search`).flush(pageOf(employees));
+  }
+
+  it('recherche et change de page côté serveur', async () => {
+    const { component, harness } = await listWith({});
+    component['searchTerm'].set(' ada ');
+    harness.detectChanges();
+    await new Promise(resolve => setTimeout(resolve, 380));
+    const search = httpTesting.expectOne(request => request.url.endsWith('/employees/search'));
+    expect(search.request.params.get('search')).toBe('ada');
+    expect(search.request.params.get('page')).toBe('0');
+    search.flush(pageOf([component['employees']()[0]], 0, false));
+    component['pages'].go(1);
+    const next = httpTesting.expectOne(request => request.url.endsWith('/employees/search'));
+    expect(next.request.params.get('page')).toBe('1');
+    expect(next.request.params.get('search')).toBe('ada');
+    next.flush(pageOf([component['employees']()[0]], 1));
+  });
+
+  it('affiche le personnel de l’établissement de la route', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/establishments/school-1/team/employees', EmployeeWorkspaceComponent);
 
-    httpTesting.expectOne(`${environment.apiUrl}/establishments/school-1/employees`).flush([
+    flushEmployees([
       {
         id: 'employee-1', employeeNumber: 'EMP-001', firstName: 'Ada', lastName: 'Lovelace',
         email: 'ada@example.test', positionId: 'position-1', positionName: 'Enseignante',
         enabled: true, establishmentAdmin: false, directRoleCodes: ['STAFF'], roles: ['STAFF'],
         establishmentId: 'school-1', loginEnabled: true,
-        createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z'
-      },
-      {
-        id: 'employee-2', employeeNumber: 'EMP-002', firstName: 'Grace', lastName: 'Hopper',
-        email: 'grace@example.test', positionId: 'position-2', positionName: 'Enseignante',
-        enabled: true, establishmentAdmin: false, directRoleCodes: ['STAFF'], roles: ['STAFF'],
-        establishmentId: 'school-2', loginEnabled: true,
         createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z'
       }
     ]);
@@ -59,14 +74,13 @@ describe('EmployeeListComponent', () => {
     harness.detectChanges();
     const content = harness.routeNativeElement?.textContent ?? '';
     expect(content).toContain('Ada Lovelace');
-    expect(content).not.toContain('Grace Hopper');
     expect(content).toContain('Inviter un membre du personnel');
   });
 
   async function openInvitation() {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/establishments/school-1/team/employees', EmployeeWorkspaceComponent);
-    httpTesting.expectOne(`${environment.apiUrl}/establishments/school-1/employees`).flush([]);
+    flushEmployees([]);
     httpTesting.expectOne(`${environment.apiUrl}/establishments/school-1/positions`).flush([
       { id: 'position-1', establishmentId: 'school-1', name: 'Enseignante', enabled: true, roleCodes: ['STAFF'] }
     ]);
@@ -98,7 +112,6 @@ describe('EmployeeListComponent', () => {
     child['firstName'] = 'Ada';
     child['lastName'] = 'Lovelace';
     child['email'] = 'ada@example.test';
-    child['employeeNumber'] = 'EMP-001';
     child['positionId'] = 'position-1';
     child['save']();
     harness.detectChanges();
@@ -108,7 +121,7 @@ describe('EmployeeListComponent', () => {
     expect(dialog.open).toBeTrue();
     expect((dialog.querySelector('[aria-label="Fermer la fenêtre"]') as HTMLButtonElement).disabled).toBeTrue();
     request.flush({ employeeId: 'employee-1', status: 'INVITATION_SENT' });
-    httpTesting.expectOne(`${environment.apiUrl}/establishments/school-1/employees`).flush([]);
+    flushEmployees([]);
     harness.detectChanges();
     expect(harness.routeNativeElement!.querySelector('dialog')).toBeNull();
     expect(TestBed.inject(ToastService).notifications().map(item => item.message).join(' ')).toContain('Invitation envoyée à ada@example.test');
@@ -127,7 +140,7 @@ describe('EmployeeListComponent', () => {
     spyOn(access, 'hasPermission').and.callFake(permission => permission === 'can_employee_read' || permission === 'can_position_read');
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/establishments/school-1/team/employees', EmployeeWorkspaceComponent);
-    httpTesting.expectOne(`${environment.apiUrl}/establishments/school-1/employees`).flush([]);
+    flushEmployees([]);
     httpTesting.expectOne(`${environment.apiUrl}/establishments/school-1/positions`).flush([]);
     harness.detectChanges();
     expect(harness.routeNativeElement!.querySelector('[aria-haspopup="dialog"]')).toBeNull();
@@ -139,7 +152,7 @@ describe('EmployeeListComponent', () => {
     const employee = { id: 'employee-1', establishmentId: 'school-1', employeeNumber: 'EMP-001', firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.test', positionId: 'position-1', positionName: 'Enseignante', enabled: true, loginEnabled: true, establishmentAdmin: false, directRoleCodes: ['STAFF'], roles: ['STAFF'], createdAt: '', updatedAt: '' };
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/establishments/school-1/team/employees', EmployeeWorkspaceComponent);
-    httpTesting.expectOne(`${environment.apiUrl}/establishments/school-1/employees`).flush([employee]);
+    flushEmployees([employee]);
     httpTesting.expectOne(`${environment.apiUrl}/establishments/school-1/positions`).flush([
       { id: 'position-1', establishmentId: 'school-1', name: 'Enseignante', enabled: true, roleCodes: ['STAFF'] }
     ]);
@@ -185,7 +198,7 @@ describe('EmployeeListComponent', () => {
     dialog.querySelector('form')!.dispatchEvent(new Event('submit'));
     httpTesting.expectNone(request => request.method === 'PATCH');
     request.flush({ ...employee, email: email.value });
-    httpTesting.expectOne(`${environment.apiUrl}/establishments/school-1/employees`).flush([{ ...employee, email: email.value }]);
+    flushEmployees([{ ...employee, email: email.value }]);
     harness.detectChanges();
     expect(harness.routeNativeElement!.querySelector('dialog')).toBeNull();
     expect(TestBed.inject(ToastService).notifications().map(item => item.message).join(' ')).toContain('a été mise à jour');
@@ -207,4 +220,43 @@ describe('EmployeeListComponent', () => {
     expect((dialog.querySelector('[aria-label="Fermer la fenêtre"]') as HTMLButtonElement).disabled).toBeFalse();
   });
 
+  async function listWith(employee: object) {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/establishments/school-1/team/employees', EmployeeWorkspaceComponent);
+    const row = {
+      id: 'employee-1', employeeNumber: 'EMP-001', firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.test', positionId: 'position-1',
+      positionName: 'Enseignante', enabled: true, establishmentAdmin: false, directRoleCodes: ['STAFF'], roles: ['STAFF'], establishmentId: 'school-1',
+      loginEnabled: false, createdAt: '', updatedAt: '', ...employee
+    };
+    flushEmployees([row]);
+    httpTesting.expectOne(`${environment.apiUrl}/establishments/school-1/positions`).flush([]);
+    harness.detectChanges();
+    spyOn(TestBed.inject(ConfirmationDialogService), 'confirm').and.callFake((_message, accept) => accept());
+    const component = harness.routeDebugElement!.query(By.directive(EmployeeListComponent)).componentInstance as EmployeeListComponent;
+    return { harness, component, row: component['employees']()[0] };
+  }
+
+  it('renvoie l’invitation d’un compte sans accès, une seule fois', async () => {
+    const { component, row } = await listWith({});
+    component['confirmInvitation'](row);
+    component['confirmInvitation'](row);
+    httpTesting.expectOne(`${environment.apiUrl}/establishments/school-1/employees/employee-1/invitation`).flush({ employeeId: 'employee-1', status: 'INVITATION_SENT' });
+    expect(component['successMessage']()).toContain('Invitation envoyée');
+    flushEmployees([]);
+  });
+
+  it('explique qu’un accès est déjà actif', async () => {
+    const { component, row } = await listWith({});
+    component['confirmInvitation'](row);
+    httpTesting.expectOne((request) => request.url.endsWith('/invitation')).flush({ detail: 'Employee already has an active access' }, { status: 409, statusText: 'Conflict' });
+    expect(TestBed.inject(ToastService).notifications().at(-1)?.message).toContain('dispose déjà d’un accès actif');
+  });
+
+  it('réactive un membre désactivé et recharge la liste', async () => {
+    const { component, row } = await listWith({ enabled: false });
+    component['confirmReactivation'](row);
+    httpTesting.expectOne(`${environment.apiUrl}/establishments/school-1/employees/employee-1/reactivation`).flush({ ...row, enabled: true, loginEnabled: true });
+    expect(component['successMessage']()).toContain('a été réactivé');
+    flushEmployees([]);
+  });
 });

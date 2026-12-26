@@ -1,0 +1,36 @@
+<ul class="divide-y divide-line-soft">
+  @for (invoice of invoices(); track invoice.id) {
+    <li class="px-5 py-4 sm:px-6">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <p class="flex flex-wrap items-center gap-2 text-sm font-semibold"><span class="font-mono">{{ invoice.number }}</span><span class="status-badge" [class]="tones[invoice.status]">{{ labels[invoice.status] }}</span></p>
+          <p class="mt-1 text-sm text-ink-3">Période du {{ invoice.periodStart | date:'dd/MM/yyyy' }} au {{ invoice.periodEnd | date:'dd/MM/yyyy' }}</p>
+          <p class="text-xs text-ink-4">Émise le {{ invoice.issuedOn | date:'dd/MM/yyyy' }} · à payer avant le {{ invoice.dueOn | date:'dd/MM/yyyy' }}</p>
+        </div>
+        <dl class="tabular grid grid-cols-3 gap-4 text-sm">
+          <div><dt class="meta-label">Montant</dt><dd class="font-semibold">{{ invoice.amount | money:invoice.currency }}</dd></div>
+          <div><dt class="meta-label">Payé</dt><dd>{{ invoice.paidAmount | money:invoice.currency }}</dd></div>
+          <div><dt class="meta-label">Reste</dt><dd>{{ invoice.balance | money:invoice.currency }}</dd></div>
+        </dl>
+      </div>
+      @if (invoice.payments.length) {
+        <ul class="mt-3 rounded-lg border border-line-soft bg-subtle px-3" [attr.aria-label]="'Paiements de la facture ' + invoice.number">
+          @for (payment of invoice.payments; track payment.id) {
+            <li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm not-first:border-t not-first:border-line-soft">
+              <span class="min-w-0 break-words" [class.text-ink-4]="payment.reversedAt"><span [class.line-through]="payment.reversedAt">{{ payment.amount | money:invoice.currency }}</span> · {{ methods[payment.method] }} · {{ payment.paidOn | date:'dd/MM/yyyy' }}@if (payment.reference) { · {{ payment.reference }} }
+                @if (payment.reversedAt) { <span class="block text-xs">Annulé le {{ payment.reversedAt | date:'dd/MM/yyyy' }}@if (payment.reversalReason) { : {{ payment.reversalReason }} }</span> }
+              </span>
+              @if (canPay() && !payment.reversedAt) { <button class="btn btn-quiet" type="button" [disabled]="disabled()" (click)="reverse.emit({ invoice, payment })">Annuler ce paiement</button> }
+            </li>
+          }
+        </ul>
+      }
+      @if (payable(invoice) || cancellable(invoice)) {
+        <div class="mt-3 flex flex-wrap justify-end gap-2">
+          @if (cancellable(invoice)) { <button class="btn btn-danger" type="button" [disabled]="disabled()" (click)="cancelInvoice.emit(invoice)">Annuler la facture</button> }
+          @if (payable(invoice)) { <button class="btn btn-primary" type="button" [disabled]="disabled()" (click)="pay.emit(invoice)">Enregistrer un paiement</button> }
+        </div>
+      }
+    </li>
+  } @empty { <li class="state-empty">Aucune facture.</li> }
+</ul>

@@ -11,6 +11,7 @@ import {
   type UpdateGuardianRequest
 } from '../../../models/guardian/guardian.model';
 import { GuardianService } from '../../../service/guardian-service/guardian.service';
+import { ToastService } from '../../../service/toast-service/toast.service';
 import { apiError } from '../../../shared/api-error';
 
 @Component({selector:'app-guardian-contact-editor',imports:[FormsModule],changeDetection:ChangeDetectionStrategy.OnPush,
@@ -18,7 +19,7 @@ import { apiError } from '../../../shared/api-error';
 export class GuardianContactEditorComponent {
   readonly establishmentId=input.required<string>();readonly studentId=input.required<string>();readonly guardian=input.required<Guardian>();readonly updated=output<Guardian>();
   private readonly api=inject(GuardianService);private readonly destroy=inject(DestroyRef);
-  protected readonly saving=signal(false);protected readonly error=signal<string|null>(null);protected readonly success=signal(false);
+  protected readonly saving=signal(false);protected readonly error=signal<string|null>(null);private readonly toast=inject(ToastService);
   protected firstName='';protected lastName='';protected email='';
   protected phone='';protected postalAddress='';protected relationship:GuardianRelationship|''='';protected readonly relationships=Object.entries(GUARDIAN_RELATIONSHIPS);
   constructor(){effect(()=>{const g=this.guardian();this.firstName=g.firstName;this.lastName=g.lastName;this.email=g.email;this.phone=g.phone??'';this.postalAddress=g.postalAddress??'';this.relationship=g.relationship??'';});}
@@ -50,13 +51,13 @@ export class GuardianContactEditorComponent {
   protected save():void {
     if(this.saving())return;
     const request=this.changes();
-    if(!request){this.error.set(null);this.success.set(false);return;}
+    if(!request){this.error.set(null);return;}
     const invalid=this.invalid(request);
-    if(invalid){this.error.set(invalid);this.success.set(false);return;}
-    this.saving.set(true);this.error.set(null);this.success.set(false);
+    if(invalid){this.error.set(invalid);return;}
+    this.saving.set(true);this.error.set(null);
     this.api.updateGuardian(this.establishmentId(),this.studentId(),this.guardian().id,request)
       .pipe(takeUntilDestroyed(this.destroy)).subscribe({
-        next:g=>{this.saving.set(false);this.success.set(true);this.updated.emit(g);},
+        next:g=>{this.saving.set(false);this.toast.success('La fiche du tuteur a été enregistrée.');this.updated.emit(g);},
         error:error=>{this.saving.set(false);this.error.set(this.conflict(error)??apiError(error));}});
   }
 

@@ -25,11 +25,11 @@ describe('GuardianPortalService', () => {
   });
 
   it('utilise les historiques filtrés propres au parent', () => {
-    service.payments('school', 'child', 'year', 'charge', '2026-01-01', '2026-02-01').subscribe();
-    const payments = http.expectOne(`${root}/school-years/year/tuition-fees/charge/payments?from=2026-01-01&to=2026-02-01`);
-    payments.flush([]);
-    service.attendance('school', 'child', 'year', '2026-01-01', '2026-02-01').subscribe();
-    http.expectOne(`${root}/school-years/year/attendance?from=2026-01-01&to=2026-02-01`).flush({ records: [] });
+    const range = { from: '2026-01-01', to: '2026-02-01' };
+    service.payments('school', 'child', 'year', 'charge', range).subscribe();
+    http.expectOne(`${root}/school-years/year/tuition-fees/charge/payments/search?from=2026-01-01&to=2026-02-01&page=0&size=10`).flush({ content: [] });
+    service.attendance('school', 'child', 'year', range, 1).subscribe();
+    http.expectOne(`${root}/school-years/year/attendance/search?from=2026-01-01&to=2026-02-01&page=1&size=10`).flush({ content: [] });
   });
 
   it('respecte une période inclusive de 366 jours maximum', () => {

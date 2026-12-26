@@ -16,6 +16,7 @@ const paths = {
   pay: ['M3 5h18v14H3zM3 9h18M6 15h3'],
   receipt: ['M5 3h14v18l-3-2-4 2-4-2-3 2V3ZM8 7h8M8 11h8M8 15h4'],
   book: ['M12 5v15m0-15C9 3 5 3 2 4v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1Z'],
+  mail: ['M3 5h18v14H3z', 'm3 7 9 6 9-6'],
   door: ['M3 21h18M6 21V3h12v18M6 3l8 3v15M10 12h.01']
 } as const;
 export type TableActionIcon = keyof typeof paths;

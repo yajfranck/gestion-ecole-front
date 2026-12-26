@@ -9,11 +9,18 @@ export class LicenseBlockedError extends Error {
   constructor() { super('Opération bloquée par la licence de l’établissement.'); }
 }
 
+const TUITION_ROUTES = /\/(?:tuition-fees|tuition-fee-types|fee-collections|payments|payment-batches|payment-schedules|payment-plans|payment-methods|payment-reminder-settings|credit-refunds|enrollment-finance|cancellation)(?:\/|$)/;
+
+/** Fonctionnalité vérifiée par le service backend pour chaque mutation d'établissement. */
 export function mutationFeature(path: string): LicenseFeature | null {
-  if (/\/learning-content(?:\/|$)/.test(path)) return 'LEARNING_CONTENT';
+  if (/\/(?:learning-content|remote-sessions)(?:\/|$)/.test(path)) return 'LEARNING_CONTENT';
+  if (/^[^/]+\/campuses(?:\/|$)/.test(path)) return 'MULTI_CAMPUS';
   if (/\/attendance(?:\/|$)/.test(path)) return 'ATTENDANCE';
-  if (/\/students(?:\/|$)|\/enrollments(?:\/|$)/.test(path)) return 'STUDENT_RECORDS';
-  return null;
+  // Avant les dossiers élèves : ces ressources financières sont imbriquées sous /students/ ou /enrollments/.
+  if (TUITION_ROUTES.test(path)) return 'TUITION';
+  if (/\/(?:students|enrollments|student-imports)(?:\/|$)/.test(path)) return 'STUDENT_RECORDS';
+  if (/\/(?:school-years|classes|subjects|announcements|conversations)(?:\/|$)/.test(path)) return 'SCHOOL_MANAGEMENT';
+  return null; // Personnel, postes, rôles… : aucune fonctionnalité de licence exigée.
 }
 
 export const licenseInterceptor: HttpInterceptorFn = (request, next) => {

@@ -1,4 +1,3 @@
-import { ToastService } from '../../service/toast-service/toast.service';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, contentChild, effect, input, model, output, signal, TemplateRef, untracked } from '@angular/core';
 import { inject } from '@angular/core';
@@ -17,6 +16,8 @@ export class FormModalComponent {
   readonly protectChanges = input(false);
   readonly title = input.required<string>();
   readonly label = input('');
+  /** Déclencheur secondaire, lorsqu'une autre action de la page est principale. */
+  readonly secondary = input(false);
   readonly showTrigger = input(true);
   /** Avec `showTrigger` à false : élément qui reprend le focus à la fermeture. */
   readonly returnFocusTo = input<HTMLElement | null>(null);
@@ -33,7 +34,6 @@ export class FormModalComponent {
   private completion: unknown = null;
 
   constructor() {
-    inject(ToastService).connect(this.error, 'error');
     effect(() => {
       const completed = this.completed();
       const changed = completed !== this.completion;

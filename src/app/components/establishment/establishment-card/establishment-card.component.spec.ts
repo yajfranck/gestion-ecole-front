@@ -43,8 +43,10 @@ describe('EstablishmentCardComponent', () => {
       expect(action.getAttribute('aria-label')).toBeTruthy();
       expect(action.getAttribute('title')).toBe(action.getAttribute('aria-label'));
       expect(action.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-      expect(action.textContent?.trim()).toBe('');
     }
+    // Seule l'action principale porte un libellé visible ; les autres restent des icônes nommées.
+    expect(links.map(link => link.textContent?.trim())).toEqual(['Accéder', '', '']);
+    expect(root.querySelectorAll('.btn-primary').length).toBe(1);
   });
 
   it('ouvre l’enregistrement de licence même depuis le SVG et conserve le bouton comme cible de retour du focus', () => {

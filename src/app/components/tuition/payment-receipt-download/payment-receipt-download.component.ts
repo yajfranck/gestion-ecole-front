@@ -5,6 +5,7 @@ import { finalize } from 'rxjs';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { FileDownloadService } from '../../../service/file-download-service/file-download.service';
 import { TuitionService } from '../../../service/tuition-service/tuition.service';
+import { ToastService } from '../../../service/toast-service/toast.service';
 import { apiError } from '../../../shared/api-error';
 
 @Component({
@@ -24,7 +25,7 @@ export class PaymentReceiptDownloadComponent {
   private readonly destroyRef = inject(DestroyRef);
   protected readonly allowed = computed(() => this.access.hasPermission('can_payment_receipt_read', this.establishmentId()));
   protected readonly loading = signal(false);
-  protected readonly error = signal<string | null>(null);
+  private readonly toast = inject(ToastService);
 
   protected download(): void {
     const school = this.establishmentId();
@@ -33,7 +34,6 @@ export class PaymentReceiptDownloadComponent {
     if (!this.allowed() || this.loading() || !school || !year || !payment) return;
     const sameContext = (): boolean => school === this.establishmentId() && year === this.academicYearId() && payment === this.paymentId();
     const number = (this.receiptNumber() || payment).replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 120);
-    this.error.set(null);
     this.loading.set(true);
     this.api.downloadReceipt(school, year, payment).pipe(
       takeUntilDestroyed(this.destroyRef),
@@ -42,11 +42,11 @@ export class PaymentReceiptDownloadComponent {
       next: blob => {
         if (!sameContext()) return;
         try { this.files.save(blob, `recu-${number}.pdf`); }
-        catch { this.error.set('Le téléchargement du reçu a échoué. Réessayez.'); }
+        catch { this.toast.error('Le téléchargement du reçu a échoué. Réessayez.'); }
       },
       error: (error: unknown) => {
         if (!sameContext()) return;
-        this.error.set(error instanceof HttpErrorResponse && [403, 404].includes(error.status)
+        this.toast.error(error instanceof HttpErrorResponse && [403, 404].includes(error.status)
           ? apiError(error) : 'Impossible de télécharger le reçu PDF. Réessayez.');
       },
     });

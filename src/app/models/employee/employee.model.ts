@@ -4,7 +4,8 @@ export type { EmployeeRole } from '../role/role.model';
 
 export interface Employee {
   id: string;
-  employeeNumber: string;
+  /** Attribué par le serveur, jamais modifiable. */
+  readonly employeeNumber: string;
   firstName: string;
   lastName: string;
   email: string;
@@ -21,7 +22,6 @@ export interface Employee {
 }
 
 export interface CreateEmployeeRequest {
-  employeeNumber: string;
   firstName: string;
   lastName: string;
   email: string;
@@ -29,7 +29,6 @@ export interface CreateEmployeeRequest {
 }
 
 export interface UpdateEmployeeRequest {
-  employeeNumber?: string;
   firstName?: string;
   lastName?: string;
   email?: string;
@@ -38,7 +37,8 @@ export interface UpdateEmployeeRequest {
 
 export interface EmployeeInvitationResponse {
   employeeId: string;
-  status: 'INVITATION_SENT';
+  /** `ACCESS_ALREADY_ACTIVE` : un compte existe déjà à cette adresse, il est rattaché sans nouvel e-mail. */
+  status: 'INVITATION_SENT' | 'ACCESS_ALREADY_ACTIVE';
 }
 
 export interface AcceptEmployeeInvitationRequest {

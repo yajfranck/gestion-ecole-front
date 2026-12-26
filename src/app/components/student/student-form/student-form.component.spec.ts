@@ -10,7 +10,7 @@ import { Student } from '../../../models/student/student.model';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 
 describe('StudentFormComponent', () => {
-  const api = jasmine.createSpyObj('StudentService', ['createStudent', 'updateStudent']);
+  const api = jasmine.createSpyObj('StudentService', ['createStudent', 'updateStudent', 'getStudent']);
   const student: Student = { id: 'student', establishmentId: 'school', studentNumber: 'STU-1', firstName: 'Ada', lastName: 'Lovelace', enabled: true };
   beforeEach(() => { api.createStudent.calls.reset(); api.updateStudent.calls.reset(); api.createStudent.and.returnValue(of({ id: 'student' })); TestBed.configureTestingModule({ imports: [StudentFormComponent], providers: [providePermissionFixture(['can_student_create', 'can_student_update']), provideZonelessChangeDetection(), { provide: StudentService, useValue: api }] }); });
   function create() { const fixture = TestBed.createComponent(StudentFormComponent); fixture.componentRef.setInput('establishmentId', 'school'); fixture.detectChanges(); return fixture.componentInstance; }
@@ -99,8 +99,42 @@ describe('StudentFormComponent', () => {
     expect(api.updateStudent).toHaveBeenCalledTimes(1); expect(api.createStudent).not.toHaveBeenCalled();
     expect(edit().nativeElement.querySelector('form')).toBeNull();
   });
+  function withHealthAccess() {
+    (TestBed.inject(WorkspaceAccessService).authorities as unknown as { set(value: string[]): void }).set(['can_student_update', 'can_student_health_read']);
+  }
+  it('masque la santé en modification sans le droit de la lire et ne la transmet jamais', () => {
+    api.getStudent.calls.reset();
+    const fixture = edit();
+    expect(fixture.nativeElement.querySelector('textarea[name=studentHealthNotes]')).toBeNull();
+    expect(api.getStudent).not.toHaveBeenCalled();
+    fixture.componentInstance['healthNotes'] = 'Saisie impossible'; fixture.componentInstance['firstName'] = 'Augusta';
+    api.updateStudent.and.returnValue(of(student));
+    fixture.componentInstance['save']();
+    expect(api.updateStudent).toHaveBeenCalledOnceWith('school', 'student', { firstName: 'Augusta' });
+  });
+  it('relit la fiche avant d’afficher la santé d’un élève venu d’une liste', () => {
+    withHealthAccess();
+    const detail = new Subject<Student>(); api.getStudent.and.returnValue(detail);
+    const fixture = edit();
+    expect(fixture.nativeElement.querySelector('textarea[name=studentHealthNotes]')).toBeNull();
+    expect(fixture.componentInstance.snapshot()).toEqual({ firstName: 'Ada', lastName: 'Lovelace' });
+    detail.next({ ...student, healthNotes: 'Asthme' }); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('textarea[name=studentHealthNotes]')).not.toBeNull();
+    expect(fixture.componentInstance['healthNotes']).toBe('Asthme');
+    expect(fixture.componentInstance.canClose()).toBeTrue();
+  });
+  it('propose de réessayer lorsque la fiche détaillée est indisponible, sans effacer la santé', () => {
+    withHealthAccess();
+    api.getStudent.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const fixture = edit();
+    expect(fixture.nativeElement.textContent).toContain('Informations de santé indisponibles');
+    api.updateStudent.and.returnValue(of(student));
+    fixture.componentInstance['firstName'] = 'Augusta'; fixture.componentInstance['save']();
+    expect(api.updateStudent).toHaveBeenCalledOnceWith('school', 'student', { firstName: 'Augusta' });
+  });
   it('propose Santé en textarea et transmet les notes, puis leur effacement explicite', () => {
-    const fixture=edit();expect(fixture.nativeElement.querySelector('textarea[name=studentHealthNotes]')).not.toBeNull();
+    withHealthAccess(); api.getStudent.and.returnValue(of(student));
+    const fixture=edit();fixture.componentRef.setInput('detailed', true);fixture.detectChanges();expect(fixture.nativeElement.querySelector('textarea[name=studentHealthNotes]')).not.toBeNull();
     api.updateStudent.and.returnValue(of({...student,healthNotes:'Allergie'}));fixture.componentInstance['healthNotes']=' Allergie ';fixture.componentInstance['save']();
     expect(api.updateStudent).toHaveBeenCalledWith('school','student',{healthNotes:'Allergie'});
     fixture.componentRef.setInput('student',{...student,healthNotes:'Allergie'});fixture.detectChanges();fixture.componentInstance['healthNotes']='';

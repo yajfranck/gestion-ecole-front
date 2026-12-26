@@ -1,17 +1,19 @@
 import { WorkspaceAccessService } from '../../core/workspace-access.service';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Dashboard, DashboardYear } from '../../models/dashboard/dashboard.model';
-import { DashboardService } from '../../service/dashboard-service/dashboard.service';
+import { DashboardContextError, DashboardService } from '../../service/dashboard-service/dashboard.service';
 import { AcademicYearService } from '../../service/academic-year-service/academic-year.service';
 import { WorkspaceContextService } from '../../shared/workspace-context.service';
+import { CurrencyLabelPipe } from '../../shared/money/money.pipe';
+import { formatMoney } from '../../shared/tuition';
 import { apiError } from '../../shared/api-error';
 
-@Component({ selector: 'app-dashboard', imports: [RouterLink, FormsModule, CurrencyPipe, DatePipe],
+@Component({ selector: 'app-dashboard', imports: [CurrencyLabelPipe, RouterLink, FormsModule, DatePipe],
   templateUrl: './dashboard.component.html', styleUrl: './dashboard.component.css' })
 export class DashboardComponent implements OnInit {
   private readonly access = inject(WorkspaceAccessService);
@@ -25,9 +27,25 @@ export class DashboardComponent implements OnInit {
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly yearsError = signal<string | null>(null);
   protected readonly licenseLabels = { ACTIVE: 'Active', SUSPENDED: 'Suspendue', EXPIRED: 'Expirée', UPCOMING: 'À venir', UNLICENSED: 'Sans licence' };
+  protected readonly formatMoney = formatMoney;
   protected yearId = '';
   protected date = '';
   private revision = 0;
+  /** Compte plateforme avec une école ouverte : les deux vues sont accessibles. */
+  protected readonly platformView = signal(false);
+  protected readonly contextMissing = signal(false);
+  protected readonly canSwitch = computed(() => {
+    const current = this.context.current();
+    return !!current?.academicYearId && this.access.hasPlatformPermission('can_dashboard_read')
+      && this.access.hasPermission('can_dashboard_read', current.establishmentId);
+  });
+
+  protected show(platform: boolean): void {
+    if (this.isLoading() || this.platformView() === platform) return;
+    this.platformView.set(platform);
+    this.data.set(null);
+    this.load();
+  }
 
   ngOnInit(): void { this.load(); }
 
@@ -38,7 +56,8 @@ export class DashboardComponent implements OnInit {
     const version = ++this.revision;
     this.isLoading.set(true);
     this.errorMessage.set(null);
-    this.api.get(filters).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.contextMissing.set(false);
+    this.api.get(filters, this.platformView()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (data) => {
         if (version !== this.revision) return;
         this.data.set(data);
@@ -57,6 +76,7 @@ export class DashboardComponent implements OnInit {
       error: (error: unknown) => {
         this.data.set(null);
         this.isLoading.set(false);
+        if (error instanceof DashboardContextError) { this.contextMissing.set(true); return; }
         this.errorMessage.set(error instanceof HttpErrorResponse && error.status === 403
           ? 'Votre compte ne peut pas consulter ce tableau de bord. Une permission récemment attribuée nécessite de renouveler la session.' : apiError(error));
       }

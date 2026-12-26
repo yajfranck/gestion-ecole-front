@@ -6,6 +6,7 @@ import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/c
 import { apiError } from '../../../shared/api-error';
 import type { PaymentOrderConfiguration, PaymentOrderMode } from '../../../models/tuition/payment-order.model';
 import { PaymentOrderService } from '../../../service/payment-order-service/payment-order.service';
+import { ToastService } from '../../../service/toast-service/toast.service';
 
 @Component({ selector: 'app-payment-order-settings', imports: [FormsModule], changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './payment-order-settings.component.html', styleUrl: './payment-order-settings.component.css' })
@@ -14,10 +15,10 @@ export class PaymentOrderSettingsComponent {
   private readonly api = inject(PaymentOrderService); private readonly confirmation = inject(ConfirmationDialogService);
   protected readonly access = inject(WorkspaceAccessService); private readonly destroyRef = inject(DestroyRef);
   protected readonly configuration = signal<PaymentOrderConfiguration | null>(null); protected readonly busy = signal(false);
-  protected readonly error = signal<string | null>(null); protected readonly success = signal(false); private revision = 0;
+  protected readonly error = signal<string | null>(null); private readonly toast = inject(ToastService); private revision = 0;
   constructor() { effect(() => { const school = this.establishmentId(); this.catalogRevision(); untracked(() => this.load(school)); }); }
   protected load(school = this.establishmentId()): void {
-    const revision = ++this.revision; this.configuration.set(null); this.error.set(null); this.success.set(false);
+    const revision = ++this.revision; this.configuration.set(null); this.error.set(null);
     this.api.get(school).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: config => { if (revision === this.revision) this.configuration.set(config); }, error: error => { if (revision === this.revision) this.error.set(apiError(error)); } });
   }
   protected setEnabled(enabled: boolean): void { this.configuration.update(c => c ? {...c, enabled} : c); }
@@ -33,8 +34,8 @@ export class PaymentOrderSettingsComponent {
     if (!config || this.busy() || !this.access.hasPermission('can_tuition_fee_type_update', school)) return;
     this.confirmation.confirm('Enregistrer cet ordre de paiement ? Les nouvelles règles s’appliqueront aux prochains versements, y compris aux frais déjà facturés.', () => {
       if (school !== this.establishmentId() || this.busy()) return;
-      this.busy.set(true); this.error.set(null); this.success.set(false);
-      this.api.save(school, config).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: saved => { this.busy.set(false); if (school !== this.establishmentId()) return; this.configuration.set(saved); this.success.set(true); this.saved.emit(); }, error: error => { this.busy.set(false); if (school === this.establishmentId()) this.error.set(apiError(error)); } });
+      this.busy.set(true); this.error.set(null);
+      this.api.save(school, config).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: saved => { this.busy.set(false); if (school !== this.establishmentId()) return; this.configuration.set(saved); this.toast.success('L’ordre de paiement a été enregistré.'); this.saved.emit(); }, error: error => { this.busy.set(false); if (school === this.establishmentId()) this.error.set(apiError(error)); } });
     });
   }
 }

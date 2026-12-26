@@ -2,14 +2,13 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { FEATURE_PERMISSIONS } from '../../../core/feature-permissions';
+import { COLLECT_FEE_PERMISSION } from '../../../core/feature-permissions';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import type { Enrollment, EnrollmentCreation } from '../../../models/enrollment/enrollment.model';
 import type { SchoolClass } from '../../../models/school-class/school-class.model';
 import type { Student } from '../../../models/student/student.model';
-import type { CollectFeeRequest, CollectionOption, FeeCollectionForm, FeeCollectionResult } from '../../../models/tuition/fee-collection.model';
+import type { CollectFeeRequest, CollectionInstallment, CollectionOption, FeeCollectionForm, FeeCollectionResult } from '../../../models/tuition/fee-collection.model';
 import type { BlockingFee } from '../../../models/tuition/payment-order.model';
 import type { TuitionFeeType, TuitionPaymentMethod } from '../../../models/tuition/tuition.model';
 import { EnrollmentService } from '../../../service/enrollment-service/enrollment.service';
@@ -19,7 +18,7 @@ import { apiError } from '../../../shared/api-error';
 import { DialogComponent } from '../../../shared/dialog/dialog.component';
 import { defaultPaymentMethod, paymentDescriptionError } from '../../../shared/payment-description';
 import { PaymentOperation } from '../../../shared/payment-operation';
-import { paymentRuleCode } from '../../../shared/payment-rule-error';
+import { deferralApprovalNeeded, paymentRuleCode } from '../../../shared/payment-rule-error';
 import { StudentAutocompleteComponent } from '../../../shared/student-autocomplete/student-autocomplete.component';
 import { CURRENCY_OPTIONS, formatMoney, validTuitionAmount } from '../../../shared/tuition';
 import { EnrollmentJourneyComponent } from '../../enrollment/enrollment-journey/enrollment-journey.component';
@@ -34,7 +33,7 @@ const CUSTOM_FEE = 'custom';
 /** Encaissement de tout type de frais : le formulaire suit le type choisi et son modèle de paiement. */
 @Component({
   selector: 'app-fee-collection',
-  imports: [DatePipe, FormsModule, RouterLink, DialogComponent, EnrollmentJourneyComponent, OtherPaymentDescriptionComponent, PaymentOrderStatusComponent,
+  imports: [DatePipe, FormsModule, DialogComponent, EnrollmentJourneyComponent, OtherPaymentDescriptionComponent, PaymentOrderStatusComponent,
     PaymentReceiptDownloadComponent, StudentAutocompleteComponent, StudentFormComponent],
   templateUrl: './fee-collection.component.html',
   styleUrl: './fee-collection.component.css',
@@ -66,7 +65,6 @@ export class FeeCollectionComponent {
 
   protected readonly customFee = CUSTOM_FEE;
   protected readonly currencyOptions = CURRENCY_OPTIONS;
-  protected readonly enrollmentsPermission = FEATURE_PERMISSIONS.enrollments;
   protected readonly journey = viewChild(EnrollmentJourneyComponent);
 
   protected readonly feeTypeId = signal('');
@@ -97,8 +95,7 @@ export class FeeCollectionComponent {
   protected readonly enrollment = signal<EnrollmentCreation | null>(null);
   private request?: Subscription;
 
-  protected readonly canCollect = computed(() => this.access.hasAllPermissions(
-    ['can_payment_record', 'can_tuition_read', 'can_tuition_fee_type_read', 'can_student_read'], this.establishmentId()));
+  protected readonly canCollect = computed(() => this.access.allows(COLLECT_FEE_PERMISSION, this.establishmentId()));
   protected readonly canCreateStudent = computed(() => this.access.hasPermission('can_student_create', this.establishmentId()));
   protected readonly canEnroll = computed(() => this.access.hasAllPermissions(['can_enrollment_create', 'can_student_read', 'can_school_class_read'], this.establishmentId()));
   protected readonly canDerogate = computed(() => this.access.hasPermission('can_payment_schedule_override', this.establishmentId()));
@@ -117,6 +114,24 @@ export class FeeCollectionComponent {
   protected readonly belowExpected = computed(() => {
     const amount = Number(this.amount() ?? 0);
     return !this.isCustom() && amount > 0 && amount < this.expected();
+  });
+  /**
+   * Tranches restantes, de la plus proche à la plus lointaine : l'ordre dans lequel le serveur affecte un versement.
+   * L'état coché se déduit du montant, qui reste modifiable à la main.
+   */
+  protected readonly tranches = computed<Tranche[]>(() => {
+    const option = this.option();
+    if (!option || option.installments.length < 2 && !option.paid) return [];
+    const sorted = [...option.installments].sort((a, b) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999') || a.order - b.order);
+    const payable = this.payable(), received = cents(Number(this.amount() ?? 0));
+    let total = 0;
+    return sorted.map(item => {
+      const before = Math.min(total, payable);
+      total = cents(total + item.amount);
+      const upTo = Math.min(total, payable);
+      const due = cents(upTo - before);
+      return { ...item, due, before, upTo, selected: due > 0 && received >= upTo, partial: received > before && received < upTo ? cents(received - before) : 0 };
+    });
   });
   protected readonly refused = computed(() => this.belowExpected() && this.option()?.partialPaymentPolicy === 'REFUSED');
   protected readonly needsDerogation = computed(() => this.derogationAsked()
@@ -154,7 +169,6 @@ export class FeeCollectionComponent {
   });
 
   constructor() {
-    this.toast.connect(this.error, 'error');
     effect(() => {
       this.establishmentId(); this.academicYearId(); this.fixedStudent();
       untracked(() => this.reset());
@@ -210,6 +224,14 @@ export class FeeCollectionComponent {
     this.amount.set(id === CUSTOM_FEE ? this.otherAmount() : this.expected() || null);
   }
 
+  /** Cocher une tranche règle aussi les précédentes ; la décocher retire aussi les suivantes. */
+  protected toggleTranche(tranche: Tranche, box: HTMLInputElement): void {
+    this.amount.set((box.checked ? tranche.upTo : tranche.before) || null);
+    this.error.set(null);
+    // Une tranche encore entamée par le montant saisi n'est pas cochée : la case suit toujours le montant.
+    box.checked = this.tranches().find(item => item.order === tranche.order)?.selected ?? false;
+  }
+
   protected setOtherAmount(amount: number | null): void {
     // Par défaut, un achat divers se règle en totalité.
     if (this.amount() === this.otherAmount()) this.amount.set(amount);
@@ -256,8 +278,7 @@ export class FeeCollectionComponent {
       studentId: student.id, feeTypeId: form.feeTypeId,
       ...(option ? { feeId: option.feeId } : { otherFee: { description: this.otherDescription().trim(), amount: Number(this.otherAmount()), currency: this.otherCurrency() } }),
       ...(option && !form.enrollmentId && form.schoolClassId ? { schoolClassId: form.schoolClassId } : {}),
-      // Une créance déjà ouverte garde son modèle d'origine.
-      ...(option && !option.chargeId && option.selectedPlanId ? { paymentPlanId: option.selectedPlanId } : {}),
+      ...(option?.selectedPlanId ? { paymentPlanId: option.selectedPlanId } : {}),
       amount: Number(this.amount()), paymentMethodCode: this.method(),
       ...(reference ? { reference } : {}),
       ...(this.method() === 'OTHER' ? { description: this.methodDescription().trim() } : {}),
@@ -278,7 +299,7 @@ export class FeeCollectionComponent {
       error: (error: unknown) => {
         this.saving.set(false);
         const code = paymentRuleCode(error);
-        if (code === 'PAYMENT_DEROGATION_REQUIRED' || code === 'DISCOUNT_DEROGATION_REQUIRED') this.derogationAsked.set(true);
+        if (code === 'PAYMENT_DEROGATION_REQUIRED' || code === 'DISCOUNT_DEROGATION_REQUIRED' || deferralApprovalNeeded(error)) this.derogationAsked.set(true);
         this.error.set(apiError(error));
       }
     });
@@ -342,6 +363,16 @@ export class FeeCollectionComponent {
     this.form.set(null); this.result.set(null); this.enrollment.set(null); this.journeyOpen.set(false);
     this.loading.set(false); this.loadError.set(null); this.error.set(null);
   }
+}
+
+interface Tranche extends CollectionInstallment {
+  /** Montant à régler, remise choisie déduite. */
+  readonly due: number;
+  /** Cumul des tranches précédentes, puis cumul jusqu'à celle-ci incluse. */
+  readonly before: number; readonly upTo: number;
+  readonly selected: boolean;
+  /** Part couverte par le montant saisi quand il n'atteint pas la tranche entière. */
+  readonly partial: number;
 }
 
 function cents(value: number): number { return Math.round(value * 100) / 100; }

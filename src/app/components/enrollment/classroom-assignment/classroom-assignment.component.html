@@ -53,7 +53,7 @@
                   @if (candidate.ineligibilityCode === 'BLOCKING_FEE_UNPAID') {
                     @if (candidate.paymentEligibility?.blockingFees?.length) {
                       <ul class="mt-1 list-inside list-disc text-xs text-danger" [attr.aria-label]="'Frais bloquants de ' + fullName(candidate)">
-                        @for (fee of candidate.paymentEligibility!.blockingFees; track fee.chargeId) { <li>{{ fee.name }} : {{ fee.remainingDue | currency:fee.currency:'code' }} à régler</li> }
+                        @for (fee of candidate.paymentEligibility!.blockingFees; track fee.chargeId) { <li>{{ fee.name }} : {{ fee.remainingDue | money: fee.currency }} à régler</li> }
                       </ul>
                     } @else {
                       <p class="mt-1 text-xs text-ink-4">Le détail des frais n’est pas visible avec vos droits.</p>
@@ -67,14 +67,8 @@
           }
         </ul>
       </div>
-      @if (!studentMode() && pageInfo().totalPages > 1) {
-        <nav class="flex flex-wrap items-center justify-between gap-3 text-sm" aria-label="Pagination des élèves à rattacher">
-          <span>Page {{ pageInfo().page + 1 }} sur {{ pageInfo().totalPages }}</span>
-          <div class="flex gap-2">
-            <button type="button" class="btn btn-secondary" [disabled]="pageInfo().first || submitting()" (click)="loadCandidates(pageInfo().page - 1)">Précédent</button>
-            <button type="button" class="btn btn-secondary" [disabled]="pageInfo().last || submitting()" (click)="loadCandidates(pageInfo().page + 1)">Suivant</button>
-          </div>
-        </nav>
+      @if (!studentMode()) {
+        <app-pagination [page]="pageInfo()" [size]="pageSize" noun="élèves" [disabled]="submitting()" (pageChange)="loadCandidates($event)" />
       }
     }
 
@@ -84,7 +78,6 @@
         @if (problem.lines.length) { <ul class="mt-1 list-inside list-disc">@for (line of problem.lines; track $index) { <li>{{ line }}</li> }</ul> }
       </div>
     }
-    @if (success()) { <p class="rounded-lg border border-success-line bg-success-soft px-3 py-2 text-sm text-success" role="status">{{ success() }}</p> }
 
     @if (canUpdate()) {
       <footer class="flex flex-col gap-3 border-t border-line-soft pt-4 sm:flex-row sm:items-center sm:justify-between">

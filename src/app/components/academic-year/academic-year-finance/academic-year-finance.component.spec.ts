@@ -7,7 +7,7 @@ import { provideRouter } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
 import { AcademicYearFinanceComponent } from './academic-year-finance.component';
-import { flushStudentsPage } from '../../../testing/page-fixture';
+import { flushStudentsPage, pageOf } from '../../../testing/page-fixture';
 
 describe('AcademicYearFinanceComponent', () => {
   const base = `${environment.apiUrl}/establishments/school-1`;
@@ -31,7 +31,7 @@ describe('AcademicYearFinanceComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('app-tuition-workspace')).toBeTruthy();
-    http.match(() => true).forEach((request) => request.flush([]));
+    http.match(() => true).forEach((request) => request.flush(request.request.url.endsWith('/tuition-fees/outstanding') ? { ...pageOf([]), totals: [] } : []));
   });
 
   it('signale une erreur de chargement', () => {

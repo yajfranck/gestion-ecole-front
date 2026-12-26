@@ -1,0 +1,25 @@
+<section class="page">
+  <header class="page-header">
+    <div><h1 class="page-heading">Abonnement au logiciel</h1><p class="page-subtitle">Ce que l’école règle à la plateforme. Les frais payés par les familles se trouvent dans Finances.</p></div>
+    <button class="btn btn-secondary" type="button" [disabled]="access.loading()" (click)="access.refresh()">Actualiser</button>
+  </header>
+  @if (access.error()) { <div class="section state-error" role="alert"><p>{{ access.error() }}</p><button class="state-retry" type="button" (click)="access.refresh()">Réessayer</button></div> }
+  @if (access.loading() && !access.current()) { <p class="section state-loading" role="status">Chargement de l’abonnement…</p> }
+  @if (access.current(); as view) {
+    @if (view.subscription; as current) {
+      <section class="section">
+        <header class="section-header"><h2 class="section-title">{{ current.offerName }}</h2><span class="status-badge" [class]="tone(current.status)">{{ labels[current.status] }}</span></header>
+        <div class="section-body flex flex-col gap-5">
+          <dl class="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+            <div><dt class="meta-label">Prix</dt><dd>{{ current.price | money:current.currency }} · {{ periods[current.billingPeriod] }}</dd></div>
+            <div><dt class="meta-label">Fin de l’essai</dt><dd>{{ current.trialEndsOn ? (current.trialEndsOn | date:'dd/MM/yyyy') : '—' }}</dd></div>
+            <div><dt class="meta-label">Période en cours</dt><dd>@if (current.currentPeriodStart && current.currentPeriodEnd) { {{ current.currentPeriodStart | date:'dd/MM/yyyy' }} – {{ current.currentPeriodEnd | date:'dd/MM/yyyy' }} } @else { — }</dd></div>
+            <div><dt class="meta-label">Reste à payer</dt><dd class="font-semibold">{{ current.balanceDue | money:current.currency }}</dd></div>
+          </dl>
+          <app-subscription-usage [subscription]="current" />
+        </div>
+      </section>
+      <section class="section"><header class="section-header"><h2 class="section-title">Factures</h2><p class="section-hint">Les paiements sont enregistrés par la plateforme.</p></header><app-saas-invoice-list [invoices]="view.invoices" /></section>
+    } @else { <p class="section state-empty">Aucun abonnement n’est enregistré pour cette école. Ses accès dépendent de sa licence.</p> }
+  }
+</section>

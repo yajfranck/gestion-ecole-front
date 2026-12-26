@@ -10,17 +10,18 @@
         </form>
         @if (error()) { <p class="state-error" role="alert">{{ error() }}</p> }
         @if (history(); as result) {
-          @if (!result.records.length) { <p class="state-empty">Aucun pointage sur cette période.</p> }
+          @if (!result.content.length) { <p class="state-empty">Aucun pointage sur cette période.</p> }
           @else {
             <div class="table-wrap"><table class="w-full min-w-xl text-left text-sm">
-              <caption class="sr-only">Pointages du {{ result.from }} au {{ result.to }}</caption>
+              <caption class="sr-only">Pointages du {{ range().from | date:'dd/MM/yyyy' }} au {{ range().to | date:'dd/MM/yyyy' }}</caption>
               <thead><tr><th class="px-5 py-3">Date</th><th class="px-4 py-3">Pointage</th><th class="px-4 py-3">Justifiée</th><th class="px-4 py-3">Commentaire</th></tr></thead>
               <tbody class="divide-y divide-line-soft">
-                @for (record of result.records; track record.date) {
-                  <tr><td class="px-5 py-3">{{ record.date }}</td><td class="px-4 py-3" [class.text-danger]="record.status === 'ABSENT'">{{ record.status === 'PRESENT' ? 'Présent' : 'Absent' }}</td><td class="px-4 py-3">{{ record.status === 'ABSENT' ? (record.absenceJustified ? 'Oui' : 'Non') : '—' }}</td><td class="max-w-sm whitespace-normal break-words px-4 py-3">{{ record.comment || '—' }}</td></tr>
+                @for (record of result.content; track record.date) {
+                  <tr><td class="px-5 py-3">{{ record.date | date:'dd/MM/yyyy' }}</td><td class="px-4 py-3" [class.text-danger]="record.status === 'ABSENT'" [class.text-warning]="record.status === 'LATE'">{{ statusLabels[record.status] }}</td><td class="px-4 py-3">{{ record.status === 'ABSENT' ? (record.absenceJustified ? 'Oui' : 'Non') : '—' }}</td><td class="max-w-sm whitespace-normal break-words px-4 py-3">{{ record.comment || '—' }}</td></tr>
                 }
               </tbody>
             </table></div>
+            <app-pagination [page]="result" noun="pointages" [disabled]="loading()" (pageChange)="fetch($event)" />
           }
         }
       </section>

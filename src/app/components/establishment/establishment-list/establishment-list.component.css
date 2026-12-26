@@ -1,12 +1,3 @@
 :host {
   display: block;
 }
-
-.page-title {
-  font-family: 'DM Serif Display', Georgia, serif;
-  font-weight: 400;
-}
-
-.establishment-row {
-  min-height: 76px;
-}

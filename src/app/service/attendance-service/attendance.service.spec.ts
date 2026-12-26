@@ -34,10 +34,10 @@ describe('AttendanceService', () => {
     request.flush({ entries: [] });
   });
 
-  it('charge l’historique sans pagination inventée', () => {
-    TestBed.inject(AttendanceService).getHistory('school-1', 'year-1', 'student-1', '2026-10-01', '2026-10-16').subscribe();
-    const request = TestBed.inject(HttpTestingController).expectOne(`${base}/students/student-1/attendance?from=2026-10-01&to=2026-10-16`);
+  it('demande une page de l’historique au serveur', () => {
+    TestBed.inject(AttendanceService).searchHistory('school-1', 'year-1', 'student-1', { from: '2026-10-01', to: '2026-10-16' }, 2).subscribe();
+    const request = TestBed.inject(HttpTestingController).expectOne(`${base}/students/student-1/attendance/search?from=2026-10-01&to=2026-10-16&page=2&size=10`);
     expect(request.request.method).toBe('GET');
-    request.flush({ records: [] });
+    request.flush({ content: [] });
   });
 });

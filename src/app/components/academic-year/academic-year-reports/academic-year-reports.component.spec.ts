@@ -14,7 +14,7 @@ import { AcademicYearReportsComponent } from './academic-year-reports.component'
 
 describe('AcademicYearReportsComponent', () => {
   const year = { id: 'year', establishmentId: 'school', name: 'Année', startsOn: '2026-09-01', endsOn: '2027-06-30', enabled: true };
-  const emptyPage = { content: [], page: 0, size: 25, totalElements: 0, totalStudents: 0, totals: [] };
+  const emptyPage = { content: [], page: 0, size: 10, totalElements: 0, totalStudents: 0, totals: [] };
 
   function setup(permissions: string[], years: Partial<AcademicYearService> = {}, tuition: Partial<TuitionService> = {}) {
     const academicYearService = { getClasses: jasmine.createSpy('getClasses').and.returnValue(of([{ id: 'class-1', name: '6e' }])), ...years };
@@ -57,7 +57,7 @@ describe('AcademicYearReportsComponent', () => {
 
     expect(doubles.academicYearService.getClasses).toHaveBeenCalledWith('school', 'year');
     expect(doubles.tuitionService.getTuitionFees).toHaveBeenCalledWith('school', 'year');
-    expect(doubles.report.find).toHaveBeenCalledWith('school', 'year', { page: 0, size: 25 });
+    expect(doubles.report.find).toHaveBeenCalledWith('school', 'year', { page: 0, size: 10 });
     expect(fixture.nativeElement.textContent).toContain('Rapports élèves et paiements');
   });
 

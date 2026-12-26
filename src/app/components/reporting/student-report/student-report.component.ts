@@ -1,5 +1,8 @@
-import { CurrencyPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { DEFAULT_PAGE_SIZE } from '../../../models/page/page.model';
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
+import { pageInfoOf } from '../../../models/page/page.model';
+import { MoneyPipe } from '../../../shared/money/money.pipe';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Subject, catchError, map, of, switchMap } from 'rxjs';
@@ -14,7 +17,7 @@ import { FileDownloadService } from '../../../service/file-download-service/file
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { apiError, blobApiError } from '../../../shared/api-error';
 
-@Component({selector:'app-student-report',imports:[FormsModule,CurrencyPipe],changeDetection:ChangeDetectionStrategy.OnPush,
+@Component({selector:'app-student-report',imports:[FormsModule,MoneyPipe,PaginationComponent],changeDetection:ChangeDetectionStrategy.OnPush,
   templateUrl:'./student-report.component.html',styleUrl:'./student-report.component.css'})
 export class StudentReportComponent {
   readonly establishmentId=input.required<string>();readonly academicYearId=input.required<string>();readonly classes=input<SchoolClass[]>([]);
@@ -22,6 +25,7 @@ export class StudentReportComponent {
   private readonly api=inject(StudentReportService);private readonly classroomApi=inject(ClassroomService);private readonly download=inject(FileDownloadService);
   protected readonly access=inject(WorkspaceAccessService);private readonly destroy=inject(DestroyRef);
   protected readonly data=signal<StudentReportPage|null>(null);protected readonly loading=signal(false);protected readonly exporting=signal<'csv'|'pdf'|null>(null);protected readonly error=signal<string|null>(null);protected readonly rooms=signal<Classroom[]>([]);
+  protected readonly pageInfo=computed(()=>{const data=this.data();return data && pageInfoOf(data.page,data.size,data.totalElements);});
   protected filters:StudentReportFilter={};private applied:StudentReportFilter={};private readonly requests=new Subject<{school:string;year:string;filter:StudentReportFilter}>();private roomRevision=0;
   protected readonly statuses=[['UNPAID','Non réglé'],['PARTIALLY_PAID','Partiellement réglé'],['PAID','Soldé / exonéré'],['OVERDUE','En retard'],['NO_FEES','Sans frais']];
   protected readonly labels:Record<string,string>={UNPAID:'Non réglé',PARTIALLY_PAID:'Partiellement réglé',PAID:'Soldé / exonéré',NO_FEES:'Sans frais'};
@@ -34,11 +38,11 @@ export class StudentReportComponent {
     if(this.filters.from && this.filters.to && this.filters.from>this.filters.to){this.error.set('La date de début doit précéder la date de fin.');return;}
     const clean={...this.filters};
     for(const key of ['search','paymentReason','paymentMethodCode'] as const){if(key in clean)clean[key]=clean[key]?.trim()||undefined;}
-    this.applied={...clean,page:0,size:25};this.load(this.applied);
+    this.applied={...clean,page:0,size:DEFAULT_PAGE_SIZE};this.load(this.applied);
   }
   protected reset():void{this.filters={};this.rooms.set([]);this.apply();}
   private load(filter:StudentReportFilter):void{this.loading.set(true);this.error.set(null);this.requests.next({school:this.establishmentId(),year:this.academicYearId(),filter});}
-  protected page(offset:number):void{const data=this.data();if(!data || this.loading())return;this.applied={...this.applied,page:data.page+offset};this.load(this.applied);}
+  protected page(page:number):void{if(!this.data() || this.loading())return;this.applied={...this.applied,page};this.load(this.applied);}
   protected classChanged():void {
     this.filters.classroomId=undefined;this.rooms.set([]);const revision=++this.roomRevision;
     if(!this.filters.schoolClassId || !this.access.hasPermission('can_school_class_read',this.establishmentId()))return;

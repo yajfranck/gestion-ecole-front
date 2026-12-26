@@ -1,4 +1,5 @@
 import { FormModalComponent } from '../../../shared/form-modal/form-modal.component';
+import { PasswordFieldComponent } from '../../../shared/password-field/password-field.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -8,7 +9,7 @@ import { AuthService } from '../../../core/auth.service';
 @Component({
   selector: 'app-change-password',
   standalone: true,
-  imports: [FormModalComponent, FormsModule, RouterLink],
+  imports: [FormModalComponent, FormsModule, PasswordFieldComponent, RouterLink],
   templateUrl: './change-password.component.html',
   styleUrl: './change-password.component.css'
 })

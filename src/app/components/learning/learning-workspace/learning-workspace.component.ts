@@ -1,3 +1,5 @@
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
+import { pageInfoOf } from '../../../models/page/page.model';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { ToastService } from '../../../service/toast-service/toast.service';
@@ -26,7 +28,7 @@ import { apiError } from '../../../shared/api-error';
 
 @Component({
   selector: 'app-learning-workspace',
-  imports: [TableActionDirective, TableActionsComponent, FormModalComponent, FormsModule, DatePipe, RouterLink, LucideDownload],
+  imports: [PaginationComponent, TableActionDirective, TableActionsComponent, FormModalComponent, FormsModule, DatePipe, RouterLink, LucideDownload],
   templateUrl: './learning-workspace.component.html',
   styleUrl: './learning-workspace.component.css'
 })
@@ -52,13 +54,13 @@ export class LearningWorkspaceComponent implements OnDestroy {
   protected readonly subjectsLoading = signal(false);
   protected readonly subjectsError = signal<string | null>(null);
   protected readonly page = signal<LearningPage | null>(null);
+  protected readonly pageInfo = computed(() => { const page = this.page(); return page && pageInfoOf(page.page, page.size, page.totalElements); });
   protected readonly selected = signal<LearningContent | null>(null);
   protected readonly attachments = signal<LearningAttachment[]>([]);
   protected readonly files = signal<File[]>([]);
   protected readonly loading = signal(false);
   protected readonly detailsLoading = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly success = signal<string | null>(null);
   protected readonly editing = signal(false);
   protected readonly uploadProgress = signal<number | null>(null);
   protected readonly downloadId = signal<string | null>(null);
@@ -71,8 +73,6 @@ export class LearningWorkspaceComponent implements OnDestroy {
   private subjectsRevision = 0;
 
   constructor() {
-    this.toast.connect(this.success, 'success');
-    this.toast.connect(this.error, 'error');
     effect((onCleanup) => {
       const params = this.params();
       const year = this.context.academicYear();
@@ -178,7 +178,6 @@ export class LearningWorkspaceComponent implements OnDestroy {
     this.editing.set(true);
     this.files.set([]);
     this.error.set(null);
-    this.success.set(null);
     this.loadSubjects();
   }
 
@@ -247,7 +246,6 @@ export class LearningWorkspaceComponent implements OnDestroy {
     }
     this.pending.saving.set(true);
     this.error.set(null);
-    this.success.set(null);
     const request = { ...this.draft, title: this.draft.title.trim(), dueDate: this.draft.type === 'ASSIGNMENT' ? this.draft.dueDate || null : null };
     this.api.save(scope, request, current?.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (content) => {
@@ -267,8 +265,8 @@ export class LearningWorkspaceComponent implements OnDestroy {
     this.confirmation.confirm('Confirmer cette modification du contenu ?', () => {
     this.pending.saving.set(true);
     this.api.transition(scope, item.id, action).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => { this.pending.saving.set(false); this.clearDetails(); this.success.set('Contenu mis à jour.'); this.load(); },
-      error: (error) => { this.fail(error, true); this.pending.saving.set(false); }
+      next: () => { this.pending.saving.set(false); this.clearDetails(); this.toast.success('Contenu mis à jour.'); this.load(); },
+      error: (error) => { this.toast.error(this.errorFor(error, true)); this.pending.saving.set(false); }
     });
 
     });
@@ -289,7 +287,7 @@ export class LearningWorkspaceComponent implements OnDestroy {
         anchor.click();
         URL.revokeObjectURL(url);
       },
-      error: (error) => { this.downloadId.set(null); this.fail(error); }
+      error: (error) => { this.downloadId.set(null); this.toast.error(this.errorFor(error)); }
     });
   }
 
@@ -311,7 +309,7 @@ export class LearningWorkspaceComponent implements OnDestroy {
     this.pending.dirty.set(false);
     this.editing.set(false);
     this.uploadProgress.set(null);
-    this.success.set('Contenu enregistré.');
+    this.toast.success('Contenu enregistré.');
     this.loadAttachments(scope, id, this.detailsRevision);
     this.load();
   }
@@ -342,7 +340,6 @@ export class LearningWorkspaceComponent implements OnDestroy {
     this.classId.set('');
     this.page.set(null);
     this.error.set(null);
-    this.success.set(null);
     this.loading.set(false);
     this.type = '';
   }
@@ -355,13 +352,16 @@ export class LearningWorkspaceComponent implements OnDestroy {
   }
 
   private fail(error: unknown, subjectValidation = false): void {
+    this.error.set(this.errorFor(error, subjectValidation));
+  }
+
+  private errorFor(error: unknown, subjectValidation = false): string {
     if (subjectValidation && error instanceof HttpErrorResponse && error.status === 400) {
-      this.error.set('Vérifiez les champs du contenu et sa matière. La matière doit toujours être affectée à cette classe, y compris lors de la publication.');
-      return;
+      return 'Vérifiez les champs du contenu et sa matière. La matière doit toujours être affectée à cette classe, y compris lors de la publication.';
     }
     const scope = this.scope();
     const blocked = !!scope && 'establishmentId' in scope && this.license.decision('LEARNING_CONTENT', scope.establishmentId) === 'blocked';
-    this.error.set(apiError(error, blocked));
+    return apiError(error, blocked);
   }
 
   private emptyDraft(): LearningRequest {

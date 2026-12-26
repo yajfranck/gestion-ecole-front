@@ -12,13 +12,14 @@
   >
     <h2 [id]="headingId" class="section-title min-w-0">{{ title() }}</h2>
     <button
-      class="btn btn-secondary shrink-0"
+      class="-mt-2 -mr-2 grid size-11 shrink-0 place-items-center rounded-lg text-ink-3 transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-50"
       type="button"
       aria-label="Fermer la fenêtre"
+      title="Fermer"
       (click)="cancel()"
       [disabled]="busy()"
     >
-      Fermer
+      <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
     </button>
   </header>
   <ng-content />

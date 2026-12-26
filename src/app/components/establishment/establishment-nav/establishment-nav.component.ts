@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/ro
 import { LucideChevronDown } from '@lucide/angular';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
+import { CampusAccessService } from '../../../core/campus-access.service';
 import { LicenseAccessService } from '../../../core/license-access.service';
 
 import { ESTABLISHMENT_NAVIGATION, YEAR_NAVIGATION, PermissionNavItem as NavItem } from '../../../core/feature-permissions';
@@ -24,6 +25,7 @@ export class EstablishmentNavComponent {
   private readonly workspaceContext = inject(WorkspaceContextService);
   protected readonly access = inject(WorkspaceAccessService);
   private readonly license = inject(LicenseAccessService);
+  private readonly campusAccess = inject(CampusAccessService);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly currentUrl = signal(this.router.url);
@@ -39,13 +41,16 @@ export class EstablishmentNavComponent {
   });
 
   protected readonly establishmentGroups = computed<NavGroup[]>(() => ESTABLISHMENT_NAVIGATION
-    .map((group) => ({ ...group, items: group.items.filter((item) => this.access.allows(item.permission, this.establishmentId())) }))
+    .map((group) => ({ ...group, items: group.items.filter((item: NavItem) => this.access.allows(item.permission, this.establishmentId())
+      && (item.path[0] !== 'conversations' || this.access.isMember(this.establishmentId()))
+      && (item.path[0] !== 'campuses' || this.campusAccess.available(this.establishmentId()))) }))
     .filter((group) => group.items.length > 0));
 
   protected readonly yearItems = computed<NavItem[]>(() => YEAR_NAVIGATION.filter((item) =>
     this.access.hasPermission('can_academic_year_read', this.establishmentId())
     && this.access.allows(item.permission, this.establishmentId())
-    && (item.path[0] !== 'learning' || this.license.canUse('can_learning_content_read', 'LEARNING_CONTENT', this.establishmentId()))));
+    && (item.path[0] !== 'learning' || this.license.canUse('can_learning_content_read', 'LEARNING_CONTENT', this.establishmentId()))
+    && (item.path[0] !== 'remote-sessions' || this.license.canUse('can_remote_session_read', 'LEARNING_CONTENT', this.establishmentId()))));
 
   constructor() {
     effect(() => {

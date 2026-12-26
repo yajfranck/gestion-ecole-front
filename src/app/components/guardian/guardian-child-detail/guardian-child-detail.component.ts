@@ -1,6 +1,10 @@
+import { paginate } from '../../../shared/pagination/paginate';
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { ReversalBadgeComponent } from '../../../shared/reversal-badge/reversal-badge.component';
+import { DatePipe } from '@angular/common';
+import { CurrencyLabelPipe, MoneyPipe } from '../../../shared/money/money.pipe';
 import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -11,14 +15,16 @@ import { AcademicYearService } from '../../../service/academic-year-service/acad
 import { GuardianService } from '../../../service/guardian-service/guardian.service';
 import { GuardianPortalService } from '../../../service/guardian-service/guardian-portal.service';
 import { GuardianChild } from '../../../models/guardian/guardian.model';
-import { GuardianAttendanceHistory, GuardianChildSummary, GuardianPayment, GuardianTuitionFee } from '../../../models/guardian/guardian-portal.model';
+import { GuardianAttendanceEntry, GuardianChildSummary, GuardianPayment, GuardianTuitionFee } from '../../../models/guardian/guardian-portal.model';
+import { Page } from '../../../models/page/page.model';
+import { ATTENDANCE_STATUS_LABELS } from '../../../models/attendance/attendance.model';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
 import { apiError } from '../../../shared/api-error';
 import { validDateRange } from '../../../shared/date-range';
 
 @Component({
   selector: 'app-guardian-child-detail',
-  imports: [TableActionDirective, TableActionsComponent, FormsModule, RouterLink, CurrencyPipe, DatePipe],
+  imports: [ReversalBadgeComponent, PaginationComponent, TableActionDirective, TableActionsComponent, FormsModule, RouterLink, CurrencyLabelPipe, MoneyPipe, DatePipe],
   templateUrl: './guardian-child-detail.component.html',
   styleUrl: './guardian-child-detail.component.css'
 })
@@ -41,17 +47,21 @@ export class GuardianChildDetailComponent {
   protected readonly child = signal<GuardianChild | null>(null);
   protected readonly summary = signal<GuardianChildSummary | null>(null);
   protected readonly fees = signal<GuardianTuitionFee[] | null>(null);
-  protected readonly payments = signal<GuardianPayment[] | null>(null);
-  protected readonly attendance = signal<GuardianAttendanceHistory | null>(null);
+  protected readonly payments = signal<Page<GuardianPayment> | null>(null);
+  protected readonly attendance = signal<Page<GuardianAttendanceEntry> | null>(null);
+  protected readonly feePages = paginate(() => this.fees() ?? []);
   protected readonly tab = signal<'summary' | 'fees' | 'attendance'>('summary');
   protected readonly loading = signal(false);
   protected readonly detailLoading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly detailError = signal<string | null>(null);
   protected readonly selectedFee = signal<GuardianTuitionFee | null>(null);
+  protected readonly statusLabels = ATTENDANCE_STATUS_LABELS;
   protected yearId = '';
   protected from = '';
   protected to = '';
+  /** Période du tableau affiché : la pagination la garde même si les champs changent. */
+  private range = { from: '', to: '' };
   private requestVersion = 0;
 
   constructor() {
@@ -152,34 +162,36 @@ export class GuardianChildDetailComponent {
     });
   }
 
-  protected loadPayments(fee = this.selectedFee()): void {
+  protected loadPayments(fee = this.selectedFee(), page = 0): void {
     const summary = this.requestContext();
-    if (!summary || !fee || !this.checkDates()) return;
+    if (!summary || !fee || !this.checkDates(page)) return;
     this.selectedFee.set(fee);
-    this.payments.set(null);
+    if (!page) this.payments.set(null);
     this.detailLoading.set(true);
     const version = ++this.requestVersion;
-    this.api.payments(summary.establishmentId, summary.studentId, summary.academicYearId, fee.chargeId, this.from, this.to).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.api.payments(summary.establishmentId, summary.studentId, summary.academicYearId, fee.chargeId, this.range, page).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (payments) => { if (version !== this.requestVersion) return; this.payments.set(payments); this.detailLoading.set(false); },
       error: (error) => this.fail(error, version)
     });
   }
 
-  protected loadAttendance(): void {
+  protected loadAttendance(page = 0): void {
     const summary = this.requestContext();
-    if (!summary || !this.checkDates()) return;
-    this.attendance.set(null);
+    if (!summary || !this.checkDates(page)) return;
+    if (!page) this.attendance.set(null);
     this.detailLoading.set(true);
     const version = ++this.requestVersion;
-    this.api.attendance(summary.establishmentId, summary.studentId, summary.academicYearId, this.from, this.to).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.api.attendance(summary.establishmentId, summary.studentId, summary.academicYearId, this.range, page).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (history) => { if (version !== this.requestVersion) return; this.attendance.set(history); this.detailLoading.set(false); },
       error: (error) => this.fail(error, version)
     });
   }
 
-  private checkDates(): boolean {
+  /** Valide la période saisie ; une autre page garde celle du tableau. */
+  private checkDates(page: number): boolean {
     this.detailError.set(null);
-    if (validDateRange(this.from, this.to)) return true;
+    if (page) return true;
+    if (validDateRange(this.from, this.to)) { this.range = { from: this.from, to: this.to }; return true; }
     this.detailError.set('Choisissez une période ordonnée de 366 jours maximum.');
     return false;
   }

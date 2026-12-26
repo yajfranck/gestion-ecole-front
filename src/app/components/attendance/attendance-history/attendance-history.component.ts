@@ -1,3 +1,5 @@
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -5,13 +7,14 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
-import { AttendanceHistory } from '../../../models/attendance/attendance.model';
+import { ATTENDANCE_STATUS_LABELS, AttendanceHistoryEntry } from '../../../models/attendance/attendance.model';
+import { Page } from '../../../models/page/page.model';
 import { AttendanceService } from '../../../service/attendance-service/attendance.service';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
 
 @Component({
   selector: 'app-attendance-history',
-  imports: [FormsModule, RouterLink],
+  imports: [PaginationComponent, DatePipe, FormsModule, RouterLink],
   templateUrl: './attendance-history.component.html',
   styleUrl: './attendance-history.component.css'
 })
@@ -21,11 +24,14 @@ export class AttendanceHistoryComponent implements OnInit {
   private readonly attendance = inject(AttendanceService);
   protected readonly access = inject(WorkspaceAccessService);
   protected readonly year = inject(WorkspaceContextService).academicYear;
-  protected readonly history = signal<AttendanceHistory | null>(null);
+  protected readonly history = signal<Page<AttendanceHistoryEntry> | null>(null);
+  /** Période du tableau affiché : la pagination la garde même si les champs changent. */
+  protected readonly range = signal<{ from: string; to: string }>({ from: '', to: '' });
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly studentId = signal('');
   protected readonly studentName = this.route.snapshot.queryParamMap.get('name') ?? '';
+  protected readonly statusLabels = ATTENDANCE_STATUS_LABELS;
   protected from = '';
   protected to = '';
   private request?: Subscription;
@@ -58,15 +64,19 @@ export class AttendanceHistoryComponent implements OnInit {
       this.error.set('Choisissez une plage ordonnée de 366 jours maximum, comprise dans l’année scolaire.');
       return;
     }
+    this.range.set({ from: this.from, to: this.to });
+    this.fetch(0);
+  }
+
+  protected fetch(page: number): void {
+    const year = this.year();
+    if (!year) return;
+    this.request?.unsubscribe();
+    this.error.set(null);
     this.loading.set(true);
-    const studentId = this.studentId();
-    this.request = this.attendance.getHistory(year.establishmentId, year.id, studentId, this.from, this.to).subscribe({
+    this.request = this.attendance.searchHistory(year.establishmentId, year.id, this.studentId(), this.range(), page).subscribe({
       next: (history) => {
         this.loading.set(false);
-        if (history.establishmentId !== year.establishmentId || history.academicYearId !== year.id || history.studentId !== studentId || history.from !== this.from || history.to !== this.to) {
-          this.error.set('La réponse ne correspond pas au contexte demandé.');
-          return;
-        }
         this.history.set(history);
       },
       error: (error: unknown) => {

@@ -1,0 +1,67 @@
+@if (loading()) {
+  <p class="state-loading" role="status">Chargement de l’année précédente…</p>
+} @else if (loadError()) {
+  <div class="state-error" role="alert"><p>{{ loadError() }}</p><button class="state-retry" type="button" (click)="load()">Réessayer</button></div>
+} @else if (result(); as done) {
+  <div class="section-body space-y-4">
+    <div class="form-success" role="status">
+      <p class="font-semibold">La configuration a été reprise.</p>
+      <ul class="mt-1 list-disc pl-5">
+        <li>{{ created(done.classrooms) }} salle(s) créée(s), {{ done.classrooms.length - created(done.classrooms) }} déjà présente(s)</li>
+        <li>{{ done.subjectAssignmentsCreated }} affectation(s) de matière ajoutée(s)</li>
+        <li>{{ created(done.fees) }} frais créé(s), {{ done.fees.length - created(done.fees) }} déjà présent(s)</li>
+      </ul>
+    </div>
+    @if (done.skippedSubjectIds.length) { <p class="form-hint">{{ done.skippedSubjectIds.length }} matière(s) archivée(s) n’ont pas été reprises.</p> }
+    <div class="form-actions">
+      <a class="btn btn-primary" [routerLink]="['/establishments', establishmentId(), 'school-years', academicYearId(), 'classes']" (click)="closed.emit()">Voir les classes</a>
+    </div>
+  </div>
+} @else if (preview(); as data) {
+  @if (!data.sourceYear) {
+    <p class="state-empty">Aucune année scolaire active ne se termine avant {{ data.targetYear.name }} : il n’y a rien à reprendre.</p>
+  } @else if (!data.classrooms.length) {
+    <p class="state-empty">L’année {{ data.sourceYear.name }} ne contient aucune salle active à reprendre.</p>
+  } @else {
+    <form class="min-w-0" (ngSubmit)="copy()" [attr.aria-busy]="saving()">
+      <fieldset class="m-0 min-w-0 space-y-6 border-0 p-5 sm:p-6" [disabled]="saving()">
+        <p class="text-sm text-ink-3">De <strong>{{ data.sourceYear.name }}</strong> vers <strong>{{ data.targetYear.name }}</strong>. Aucun élève, aucune inscription et aucun paiement ne sont copiés.</p>
+        <section aria-labelledby="rollover-rooms">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="rollover-rooms" class="form-group-title">Salles et matières</h3>
+            <label class="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="allRooms" [checked]="allSelected()" (change)="toggleAll($any($event.target).checked)">Tout sélectionner</label>
+          </div>
+          <ul class="divide-y divide-line-soft rounded-lg border border-line">
+            @for (room of data.classrooms; track room.classroom.id) {
+              <li><label class="flex min-h-11 items-start gap-3 px-4 py-3 text-sm"><input class="mt-1" type="checkbox" [name]="'room-' + room.classroom.id" [checked]="selected().has(room.classroom.id)" (change)="toggle(room.classroom.id, $any($event.target).checked)">
+                <span><span class="font-medium text-ink">{{ room.schoolClass.name }} — {{ room.classroom.name }}</span><span class="ml-1 text-ink-4">({{ room.classroom.maxStudents }} places@if (campusAccess.available(establishmentId()) && room.classroom.campusName) { · {{ room.classroom.campusName }} })</span>
+                <span class="block text-xs text-ink-4">@for (subject of room.subjects; track subject.id) { {{ subject.name }}{{ $last ? '' : ', ' }} } @empty { Aucune matière }</span></span></label></li>
+            }
+          </ul>
+        </section>
+        <section aria-labelledby="rollover-fees">
+          <h3 id="rollover-fees" class="form-group-title">Frais</h3>
+          @if (!data.financeAvailable) { <p class="form-hint">La licence ne couvre pas les finances : les frais ne peuvent pas être consultés ici.</p> }
+          @else {
+            @if (hasAnnualFees()) { <label class="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="includeAnnualFees" [checked]="includeAnnualFees()" (change)="includeAnnualFees.set($any($event.target).checked)">Reprendre aussi les frais communs à toute l’année</label> }
+            <ul class="mt-2 space-y-3">
+              @for (fee of includedFees(); track fee.id) {
+                <li class="grid gap-3 rounded-lg border border-line p-4 sm:grid-cols-3">
+                  <p class="min-w-0 text-sm"><span class="font-medium text-ink">{{ fee.name }}</span><span class="block tabular-nums text-ink-4">{{ fee.amount | money: fee.currency }}</span></p>
+                  <label class="form-field"><span class="form-label is-required">Échéance</span><input class="form-control" type="date" [name]="'due-' + fee.id" [min]="data.targetYear.startsOn" [max]="data.targetYear.endsOn" required [ngModel]="dueDate(fee)" (ngModelChange)="override(fee, { dueDate: $event })" [attr.aria-invalid]="dateInvalid(fee)">
+                    @if (dateInvalid(fee)) { <span class="form-field-error" role="alert">Choisissez une date dans l’année {{ data.targetYear.name }}.</span> }</label>
+                  <label class="form-field"><span class="form-label is-required">Type de frais</span><select class="form-control" [name]="'type-' + fee.id" required [ngModel]="typeId(fee)" (ngModelChange)="override(fee, { feeTypeId: $event })"><option value="" disabled>Choisir un type actif</option>@for (type of data.feeTypes; track type.id) { @if (type.enabled) { <option [value]="type.id">{{ type.name }}</option> } }</select></label>
+                </li>
+              } @empty { <li class="form-hint">Aucun frais ne correspond à cette sélection.</li> }
+            </ul>
+          }
+        </section>
+        @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+      </fieldset>
+      <div class="form-footer">
+        <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="closed.emit()">Annuler</button>
+        <button class="btn btn-primary" type="submit" [disabled]="!canSubmit()">{{ saving() ? 'Reprise en cours…' : 'Reprendre ' + selected().size + ' salle(s)' }}</button>
+      </div>
+    </form>
+  }
+}

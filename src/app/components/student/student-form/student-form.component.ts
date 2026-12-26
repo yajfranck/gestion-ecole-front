@@ -2,9 +2,10 @@ import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/c
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { Student } from '../../../models/student/student.model';
 import { StudentService } from '../../../service/student-service/student.service';
 import { isPastOrPresentDate, localDateKey } from '../../../shared/date-range';
@@ -19,6 +20,8 @@ export class StudentFormComponent {
   readonly establishmentId = input.required<string>();
   readonly student = input<Student | null>(null);
   readonly initialIdentity = input<{ firstName: string; lastName: string; healthNotes?: string | null } | null>(null);
+  /** `student` vient de la fiche détaillée : ses informations de santé sont fiables, contrairement à une ligne de liste. */
+  readonly detailed = input(false);
   readonly showDateOfBirth = input(true);
   readonly embedded = input(false);
   readonly submitLabel = input('');
@@ -35,17 +38,67 @@ export class StudentFormComponent {
   protected healthNotes = '';
   protected readonly today = localDateKey;
 
+  /** À la création, la santé peut être saisie ; en modification, elle exige le droit de la lire. */
+  protected readonly healthAllowed = computed(() => !this.student() || this.access.hasPermission('can_student_health_read', this.establishmentId()));
+  /** Valeur enregistrée ; `null` tant que la fiche détaillée n'a pas été lue. */
+  protected readonly savedHealth = signal<string | null>(null);
+  protected readonly healthError = signal<string | null>(null);
+  private healthRequest?: Subscription;
+
   constructor() {
-    effect(() => { const initial = this.initialIdentity() ?? this.student(); if (initial) { this.firstName = initial.firstName; this.lastName = initial.lastName; this.healthNotes = initial.healthNotes ?? this.student()?.healthNotes ?? ''; this.dateOfBirth = this.student()?.dateOfBirth ?? ''; } });
+    effect(() => {
+      const student = this.student();
+      const initial = this.initialIdentity() ?? student;
+      const detailed = this.detailed();
+      const healthAllowed = this.healthAllowed();
+      untracked(() => {
+        if (initial) {
+          this.firstName = initial.firstName; this.lastName = initial.lastName; this.dateOfBirth = student?.dateOfBirth ?? '';
+        }
+        this.healthRequest?.unsubscribe();
+        this.savedHealth.set(null);
+        this.healthError.set(null);
+        this.healthNotes = student ? '' : initial?.healthNotes ?? '';
+        if (!student || !healthAllowed) return;
+        if (detailed) this.applyHealth(student); else this.loadHealth();
+      });
+    });
   }
 
-  snapshot(): { firstName: string; lastName: string; healthNotes?: string } { return { firstName: this.firstName, lastName: this.lastName, ...(this.healthNotes || this.student()?.healthNotes ? {healthNotes:this.healthNotes} : {}) }; }
+  protected loadHealth(): void {
+    const student = this.student();
+    if (!student || !this.healthAllowed()) return;
+    this.healthRequest?.unsubscribe();
+    this.healthError.set(null);
+    this.healthRequest = this.api.getStudent(this.establishmentId(), student.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: full => this.applyHealth(full),
+      error: (error: unknown) => this.healthError.set(apiError(error))
+    });
+  }
+
+  private applyHealth(student: Student): void {
+    this.healthNotes = this.initialIdentity()?.healthNotes ?? student.healthNotes ?? '';
+    this.savedHealth.set(student.healthNotes ?? '');
+  }
+
+  /** Notes modifiées, à transmettre ; `undefined` si rien n'a changé ou si le compte ne peut pas les lire. */
+  private healthChange(): string | undefined {
+    const notes = this.healthNotes.trim();
+    if (!this.student()) return notes || undefined;
+    if (!this.healthAllowed()) return undefined;
+    const saved = this.savedHealth();
+    // Fiche pas encore relue : une modification restaurée d'un brouillon reste en attente.
+    if (saved === null) return this.initialIdentity()?.healthNotes ?? undefined;
+    return notes === saved ? undefined : notes;
+  }
+
+  snapshot(): { firstName: string; lastName: string; healthNotes?: string } { const health = this.healthChange(); return { firstName: this.firstName, lastName: this.lastName, ...(health === undefined ? {} : { healthNotes: health }) }; }
   submit(): void { this.save(); }
 
   canClose(): boolean {
     if (this.saving()) return false;
     const student = this.student();
-    if (student ? this.firstName.trim() === student.firstName && this.lastName.trim() === student.lastName && this.healthNotes.trim() === (student.healthNotes ?? '') && this.dateOfBirth === (student.dateOfBirth ?? '') : !(this.firstName.trim() || this.lastName.trim() || this.dateOfBirth || this.healthNotes)) return true;
+    if (student ? this.firstName.trim() === student.firstName && this.lastName.trim() === student.lastName && this.healthChange() === undefined && this.dateOfBirth === (student.dateOfBirth ?? '') : !(this.firstName.trim() || this.lastName.trim() || this.dateOfBirth || this.healthNotes)) return true;
     this.confirmation.confirm('Abandonner la saisie de cet élève ?', () => this.canceled.emit());
     return false;
   }
@@ -68,7 +121,11 @@ export class StudentFormComponent {
     if (existing) {
       if (firstName !== existing.firstName) changes.firstName = firstName;
       if (lastName !== existing.lastName) changes.lastName = lastName;
-      if (this.healthNotes.trim() !== (existing.healthNotes ?? '')) changes.healthNotes = this.healthNotes.trim();
+      const health = this.healthChange();
+      if (health !== undefined) {
+        if (this.savedHealth() === null) { this.error.set('Les informations de santé ne sont pas encore chargées. Patientez ou réessayez le chargement.'); return; }
+        changes.healthNotes = health;
+      }
       if (this.showDateOfBirth() && this.dateOfBirth && this.dateOfBirth !== (existing.dateOfBirth ?? '')) changes.dateOfBirth = this.dateOfBirth;
       if (!Object.keys(changes).length) { this.error.set(null); this.updated.emit(existing); return; }
     }

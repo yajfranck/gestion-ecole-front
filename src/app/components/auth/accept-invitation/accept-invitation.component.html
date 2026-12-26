@@ -1,7 +1,7 @@
 <main class="min-h-screen bg-canvas px-5 py-10 text-ink sm:py-16">
   <section class="mx-auto w-full max-w-xl">
     <a class="inline-flex items-center gap-3 text-sm font-semibold text-ink-2 no-underline" routerLink="/login">
-      <span class="grid size-10 place-items-center rounded-xl bg-brand-700 text-xs font-bold text-white">GE</span>
+      <app-logo class="size-10" />
       Gestion École
     </a>
 
@@ -12,23 +12,26 @@
 
       @if (token()) {
         <form class="mt-7 space-y-5" (ngSubmit)="submit()">
-          <label class="block text-sm font-medium text-ink-2" for="invitation-password">Mot de passe
-            <input class="mt-1.5 min-h-11 w-full rounded-lg border border-line px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15" id="invitation-password" name="password" type="password" autocomplete="new-password" [(ngModel)]="password" required>
-          </label>
-          <label class="block text-sm font-medium text-ink-2" for="invitation-password-confirm">Confirmer le mot de passe
-            <input class="mt-1.5 min-h-11 w-full rounded-lg border border-line px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15" id="invitation-password-confirm" name="confirmPassword" type="password" autocomplete="new-password" [(ngModel)]="confirmPassword" required>
-          </label>
+          <div class="form-field">
+            <label class="form-label" for="invitation-password">Mot de passe</label>
+            <app-password-field><input class="form-control" id="invitation-password" name="password" type="password" autocomplete="new-password" [(ngModel)]="password" required></app-password-field>
+            <span class="form-hint">Au moins 12 caractères (72 octets au maximum).</span>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="invitation-password-confirm">Confirmer le mot de passe</label>
+            <app-password-field><input class="form-control" id="invitation-password-confirm" name="confirmPassword" type="password" autocomplete="new-password" [(ngModel)]="confirmPassword" required></app-password-field>
+          </div>
 
           @if (errorMessage()) {
-            <p class="rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-sm leading-5 text-danger" role="alert">{{ errorMessage() }}</p>
+            <p class="form-error" role="alert">{{ errorMessage() }}</p>
           }
 
-          <button class="min-h-11 w-full rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white transition hover:bg-brand-800 disabled:cursor-wait disabled:opacity-60" type="submit" [disabled]="isSubmitting()">
+          <button class="btn btn-primary w-full" type="submit" [disabled]="isSubmitting()">
             {{ isSubmitting() ? 'Activation…' : 'Activer mon compte' }}
           </button>
         </form>
       } @else {
-        <p class="mt-6 rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-sm leading-5 text-danger" role="alert">{{ errorMessage() }}</p>
+        <p class="form-error mt-6" role="alert">{{ errorMessage() }}</p>
       }
 
       <a class="mt-5 inline-block text-sm font-semibold text-brand-500 no-underline hover:text-brand-700" routerLink="/login">Retour à la connexion</a>

@@ -1,4 +1,3 @@
-import { ToastService } from '../../../service/toast-service/toast.service';
 import { Component, computed, effect, DestroyRef, inject, input, output, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -17,7 +16,6 @@ import { LicenseService } from '../../../service/license-service/license.service
   styleUrl: './establishment-license-form.component.css'
 })
 export class EstablishmentLicenseFormComponent {
-  private readonly toast = inject(ToastService);
   private readonly access = inject(WorkspaceAccessService);
   private readonly licenseService = inject(LicenseService);
   private readonly destroyRef = inject(DestroyRef);
@@ -40,7 +38,6 @@ export class EstablishmentLicenseFormComponent {
   protected validUntil = '';
 
   constructor() {
-    this.toast.connect(this.error, 'error');
     effect(() => {
       this.establishment();
       untracked(() => {

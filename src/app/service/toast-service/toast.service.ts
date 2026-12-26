@@ -39,7 +39,9 @@ export class ToastService implements OnDestroy {
       if (this.items().length >= 4) this.dismiss(this.items()[0].id);
       this.items.update(items => [...items, { id, type, title, message: text }]);
     }
-    const duration = options.duration ?? defaults[type].duration;
+    // Une erreur longue n'est affichée nulle part ailleurs : elle reste le temps d'être lue.
+    const reading = type === 'error' ? text.length * 80 : 0;
+    const duration = options.duration ?? Math.max(defaults[type].duration, reading);
     if (Number.isFinite(duration) && duration > 0) {
       this.timers.set(id, { remaining: duration, startedAt: Date.now(), pauses });
       if (!pauses.size) this.startTimer(id);
@@ -47,7 +49,10 @@ export class ToastService implements OnDestroy {
     return id;
   }
 
-  /** À appeler dans le contexte d’injection du composant : son effet suit son cycle de vie. */
+  /**
+   * À appeler dans le contexte d’injection du composant : son effet suit son cycle de vie.
+   * Réservé aux messages que la vue n’affiche pas elle-même ; une erreur de formulaire reste dans le formulaire.
+   */
   connect(message: Signal<string | null>, type: ToastType = 'success'): EffectRef {
     return effect(() => {
       const text = message();

@@ -16,6 +16,7 @@ import { PendingChangesService } from '../../../shared/pending-changes.service';
 import { LearningContent } from '../../../models/learning/learning.model';
 import { SchoolClassSubject } from '../../../models/subject/subject.model';
 import { SubjectService } from '../../../service/subject-service/subject.service';
+import { ToastService } from '../../../service/toast-service/toast.service';
 
 describe('LearningWorkspaceComponent', () => {
   const api = jasmine.createSpyObj('LearningService', ['list', 'get', 'save', 'attachments', 'upload', 'download', 'transition']);
@@ -267,7 +268,7 @@ describe('LearningWorkspaceComponent', () => {
     fixture.componentInstance['open'](item);
     spyOn(TestBed.inject(ConfirmationDialogService), 'confirm').and.callFake((_message, accept) => accept());
     fixture.componentInstance['transition'](item, 'publish');
-    expect(fixture.componentInstance['error']()).toContain('y compris lors de la publication');
+    expect(TestBed.inject(ToastService).notifications().at(-1)?.message).toContain('y compris lors de la publication');
     expect(fixture.componentInstance['selected']()).toEqual(item);
     expect(TestBed.inject(PendingChangesService).saving()).toBeFalse();
   });

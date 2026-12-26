@@ -8,10 +8,11 @@ import { of } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
+import { pageOf } from '../../../testing/page-fixture';
 import { AttendanceHistoryComponent } from './attendance-history.component';
 
 describe('AttendanceHistoryComponent', () => {
-  const base = `${environment.apiUrl}/establishments/school-1/school-years/year-1/students/archived-student/attendance`;
+  const base = `${environment.apiUrl}/establishments/school-1/school-years/year-1/students/archived-student/attendance/search`;
   beforeEach(() => {
     TestBed.configureTestingModule({ imports: [AttendanceHistoryComponent], providers: [
       provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
@@ -31,12 +32,10 @@ describe('AttendanceHistoryComponent', () => {
     component['from'] = '2026-10-01';
     component['to'] = '2026-10-16';
     component['load']();
-    TestBed.inject(HttpTestingController).expectOne(`${base}?from=2026-10-01&to=2026-10-16`).flush({
-      establishmentId: 'school-1', academicYearId: 'year-1', studentId: 'archived-student', from: '2026-10-01', to: '2026-10-16', records: []
-    });
+    TestBed.inject(HttpTestingController).expectOne(`${base}?from=2026-10-01&to=2026-10-16&page=0&size=10`).flush(pageOf([]));
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Aucun pointage');
-    expect(component['history']()?.records).toEqual([]);
+    expect(component['history']()?.content).toEqual([]);
   });
 
   it('refuse les plages inversées ou supérieures à 366 jours', () => {
@@ -61,5 +60,18 @@ describe('AttendanceHistoryComponent', () => {
     TestBed.inject(HttpTestingController).expectOne((request) => request.url === base).flush({}, { status: 403, statusText: 'Forbidden' });
     expect(fixture.componentInstance['error']()).toContain('Accès refusé');
     expect(fixture.componentInstance['history']()).toBeNull();
+  });
+
+  it('affiche un retard sans le présenter comme une absence', () => {
+    const fixture = TestBed.createComponent(AttendanceHistoryComponent);
+    fixture.detectChanges();
+    fixture.componentInstance['from'] = '2026-10-01';
+    fixture.componentInstance['to'] = '2026-10-16';
+    fixture.componentInstance['load']();
+    TestBed.inject(HttpTestingController).expectOne(`${base}?from=2026-10-01&to=2026-10-16&page=0&size=10`).flush(pageOf([{ date: '2026-10-05', status: 'LATE', absenceJustified: false, comment: null }]));
+    fixture.detectChanges();
+    const row = fixture.nativeElement.querySelector('tbody tr') as HTMLElement;
+    expect(row.textContent).toContain('En retard');
+    expect(row.textContent).not.toContain('Absent');
   });
 });

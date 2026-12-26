@@ -13,17 +13,14 @@
   </header>
 
 
-  @if (actionError()) {
-    <p class="form-error" role="alert">{{ actionError() }}</p>
-  }
 
   @if (!can('read')) {
     <section class="section" aria-label="Accès refusé"><p class="state-empty">La consultation de cette liste n’est pas autorisée pour votre compte.</p></section>
-  } @else if (isLoading()) {
+  } @else if (!classPages.page() && !loadError()) {
     <section class="section"><p class="state-loading" aria-live="polite">Chargement des classes…</p></section>
   } @else if (loadError()) {
     <section class="section"><div class="state-error" role="alert"><p>{{ loadError() }}</p><button class="state-retry" type="button" (click)="load()">Réessayer</button></div></section>
-  } @else if (classes().length === 0) {
+  } @else if (!classes().length && !hasFilters() && !isLoading()) {
     <section class="section overflow-hidden" aria-label="Aucune classe">
       <div class="flex flex-col items-center px-5 py-12 text-center sm:px-8">
         <span class="mb-4 flex size-14 items-center justify-center rounded-full bg-brand-50 text-2xl text-brand-500" aria-hidden="true">⌂</span>
@@ -47,40 +44,40 @@
               @for (series of seriesOptions(); track series) { <option [value]="series">{{ series }}</option> }
             </select>
           </label>
-          @if (searchTerm() || selectedSeries()) { <button class="min-h-11 px-2 text-sm font-semibold text-brand-500 underline underline-offset-4" type="button" (click)="clearFilters()">Effacer les filtres</button> }
+          @if (hasFilters()) { <button class="btn btn-quiet" type="button" (click)="clearFilters()">Effacer les filtres</button> }
         </div>
         <div class="flex shrink-0 items-center gap-3">
-          <button class="btn btn-secondary min-h-9! px-3! text-xs!" type="button" (click)="refreshCapacity()" [disabled]="isLoading()">{{ isLoading() ? 'Chargement des indicateurs…' : 'Actualiser les indicateurs' }}</button>
-          <p class="text-sm text-ink-4" aria-live="polite">{{ filteredClasses().length }} classe{{ filteredClasses().length > 1 ? 's' : '' }}</p>
+          <button class="btn btn-secondary" type="button" (click)="refreshCapacity()" [disabled]="isLoading()">{{ isLoading() ? 'Chargement des indicateurs…' : 'Actualiser les indicateurs' }}</button>
+          <p class="text-sm text-ink-4" aria-live="polite">{{ classPages.info().totalElements }} classe{{ (classPages.info().totalElements ?? 0) > 1 ? 's' : '' }}</p>
         </div>
       </div>
-      @if (filteredClasses().length === 0) {
+      @if (!classes().length) {
         <div class="px-5 py-10 text-center sm:px-6">
           <p class="text-sm font-medium text-ink-2">Aucun résultat pour ces critères.</p>
           <button class="mt-2 text-sm font-semibold text-brand-500 underline underline-offset-4" type="button" (click)="clearFilters()">Effacer les filtres</button>
         </div>
       } @else {
-      <div class="table-wrap">
+      <div class="table-wrap" [attr.aria-busy]="isLoading()">
       <table class="min-w-[64rem] w-full text-left text-sm">
         <thead class="table-head"><tr><th scope="col" class="px-5 py-3 font-semibold">Classe</th><th scope="col" class="px-5 py-3 font-semibold">Code</th><th scope="col" class="px-5 py-3 font-semibold">Série</th><th scope="col" class="px-4 py-3 text-center font-semibold">Élèves inscrits</th><th scope="col" class="px-4 py-3 text-center font-semibold">Salles actives</th><th scope="col" class="px-4 py-3 text-center font-semibold">Places restantes</th><th scope="col" class="px-5 py-3 text-right font-semibold">Actions</th></tr></thead>
         <tbody class="divide-y divide-line-soft">
-          @for (schoolClass of filteredClasses(); track schoolClass.id) {
+          @for (schoolClass of classes(); track schoolClass.id) {
             <tr class="hover:bg-subtle">
               <th scope="row" class="px-5 py-4 font-semibold text-ink">{{ schoolClass.name }}</th>
-              <td class="px-5 py-3 font-mono text-xs text-brand-500">{{ schoolClass.code }}</td>
+              <td class="px-5 py-3 font-mono text-[0.8125rem] text-ink-3">{{ schoolClass.code }}</td>
               <td class="px-5 py-3 text-ink-4">{{ schoolClass.series || 'Non définie' }}</td>
               @if (classIndicators()[schoolClass.id]; as stats) {
                 <td data-label="Élèves inscrits" class="px-4 py-3 text-center font-semibold tabular-nums text-ink-2" title="Inscriptions de l’année, y compris les dossiers archivés qui restent comptabilisés dans la capacité.">{{ stats.enrolled ?? '—' }}</td>
                 <td data-label="Salles actives" class="px-4 py-3 text-center font-semibold tabular-nums text-ink-2">{{ stats.activeRooms ?? '—' }}</td>
                 <td data-label="Places restantes" class="px-4 py-3 text-center" title="Capacité disponible des salles actives après déduction des inscriptions enregistrées.">
-                  <span class="font-semibold tabular-nums" [class]="stats.remaining === 0 ? 'text-danger' : stats.remaining !== null && stats.capacity && stats.remaining <= stats.capacity * 0.1 ? 'text-warning' : 'text-brand-500'">{{ stats.remaining ?? '—' }}</span>
+                  <span class="font-semibold tabular-nums" [class]="stats.remaining === 0 ? 'text-danger' : stats.remaining !== null && stats.capacity && stats.remaining <= stats.capacity * 0.1 ? 'text-warning' : 'text-ink'">{{ stats.remaining ?? '—' }}</span>
                   @if (stats.capacity !== null) { <span class="mt-0.5 block whitespace-nowrap text-xs text-ink-4">sur {{ stats.capacity }} places</span> }
                   @if (stats.activeRooms === 0) { <span class="mt-1 inline-block whitespace-nowrap rounded-full bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning">Aucune salle</span> }
                   @else if (stats.remaining === 0 && stats.capacity) { <span class="mt-1 inline-block rounded-full bg-danger-soft px-2 py-0.5 text-xs font-medium text-danger">Complète</span> }
                   @else if (stats.remaining !== null && stats.capacity && stats.remaining <= stats.capacity * 0.1) { <span class="mt-1 inline-block whitespace-nowrap rounded-full bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning">Presque pleine</span> }
                 </td>
               }
-              <td class="px-5 py-3 text-right">
+              <td class="cell-actions px-5 py-3 text-right">
                 <div class="flex items-center justify-end gap-2 whitespace-nowrap">
                   <app-table-actions [label]="'Actions de ' + schoolClass.name">
                     @if (access.hasPermission('can_class_subject_read', establishmentId())) { <button type="button" aria-haspopup="dialog" [attr.aria-label]="'Matières de ' + schoolClass.name" (click)="openManagement(schoolClass, 'subjects', $event)" appTableAction="book">Matières</button> }
@@ -141,12 +138,12 @@
                     <header class="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
                       <h3 class="text-sm font-semibold text-ink">{{ schoolClass.name }}</h3>
                       <div class="flex flex-wrap gap-2">
-                        @if (access.hasPermission('can_class_subject_read', establishmentId())) { <button class="btn btn-secondary min-h-9! px-3! text-xs!" type="button" aria-haspopup="dialog" (click)="openManagement(schoolClass, 'subjects', $event)"><svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v15m0-15C9 3 5 3 2 4v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1Z"/></svg>Matières</button> }
-                        <button class="btn btn-secondary min-h-9! px-3! text-xs!" type="button" aria-haspopup="dialog" (click)="openManagement(schoolClass, 'rooms', $event)"><svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M6 21V3h12v18M6 3l8 3v15M10 12h.01"/></svg>Salles</button>
-                        <button class="btn btn-secondary min-h-9! px-3! text-xs!" type="button" (click)="toggleDetail(schoolClass)">Fermer</button>
+                        @if (access.hasPermission('can_class_subject_read', establishmentId())) { <button class="btn btn-secondary" type="button" aria-haspopup="dialog" (click)="openManagement(schoolClass, 'subjects', $event)"><svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v15m0-15C9 3 5 3 2 4v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1Z"/></svg>Matières</button> }
+                        <button class="btn btn-secondary" type="button" aria-haspopup="dialog" (click)="openManagement(schoolClass, 'rooms', $event)"><svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M6 21V3h12v18M6 3l8 3v15M10 12h.01"/></svg>Salles</button>
+                        <button class="btn btn-secondary" type="button" (click)="toggleDetail(schoolClass)">Fermer</button>
                       </div>
                     </header>
-                    <app-school-class-detail [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [schoolClassId]="schoolClass.id" [unassignedStudentCount]="schoolClass.unassignedStudentCount" (assigned)="refreshClassCounts()" />
+                    <app-school-class-detail [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [schoolClassId]="schoolClass.id" [unassignedStudentCount]="schoolClass.unassignedStudentCount" (assigned)="load()" />
                   </section>
                 </td>
               </tr>
@@ -155,6 +152,7 @@
         </tbody>
       </table>
     </div>
+      <app-pagination [page]="classPages.info()" noun="classes" [disabled]="isLoading()" (pageChange)="classPages.go($event)" />
       }
     </section>
   }
@@ -173,8 +171,8 @@
   @if (management(); as panel) {
     <app-dialog [title]="(panel.kind === 'subjects' ? 'Matières' : 'Salles') + ' · ' + panel.schoolClass.name" size="wide" [busy]="managementBusy()" [returnFocusTo]="panel.trigger" (dismiss)="closeManagement()">
       <div class="section-body">
-        @if (panel.kind === 'subjects') { <app-class-subject-manager [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [schoolClassId]="panel.schoolClass.id" (canceled)="closeManagement()" /> }
-        @else { <app-classroom-manager [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [schoolClassId]="panel.schoolClass.id" (canceled)="closeManagement()" (changed)="updateClassrooms(panel.schoolClass.id, $event)" /> }
+        @if (panel.kind === 'subjects') { <app-class-subject-manager [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [schoolClassId]="panel.schoolClass.id" /> }
+        @else { <app-classroom-manager [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [schoolClassId]="panel.schoolClass.id" (changed)="updateClassrooms(panel.schoolClass.id, $event)" /> }
       </div>
     </app-dialog>
   }

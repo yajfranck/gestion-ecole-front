@@ -1,0 +1,97 @@
+<section class="section" aria-labelledby="payments-title" [attr.aria-busy]="payments.loading()">
+  <div class="section-header">
+    <div>
+      <h3 id="payments-title" class="section-title">Paiements de l’année</h3>
+      <p class="section-hint">Tous les paiements reçus, du plus récent au plus ancien. Ouvrez un élève pour voir ce qu’il lui reste à régler.</p>
+    </div>
+    <button class="state-retry" type="button" [disabled]="payments.loading()" (click)="payments.reload()">Actualiser</button>
+  </div>
+
+  <form class="filter-bar" role="search" aria-label="Filtrer les paiements" (submit)="$event.preventDefault()">
+    <label class="form-field filter-search"><span class="form-label">Élève ou reçu</span>
+      <input class="form-control" type="search" name="paymentSearch" autocomplete="off" maxlength="100" placeholder="Nom, prénom, matricule ou n° de reçu" [ngModel]="search()" (ngModelChange)="search.set($event)">
+    </label>
+    <label class="form-field"><span class="form-label">Classe</span>
+      <select class="form-control" name="paymentClass" [ngModel]="schoolClassId()" (ngModelChange)="schoolClassId.set($event)" [disabled]="!classes().length">
+        <option value="">Toutes les classes</option>
+        @for (item of classes(); track item.id) { <option [value]="item.id">{{ item.name }}{{ item.series ? ' · ' + item.series : '' }}</option> }
+      </select>
+    </label>
+    <label class="form-field"><span class="form-label">Type de frais</span>
+      <select class="form-control" name="paymentFeeType" [ngModel]="feeTypeId()" (ngModelChange)="feeTypeId.set($event)" [disabled]="!feeTypes().length">
+        <option value="">Tous les types</option>
+        @for (type of feeTypes(); track type.id) { <option [value]="type.id">{{ type.name }}</option> }
+      </select>
+    </label>
+    <label class="form-field"><span class="form-label">Du</span>
+      <input class="form-control" type="date" name="paymentFrom" [max]="to()" [ngModel]="from()" (ngModelChange)="from.set($event ?? '')" [attr.aria-invalid]="invalidPeriod() || null" [attr.aria-describedby]="invalidPeriod() ? 'payments-period-error' : null">
+    </label>
+    <label class="form-field"><span class="form-label">Au</span>
+      <input class="form-control" type="date" name="paymentTo" [min]="from()" [ngModel]="to()" (ngModelChange)="to.set($event ?? '')" [attr.aria-invalid]="invalidPeriod() || null" [attr.aria-describedby]="invalidPeriod() ? 'payments-period-error' : null">
+    </label>
+    @if (hasFilters()) { <button type="button" class="btn btn-quiet justify-self-start" (click)="clearFilters()">Effacer les filtres</button> }
+  </form>
+
+  @if (invalidPeriod()) {
+    <p id="payments-period-error" class="state-error" role="alert">La date de début doit précéder la date de fin.</p>
+  } @else if (error()) {
+    <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="payments.reload()">Réessayer</button></div>
+  } @else if (payments.page(); as page) {
+    @if (page.content.length) {
+      <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-b border-line-soft px-5 py-4 sm:px-6" aria-live="polite">
+        <p class="text-sm text-ink-3">{{ payments.loading() ? 'Actualisation…' : page.totalElements + (page.totalElements > 1 ? ' paiements' : ' paiement') }}</p>
+        <dl class="flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="Totaux de tous les paiements trouvés">
+          @for (total of page.totals; track total.currency) {
+            <div><dt class="inline text-ink-4">Reçu{{ page.totals.length > 1 ? ' (' + (total.currency | currencyLabel: 'name') + ')' : '' }} : </dt><dd class="inline font-semibold tabular-nums text-ink">{{ total.received | money: total.currency }}</dd></div>
+            @if (total.reversed > 0) { <div><dt class="inline text-ink-4">dont annulé ou remboursé : </dt><dd class="inline font-semibold tabular-nums text-danger">{{ total.reversed | money: total.currency }}</dd></div> }
+          }
+        </dl>
+      </div>
+      <div class="table-wrap" role="region" aria-labelledby="payments-title" tabindex="0">
+        <table class="w-full min-w-[52rem] text-left text-sm">
+          <caption class="sr-only">Paiements reçus cette année</caption>
+          <thead class="table-head">
+            <tr>
+              <th scope="col" class="px-4 py-3 font-semibold sm:pl-6">Date</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Élève</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Frais</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Règlement</th>
+              <th scope="col" class="px-4 py-3 text-right font-semibold">Montant</th>
+              @if (canReadReceipt()) { <th scope="col" class="px-4 py-3 text-right font-semibold sm:pr-6">Reçu</th> }
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-line-soft">
+            @for (payment of page.content; track payment.id) {
+              <tr class="hover:bg-subtle">
+                <td class="whitespace-nowrap px-4 py-3 text-ink-2 sm:pl-6"><time [attr.datetime]="payment.receivedAt">{{ payment.receivedAt | date: 'dd/MM/yyyy' }}<span class="block text-xs text-ink-4">{{ payment.receivedAt | date: 'HH:mm' }}</span></time></td>
+                <th scope="row" class="px-4 py-3 text-left font-semibold">
+                  <button class="min-h-11 text-left sm:min-h-6 font-semibold text-brand-500 hover:underline focus-visible:outline-2 focus-visible:outline-brand-500" type="button" [attr.aria-label]="'Voir le dossier de ' + payment.studentFirstName + ' ' + payment.studentLastName" (click)="openStudent(payment)">{{ payment.studentFirstName }} {{ payment.studentLastName }}</button>
+                  <span class="block text-xs font-normal text-ink-4">{{ payment.studentNumber }}{{ payment.schoolClassName ? ' · ' + payment.schoolClassName : '' }}</span>
+                </th>
+                <td class="px-4 py-3 text-ink-2">{{ payment.feeName }}@if (payment.feeTypeName !== payment.feeName) { <span class="block text-xs text-ink-4">{{ payment.feeTypeName }}</span> }</td>
+                <td class="px-4 py-3 text-ink-2">{{ payment.paymentMethodName }}@if (payment.reference) { <span class="block text-xs text-ink-4 [overflow-wrap:anywhere]">Réf. {{ payment.reference }}</span> }<span class="block text-xs text-ink-4">Reçu {{ payment.receiptNumber }}</span></td>
+                <td class="px-4 py-3 text-right"><span class="block font-semibold whitespace-nowrap tabular-nums text-ink">{{ payment.amount | money: payment.currency }}</span><app-reversal-badge [amount]="payment.amount" [reversed]="payment.reversedAmount" [currency]="payment.currency" /></td>
+                @if (canReadReceipt()) {
+                  <td class="cell-actions px-4 py-3 text-right sm:pr-6"><button class="btn btn-quiet whitespace-nowrap" type="button" aria-haspopup="dialog" [disabled]="loadingReceiptId() !== null" [attr.aria-busy]="loadingReceiptId() === payment.id" [attr.aria-label]="'Voir le reçu ' + payment.receiptNumber" (click)="openReceipt(payment)">{{ loadingReceiptId() === payment.id ? 'Ouverture…' : 'Voir' }}</button></td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination [page]="page" noun="paiements" [disabled]="payments.loading()" (pageChange)="payments.go($event)" />
+    } @else if (payments.loading()) {
+      <p class="state-loading" role="status">Recherche des paiements…</p>
+    } @else if (hasFilters()) {
+      <div class="state-empty"><p>Aucun paiement ne correspond à ces filtres.</p><button class="state-retry" type="button" (click)="clearFilters()">Effacer les filtres</button></div>
+    } @else {
+      <p class="state-empty">Aucun paiement enregistré pour cette année.</p>
+    }
+  } @else {
+    <p class="state-loading" role="status">Chargement des paiements…</p>
+  }
+</section>
+
+@if (receipt(); as current) {
+  <app-payment-receipt-dialog [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [receipt]="current" (closed)="receipt.set(null)" />
+}

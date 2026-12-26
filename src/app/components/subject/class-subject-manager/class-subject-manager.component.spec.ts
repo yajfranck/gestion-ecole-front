@@ -95,4 +95,12 @@ describe('ClassSubjectManagerComponent', () => {
     spyOn(TestBed.inject(WorkspaceAccessService), 'hasPermission').and.returnValue(false);
     const fixture = setup(); expect(fixture.nativeElement.textContent).toContain('ne permet pas de consulter'); http.expectNone(() => true);
   });
+
+  it('explique qu’une matière présente dans un emploi du temps ne peut pas être retirée', () => {
+    const fixture = loaded([assignment]);
+    spyOn(TestBed.inject(ConfirmationDialogService), 'confirm').and.callFake((_message, accept) => accept());
+    fixture.componentInstance['unassign'](assignment as never);
+    http.expectOne(request => request.method === 'DELETE').flush({}, { status: 409, statusText: 'Conflict' });
+    expect(fixture.componentInstance['error']()).toContain('emploi du temps actif');
+  });
 });

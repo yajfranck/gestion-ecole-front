@@ -1,7 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { DEFAULT_PAGE_SIZE, Page } from '../../models/page/page.model';
 import { environment } from '../../../environments/environment';
-import { GuardianAttendanceHistory, GuardianChildSummary, GuardianPayment, GuardianTuitionFee } from '../../models/guardian/guardian-portal.model';
+import { GuardianAttendanceEntry, GuardianChildSummary, GuardianPayment, GuardianTuitionFee } from '../../models/guardian/guardian-portal.model';
 
 @Injectable({ providedIn: 'root' })
 export class GuardianPortalService {
@@ -16,12 +17,14 @@ export class GuardianPortalService {
     return this.http.get<GuardianTuitionFee[]>(`${this.base(establishmentId, studentId, yearId)}/tuition-fees`);
   }
 
-  payments(establishmentId: string, studentId: string, yearId: string, chargeId: string, from: string, to: string) {
-    return this.http.get<GuardianPayment[]>(`${this.base(establishmentId, studentId, yearId)}/tuition-fees/${chargeId}/payments`, { params: { from, to } });
+  payments(establishmentId: string, studentId: string, yearId: string, chargeId: string, range: { from: string; to: string }, page = 0) {
+    return this.http.get<Page<GuardianPayment>>(`${this.base(establishmentId, studentId, yearId)}/tuition-fees/${chargeId}/payments/search`,
+      { params: { ...range, page, size: DEFAULT_PAGE_SIZE } });
   }
 
-  attendance(establishmentId: string, studentId: string, yearId: string, from: string, to: string) {
-    return this.http.get<GuardianAttendanceHistory>(`${this.base(establishmentId, studentId, yearId)}/attendance`, { params: { from, to } });
+  attendance(establishmentId: string, studentId: string, yearId: string, range: { from: string; to: string }, page = 0) {
+    return this.http.get<Page<GuardianAttendanceEntry>>(`${this.base(establishmentId, studentId, yearId)}/attendance/search`,
+      { params: { ...range, page, size: DEFAULT_PAGE_SIZE } });
   }
 
   private base(establishmentId: string, studentId: string, yearId: string) {

@@ -8,7 +8,8 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const authService = inject(AuthService);
   const apiUrl = environment.apiUrl.replace(/\/$/, '');
   const isApiRequest = request.url === apiUrl || request.url.startsWith(`${apiUrl}/`);
-  const isAuthRequest = request.url === `${apiUrl}/login` || request.url === `${apiUrl}/refresh`;
+  // Routes publiques : ni jeton, ni rafraîchissement sur 401 (sinon la déconnexion bouclerait).
+  const isAuthRequest = ['login', 'refresh', 'logout'].some((route) => request.url === `${apiUrl}/${route}`);
 
   if (!isApiRequest || isAuthRequest) {
     return next(request);
@@ -56,7 +57,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
         switchMap(() => retryWithCurrentToken()),
         catchError((refreshError: unknown) => {
           if (refreshError instanceof HttpErrorResponse && refreshError.status === 401 && authService.session()?.accessToken === tokenUsed) {
-            authService.logout();
+            authService.logout('/login', false);
           }
           return throwError(() => refreshError);
         })

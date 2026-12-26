@@ -11,7 +11,7 @@ import { EmployeeFormComponent } from './employee-form.component';
 describe('EmployeeFormComponent', () => {
   const position = { id: 'position-1', establishmentId: 'school-1', name: 'Enseignante', enabled: true, roleCodes: ['STAFF'], createdAt: '', updatedAt: '' };
   const employee: Employee = { id: 'employee-1', establishmentId: 'school-1', employeeNumber: 'EMP-001', firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.test', positionId: position.id, positionName: position.name, enabled: true, loginEnabled: true, establishmentAdmin: false, directRoleCodes: ['STAFF'], roles: ['STAFF'], createdAt: '', updatedAt: '' };
-  const values = { firstName: ' Ada ', lastName: ' Lovelace ', email: 'ada@example.test', employeeNumber: ' EMP-001 ', positionId: position.id };
+  const values = { firstName: ' Ada ', lastName: ' Lovelace ', email: 'ada@example.test', positionId: position.id };
   let http: HttpTestingController;
 
   beforeEach(() => {
@@ -52,13 +52,13 @@ describe('EmployeeFormComponent', () => {
     fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
     fixture.detectChanges();
     const request = http.expectOne(`${environment.apiUrl}/establishments/school-1/employees`);
-    expect(request.request.body).toEqual({ firstName: 'Ada', lastName: 'Lovelace', email: values.email, employeeNumber: 'EMP-001', positionId: position.id });
+    expect(request.request.body).toEqual({ firstName: 'Ada', lastName: 'Lovelace', email: values.email, positionId: position.id });
     expect(busy).toHaveBeenCalledOnceWith(true);
     expect((fixture.nativeElement.querySelector('fieldset') as HTMLFieldSetElement).disabled).toBeTrue();
     fixture.componentInstance['save']();
     http.expectNone(`${environment.apiUrl}/establishments/school-1/employees`);
     request.flush({ employeeId: 'employee-1', status: 'INVITATION_SENT' });
-    expect(invited).toHaveBeenCalledOnceWith(values.email);
+    expect(invited).toHaveBeenCalledOnceWith({ email: values.email, status: 'INVITATION_SENT' });
     expect(busy.calls.allArgs()).toEqual([[true], [false]]);
   });
 
@@ -107,7 +107,7 @@ describe('EmployeeFormComponent', () => {
     fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
     const request = http.expectOne(`${environment.apiUrl}/establishments/school-1/employees/employee-1`);
     expect(request.request.method).toBe('PATCH');
-    expect(request.request.body).toEqual({ employeeNumber: 'EMP-001', firstName: 'Ada', lastName: 'Lovelace', email: 'ada.updated@example.test' });
+    expect(request.request.body).toEqual({ firstName: 'Ada', lastName: 'Lovelace', email: 'ada.updated@example.test' });
     request.flush({ ...employee, email: 'ada.updated@example.test' });
     expect(saved).toHaveBeenCalledTimes(1);
     expect(invited).not.toHaveBeenCalled();

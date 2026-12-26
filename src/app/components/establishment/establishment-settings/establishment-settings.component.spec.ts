@@ -125,7 +125,7 @@ describe('EstablishmentSettingsComponent', () => {
 
     const fixture = TestBed.createComponent(EstablishmentSettingsComponent);
     fixture.detectChanges();
-    http.expectOne(`${api}/establishments`).flush([{ id: 'school-1', code: 'S1', name: 'École', enabled: true, createdAt: '', updatedAt: '' }]);
+    http.expectOne(`${api}/establishments`).flush([{ id: 'school-1', code: 'S1', name: 'École', types: [], subsystems: [], enabled: true, createdAt: '', updatedAt: '' }]);
     http.expectOne(url).flush([year]);
     fixture.detectChanges();
 

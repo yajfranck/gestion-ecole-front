@@ -1,4 +1,3 @@
-import { ToastService } from '../../../service/toast-service/toast.service';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -9,6 +8,7 @@ import { EstablishmentRole } from '../../../models/role/role.model';
 import { PermissionService } from '../../../service/permission-service/permission.service';
 import { RoleService } from '../../../service/role-service/role.service';
 import { describePermission } from '../../permission/permission-list/permission-description';
+import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
   selector: 'app-role-form',
@@ -18,11 +18,7 @@ import { describePermission } from '../../permission/permission-list/permission-
   styleUrl: './role-form.component.css'
 })
 export class RoleFormComponent implements OnInit {
-  private readonly toast = inject(ToastService);
 
-  constructor() {
-    this.toast.connect(this.errorMessage, 'error');
-  }
 
   readonly busyChange = output<boolean>();
   private readonly reportBusy = effect(() => this.busyChange.emit(this.isSaving()));
@@ -159,6 +155,8 @@ export class RoleFormComponent implements OnInit {
   }
 
   private errorFor(error: unknown): string {
+    const subscription = subscriptionError(error);
+    if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
       if (error.status === 400) return 'Le nom ou les permissions sont invalides. Vérifiez les champs puis réessayez.';
       if (error.status === 403) return 'Votre compte ne dispose pas de l’autorisation nécessaire.';

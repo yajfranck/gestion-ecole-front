@@ -2,7 +2,13 @@
   <div class="section-header">
     <h2 id="year-settings-title" class="section-title">Informations de l’année scolaire</h2>
   </div>
-  <app-form-modal title="Modifier l’année scolaire" [busy]="isSaving() || isArchiving()" *appPermission="'can_academic_year_update'" [completed]="successMessage()" (opened)="successMessage.set(null); errorMessage.set(null)"><ng-template>
+  <dl class="section-body grid gap-4 text-sm sm:grid-cols-3">
+    <div><dt class="meta-label">Année</dt><dd class="mt-1 text-ink-2">{{ year().name }}</dd></div>
+    <div><dt class="meta-label">Début</dt><dd class="mt-1 text-ink-2">{{ year().startsOn | date:'dd/MM/yyyy' }}</dd></div>
+    <div><dt class="meta-label">Fin</dt><dd class="mt-1 text-ink-2">{{ year().endsOn | date:'dd/MM/yyyy' }}</dd></div>
+  </dl>
+  <div class="flex flex-wrap items-center justify-between border-t border-line-soft">
+  <app-form-modal class="order-last ml-auto" [secondary]="true" title="Modifier l’année scolaire" [busy]="isSaving() || isArchiving()" *appPermission="'can_academic_year_update'" [completed]="successMessage()" (opened)="successMessage.set(null); errorMessage.set(null)"><ng-template>
 <form *appPermission="'can_academic_year_update'" class="form-grid" (ngSubmit)="save()" [attr.aria-busy]="isSaving() || isArchiving()">
     <p class="form-title"><span>Modification de l’année</span><span class="form-mode">Modification</span></p>
     <label class="form-field form-field-wide">
@@ -25,13 +31,13 @@
     }
 
     <p class="form-legend">* Champ obligatoire</p>
-    <div class="form-actions sm:justify-between">
-
+    <div class="form-actions">
       <button class="btn btn-primary" type="submit" [disabled]="isSaving() || isArchiving()">{{ isSaving() ? 'Enregistrement…' : 'Enregistrer' }}</button>
     </div>
   </form>
 </ng-template></app-form-modal>
-  <div class="form-actions">
+  <div class="px-5 py-3 empty:hidden sm:px-6">
       <button *appPermission="'can_academic_year_delete'" class="btn btn-danger" type="button" [disabled]="isArchiving() || isSaving()" (click)="archive()">{{ isArchiving() ? 'Archivage…' : 'Archiver l’année' }}</button>
+  </div>
   </div>
 </section>

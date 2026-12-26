@@ -1,3 +1,4 @@
+import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { providePermissionFixture } from '../../../testing/permission-fixture';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -38,5 +39,21 @@ describe('AcademicYearCalendarComponent', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent?.trim()).toBe('');
+  });
+
+  it('ouvre la reprise de l’année précédente avec la permission dédiée', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const access = TestBed.inject(WorkspaceAccessService);
+    (access.authorities as unknown as { set(value: string[]): void }).set(['can_school_year_rollover']);
+    const context = TestBed.inject(WorkspaceContextService);
+    context.selectEstablishment({ id: 'school-1', name: 'École' });
+    context.selectAcademicYear(year);
+    const fixture = TestBed.createComponent(AcademicYearCalendarComponent);
+    fixture.detectChanges();
+    const button = ([...fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[]).find(item => item.textContent?.includes('Préparer la reprise'))!;
+    button.click(); fixture.detectChanges();
+    http.expectOne(`${environment.apiUrl}/establishments/school-1/school-years/year-1/classrooms/rollover`).flush({ targetYear: year, sourceYear: null, classrooms: [], financeAvailable: false, fees: [], feeTypes: [], paymentMethods: [] });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('rien à reprendre');
   });
 });

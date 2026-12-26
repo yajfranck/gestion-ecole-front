@@ -10,7 +10,7 @@ import { formatEstablishmentTypes } from '../../../shared/establishment-type';
 interface StatusView { label: string; classes: string; }
 
 const STATUS_VIEWS: Record<LicenseSummaryStatus | 'UNKNOWN', StatusView> = {
-  ACTIVE: { label: 'Licence active', classes: 'bg-success-soft text-brand-700 border-success-line' },
+  ACTIVE: { label: 'Licence active', classes: 'bg-success-soft text-success border-success-line' },
   UPCOMING: { label: 'Licence à venir', classes: 'bg-info-soft text-info border-info-line' },
   EXPIRED: { label: 'Licence expirée', classes: 'bg-danger-soft text-danger border-danger-line' },
   SUSPENDED: { label: 'Licence suspendue', classes: 'bg-warning-soft text-warning border-warning-line' },
@@ -34,7 +34,9 @@ export class EstablishmentCardComponent {
   readonly licenseLoading = input(false);
   readonly deactivating = input(false);
   readonly registerLicense = output<{ establishment: Establishment; trigger: HTMLElement }>();
+  readonly reactivating = input(false);
   readonly deactivate = output<Establishment>();
+  readonly reactivate = output<Establishment>();
 
   protected readonly status = computed<LicenseSummaryStatus | 'UNKNOWN'>(() => this.summary()?.status ?? 'UNKNOWN');
   protected readonly statusView = computed(() => STATUS_VIEWS[this.status()]);

@@ -10,7 +10,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, map, of } from 'rxjs';
-import { Establishment, OnboardEstablishmentRequest } from '../../../models/establishment/establishment.model';
+import { Establishment, EstablishmentReactivation, OnboardEstablishmentRequest } from '../../../models/establishment/establishment.model';
 import { LicenseSummary, summarizeLicenses } from '../../../models/license/license-summary';
 import { EstablishmentService } from '../../../service/establishment-service/establishment.service';
 import { LicenseService } from '../../../service/license-service/license.service';
@@ -20,6 +20,7 @@ import { WorkspaceContextService } from '../../../shared/workspace-context.servi
 import { DialogComponent } from '../../../shared/dialog/dialog.component';
 import { EstablishmentFormComponent } from '../establishment-form/establishment-form.component';
 import { LicenseAccessService } from '../../../core/license-access.service';
+import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
   selector: 'app-establishments',
@@ -32,8 +33,6 @@ export class EstablishmentsComponent implements OnInit {
 
   constructor() {
     this.toast.connect(this.createSuccess, 'success');
-    this.toast.connect(this.createError, 'error');
-    this.toast.connect(this.deactivateError, 'error');
   }
 
   private readonly confirmation = inject(ConfirmationDialogService);
@@ -75,7 +74,7 @@ export class EstablishmentsComponent implements OnInit {
   protected readonly isCreating = signal(false);
   protected readonly createSuccess = signal<string | null>(null);
   protected readonly deactivatingId = signal<string | null>(null);
-  protected readonly deactivateError = signal<string | null>(null);
+  protected readonly reactivatingId = signal<string | null>(null);
   protected creationTrigger: HTMLElement | null = null;
 
   ngOnInit(): void {
@@ -167,6 +166,7 @@ export class EstablishmentsComponent implements OnInit {
         this.creationOpen.set(false);
         this.establishments.update((items) => [establishment, ...items.filter((item) => item.id !== establishment.id)]);
         this.licenseSummaries.update((summaries) => ({ ...summaries, [establishment.id]: summarizeLicenses([]) }));
+        this.createSuccess.set(`L’établissement « ${establishment.name} » a été créé. Enregistrez maintenant sa licence.`);
         this.startLicenseRegistration(establishment, this.creationTrigger);
       },
       error: (error: unknown) => {
@@ -211,9 +211,7 @@ export class EstablishmentsComponent implements OnInit {
     this.licenseTarget.set(null);
     this.createSuccess.set(`La licence de « ${establishment.name} » a été enregistrée.`);
     const openPortal = () => {
-      void this.router.navigate(['/establishments', establishment.id], {
-        state: { licenseRegistered: establishment.id }
-      });
+      void this.router.navigate(['/establishments', establishment.id]);
     };
     if (this.access.has('can_license_read')) {
       this.licenseAccess.refresh(establishment.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(openPortal);
@@ -228,7 +226,6 @@ export class EstablishmentsComponent implements OnInit {
     if (this.deactivatingId()) return;
     this.confirmation.confirm(`Désactiver l’établissement « ${establishment.name} » ? Son personnel et leurs comptes seront aussi désactivés.`, () => {
 
-    this.deactivateError.set(null);
     this.createSuccess.set(null);
     this.deactivatingId.set(establishment.id);
     this.establishmentService.deactivate(establishment.id).subscribe({
@@ -238,7 +235,7 @@ export class EstablishmentsComponent implements OnInit {
         this.loadEstablishments();
       },
       error: (error: unknown) => {
-        this.deactivateError.set(this.getDeactivateErrorMessage(error));
+        this.toast.error(this.getDeactivateErrorMessage(error));
         this.deactivatingId.set(null);
       }
     });
@@ -246,7 +243,39 @@ export class EstablishmentsComponent implements OnInit {
     });
   }
 
+  protected reactivateEstablishment(establishment: Establishment): void {
+    if (!this.access.hasPlatformPermission('can_establishment_delete') || this.reactivatingId()) return;
+    this.confirmation.confirm(`Réactiver l’établissement « ${establishment.name} » ? Les membres du personnel désactivés par la fermeture de l’école retrouveront leur accès. Ceux désactivés individuellement le resteront.`, () => {
+      this.createSuccess.set(null);
+      this.reactivatingId.set(establishment.id);
+      this.establishmentService.reactivate(establishment.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (result) => {
+          this.reactivatingId.set(null);
+          this.createSuccess.set(`L’établissement « ${establishment.name} » est réactivé. ${reactivatedStaffMessage(result)}`);
+          this.loadEstablishments();
+        },
+        error: (error: unknown) => {
+          this.reactivatingId.set(null);
+          this.toast.error(this.getReactivateErrorMessage(error));
+        }
+      });
+    }, 'Réactiver un établissement');
+  }
+
+  private getReactivateErrorMessage(error: unknown): string {
+    const subscription = subscriptionError(error);
+    if (subscription) return subscription;
+    if (error instanceof HttpErrorResponse) {
+      if (error.status === 403) return 'Seul un administrateur de la plateforme peut réactiver un établissement.';
+      if (error.status === 404) return 'Cet établissement est introuvable. Actualisez la liste.';
+      if (error.status === 409) return 'Cet établissement est déjà actif. Actualisez la liste.';
+    }
+    return 'Impossible de réactiver l’établissement. Réessayez.';
+  }
+
   private getDeactivateErrorMessage(error: unknown): string {
+    const subscription = subscriptionError(error);
+    if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
       if (error.status === 403) return 'Seul un administrateur autorisé peut désactiver un établissement.';
       if (error.status === 404) return 'Cet établissement est absent ou déjà désactivé.';
@@ -264,12 +293,14 @@ export class EstablishmentsComponent implements OnInit {
   }
 
   private getCreateErrorMessage(error: unknown): string {
+    const subscription = subscriptionError(error);
+    if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
       if (error.status === 403) {
         return 'Seul un administrateur autorisé peut créer un établissement.';
       }
       if (error.status === 409) {
-        return 'Ce code établissement, ce matricule ou cette adresse e-mail est déjà utilisé.';
+        return 'Ce code établissement ou cette adresse e-mail est déjà utilisé.';
       }
       if (error.status === 503) {
         return 'L’établissement n’a pas été créé : le service de courriel est indisponible et l’invitation n’a pas été envoyée.';
@@ -278,4 +309,12 @@ export class EstablishmentsComponent implements OnInit {
 
     return 'Impossible de créer l’établissement. Vérifiez les informations puis réessayez.';
   }
+}
+
+/** Bilan du personnel : les ignorés occupent un poste désactivé, ou l'école a été fermée avant ce suivi. */
+export function reactivatedStaffMessage({ reactivatedEmployees: restored, skippedEmployees: skipped }: EstablishmentReactivation): string {
+  const restoredText = restored === 0 ? 'Aucun membre du personnel n’a été réactivé automatiquement.'
+    : restored === 1 ? '1 membre du personnel a retrouvé son accès.' : `${restored} membres du personnel ont retrouvé leur accès.`;
+  if (skipped > 0) return `${restoredText} ${skipped === 1 ? '1 membre reste désactivé' : `${skipped} membres restent désactivés`} : vérifiez leur poste dans la rubrique Personnel.`;
+  return restored === 0 ? `${restoredText} Vérifiez la rubrique Personnel.` : restoredText;
 }

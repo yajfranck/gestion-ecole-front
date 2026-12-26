@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { AssignLicenseRequest, LicenseEvent, LicenseOffer, PlatformLicense } from '../../models/license/license.model';
+import { AssignLicenseRequest, CreateLicenseOfferRequest, LicenseEvent, LicenseOffer, PlatformLicense } from '../../models/license/license.model';
 
 @Injectable({ providedIn: 'root' })
 export class LicenseService {
@@ -14,6 +14,10 @@ export class LicenseService {
 
   offers() {
     return this.http.get<LicenseOffer[]>(`${this.api}/admin/license-offers`);
+  }
+
+  createOffer(request: CreateLicenseOfferRequest) {
+    return this.http.post<LicenseOffer>(`${this.api}/admin/license-offers`, request);
   }
 
   assign(establishmentId: string, request: AssignLicenseRequest) {

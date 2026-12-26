@@ -1,3 +1,5 @@
+import { paginate } from '../../../shared/pagination/paginate';
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { ToastService } from '../../../service/toast-service/toast.service';
@@ -16,13 +18,15 @@ import { of, switchMap } from 'rxjs';
 import { ActivatedRoute } from '@angular/router';
 import { EstablishmentService } from '../../../service/establishment-service/establishment.service';
 import { Establishment } from '../../../models/establishment/establishment.model';
+import { LicenseOfferFormComponent } from '../license-offer-form/license-offer-form.component';
+import { LICENSE_FEATURE_LABELS, LicenseOffer } from '../../../models/license/license.model';
 import { DialogComponent } from '../../../shared/dialog/dialog.component';
 import { EstablishmentLicenseFormComponent } from '../../establishment/establishment-license-form/establishment-license-form.component';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
 
 @Component({
   selector: 'app-license-workspace',
-  imports: [TableActionDirective, TableActionsComponent, PermissionDirective, DatePipe, DialogComponent, EstablishmentLicenseFormComponent],
+  imports: [PaginationComponent, TableActionDirective, TableActionsComponent, PermissionDirective, DatePipe, DialogComponent, EstablishmentLicenseFormComponent, LicenseOfferFormComponent],
   templateUrl: './license-workspace.component.html',
   styleUrl: './license-workspace.component.css'
 })
@@ -31,11 +35,11 @@ export class LicenseWorkspaceComponent implements OnInit {
 
   constructor() {
     this.toast.connect(this.message, 'success');
-    this.toast.connect(this.error, 'error');
   }
 
   private readonly confirmation = inject(ConfirmationDialogService);
   protected readonly license = inject(LicenseAccessService);
+  protected readonly pages = paginate(() => this.license.licenses() ?? []);
   protected readonly access = inject(WorkspaceAccessService);
   private readonly api = inject(LicenseService);
   private readonly destroyRef = inject(DestroyRef);
@@ -52,6 +56,9 @@ export class LicenseWorkspaceComponent implements OnInit {
   protected readonly states = { ACTIVE: 'Active', UPCOMING: 'À venir', EXPIRED: 'Expirée', SUSPENDED: 'Suspendue' };
   protected readonly assignmentOpen = signal(false);
   protected readonly establishment = signal<Establishment | null>(null);
+  protected readonly canCreateOffer = computed(() => this.access.hasPlatformPermission('can_license_offer_create'));
+  protected readonly offerOpen = signal(false);
+  protected offerTrigger: HTMLElement | null = null;
   protected assignmentTrigger: HTMLElement | null = null;
 
   ngOnInit(): void {
@@ -89,6 +96,22 @@ export class LicenseWorkspaceComponent implements OnInit {
     this.assignmentOpen.set(true);
   }
 
+  protected featureLabels(offer: LicenseOffer): string {
+    return offer.features.map(feature => LICENSE_FEATURE_LABELS[feature] ?? feature).join(', ');
+  }
+
+  protected openOffer(event: Event): void {
+    if (!this.canCreateOffer() || this.busy()) return;
+    this.offerTrigger = event.currentTarget as HTMLElement;
+    this.offerOpen.set(true);
+  }
+
+  protected onOfferCreated(offer: LicenseOffer): void {
+    this.offerOpen.set(false);
+    this.message.set(`L’offre « ${offer.name} » est créée. Elle peut maintenant être attribuée.`);
+    this.reload();
+  }
+
   protected closeAssignment(): void {
     if (!this.busy()) this.assignmentOpen.set(false);
   }
@@ -114,13 +137,12 @@ export class LicenseWorkspaceComponent implements OnInit {
     this.eventLicense.set(item.id);
     this.api.events(item.establishmentId, item.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (events) => { this.events.set(events); this.busy.set(false); },
-      error: (error) => { this.error.set(apiError(error)); this.busy.set(false); }
+      error: (error) => { this.toast.error(apiError(error)); this.busy.set(false); }
     });
   }
 
   private run(id: string, request: ReturnType<LicenseService['assign']>): void {
     this.busy.set(true);
-    this.error.set(null);
     this.message.set(null);
     request.pipe(switchMap(() => this.license.refresh(id)), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => {
@@ -129,7 +151,7 @@ export class LicenseWorkspaceComponent implements OnInit {
         this.eventLicense.set(null);
         this.message.set(result ? 'Licence mise à jour.' : 'Modification enregistrée. La lecture des licences doit être réessayée.');
       },
-      error: (error) => { this.busy.set(false); this.error.set(apiError(error)); }
+      error: (error) => { this.busy.set(false); this.toast.error(apiError(error)); }
     });
   }
 }

@@ -32,11 +32,6 @@
   <fieldset class="form-row m-0 min-w-0 border-0 px-5 sm:px-6" [disabled]="isSaving()">
     <legend class="form-title mb-3">Affectation</legend>
     <label class="form-field">
-      <span class="form-label is-required">Matricule</span>
-      <input #numberCtrl="ngModel" class="form-control font-mono" name="employeeNumber" [(ngModel)]="employeeNumber" maxlength="40" required pattern=".*\S.*" autocomplete="off" [attr.aria-invalid]="numberCtrl.invalid && (numberCtrl.touched || employeeForm.submitted)">
-      @if (numberCtrl.invalid && (numberCtrl.touched || employeeForm.submitted)) { <span class="form-field-error" role="alert">Saisissez le matricule.</span> }
-    </label>
-    <label class="form-field">
       <span class="form-label is-required">Poste</span>
       <select #positionCtrl="ngModel" class="form-control" name="positionId" [(ngModel)]="positionId" required [disabled]="isLoadingPositions() || !!positionError() || availablePositions().length === 0" [attr.aria-invalid]="positionCtrl.invalid && (positionCtrl.touched || employeeForm.submitted)">
         <option value="" disabled>Choisir un poste</option>
@@ -47,6 +42,10 @@
       </select>
       @if (positionCtrl.invalid && (positionCtrl.touched || employeeForm.submitted)) { <span class="form-field-error" role="alert">Choisissez un poste.</span> }
     </label>
+    <div class="form-field">
+      <span class="form-label">Matricule</span>
+      <p class="form-readonly">{{ employee()?.employeeNumber ?? 'Attribué automatiquement à l’enregistrement' }}</p>
+    </div>
   </fieldset>
   @if (errorMessage()) { <p class="form-error mx-5 sm:mx-6" role="alert">{{ errorMessage() }}</p> }
   <p class="form-legend px-5 sm:px-6">* Champ obligatoire</p>

@@ -30,7 +30,6 @@ describe('EstablishmentService', () => {
       name: 'École du Nord',
       types: ['MATERNELLE', 'PRIMAIRE'] as EstablishmentType[],
       administrator: {
-        employeeNumber: 'ADM-001',
         firstName: 'Alex',
         lastName: 'Exemple',
         email: 'alex@example.org'
@@ -44,5 +43,12 @@ describe('EstablishmentService', () => {
       establishment: { id: 'school-1', code: 'NORTH-01', name: 'École du Nord', enabled: true },
       administratorInvitation: { employeeId: 'employee-1', status: 'INVITATION_SENT' }
     });
+  });
+
+  it('réactive un établissement', () => {
+    service.reactivate('school-1').subscribe();
+    const request = http.expectOne(`${environment.apiUrl}/establishments/school-1/reactivation`);
+    expect(request.request.method).toBe('POST');
+    request.flush({ id: 'school-1', enabled: true });
   });
 });

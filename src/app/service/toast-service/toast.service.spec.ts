@@ -1,5 +1,6 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { SUBSCRIPTION_READ_ONLY_REFUSAL } from '../../shared/subscription-error';
 import { ToastService } from './toast.service';
 
 describe('ToastService', () => {
@@ -79,6 +80,21 @@ describe('ToastService', () => {
     toast.clear();
     jasmine.clock().tick(60000);
     expect(toast.notifications()).toEqual([]);
+  });
+
+  it('laisse à une erreur longue le temps d’être lue', () => {
+    toast.error('x'.repeat(200));
+    jasmine.clock().tick(15_999);
+    expect(toast.notifications()).toHaveSize(1);
+    jasmine.clock().tick(1);
+    expect(toast.notifications()).toEqual([]);
+  });
+
+  it('affiche un refus d’abonnement comme les autres erreurs d’action', () => {
+    const message = signal<string | null>(SUBSCRIPTION_READ_ONLY_REFUSAL);
+    TestBed.runInInjectionContext(() => toast.connect(message, 'error'));
+    TestBed.tick();
+    expect(toast.notifications().map(item => item.message)).toEqual([SUBSCRIPTION_READ_ONLY_REFUSAL]);
   });
 
   it('relie un signal existant sans rejouer le même message à chaque rendu', () => {

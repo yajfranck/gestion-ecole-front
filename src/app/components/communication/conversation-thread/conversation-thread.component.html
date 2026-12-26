@@ -1,0 +1,37 @@
+<section class="section" aria-labelledby="thread-title">
+  <header class="section-header">
+    <div class="min-w-0 flex-1 basis-56">
+      <button class="btn btn-quiet px-0 lg:hidden" type="button" (click)="back.emit()">Retour aux conversations</button>
+      <h2 id="thread-title" class="section-title break-words">{{ conversation().subject }}</h2>
+      <p class="section-hint break-words">
+        @if (conversation().kind === 'SCHOOL_GUARDIAN') { {{ conversation().guardianName }} · à propos de {{ conversation().studentName }} }
+        @else { {{ conversation().participantNames.join(', ') }} }
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      @if (conversation().closed) { <span class="status-badge status-neutral">Close</span> }
+      <button class="btn btn-secondary" type="button" [disabled]="loading() || sending()" (click)="load()">Actualiser</button>
+      @if (canClose() && !conversation().closed) { <button class="btn btn-secondary" type="button" [disabled]="sending()" (click)="close()">Clore</button> }
+    </div>
+  </header>
+  @if (loading() && !ordered().length) { <p class="state-loading" role="status">Chargement des messages…</p> }
+  @else {
+    @if (hasOlder()) { <div class="flex justify-center pt-3"><button class="btn btn-quiet" type="button" [disabled]="loadingOlder()" (click)="loadOlder()">{{ loadingOlder() ? 'Chargement…' : 'Afficher les messages plus anciens' }}</button></div> }
+    <ol class="flex flex-col gap-3 p-4 sm:p-6">
+      @for (message of ordered(); track message.id) {
+        <li class="max-w-[85%] rounded-xl border px-4 py-3" [class]="message.mine ? 'self-end border-brand-200 bg-brand-50' : 'self-start border-line bg-subtle'">
+          <p class="text-xs text-ink-4"><span class="font-semibold text-ink-2">{{ message.mine ? 'Vous' : message.senderName }}</span>@if (message.fromSchool && conversation().kind === 'SCHOOL_GUARDIAN') { · École } · {{ message.sentAt | date:'dd/MM/yyyy HH:mm' }}</p>
+          <p class="mt-1 whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">{{ message.body }}</p>
+        </li>
+      } @empty { @if (!error()) { <li class="state-empty">Aucun message.</li> } }
+    </ol>
+  }
+  @if (error()) { <p class="form-error mx-4 mb-4 sm:mx-6" role="alert">{{ error() }}</p> }
+  @if (conversation().closed) { <p class="border-t border-line-soft px-5 py-4 text-sm text-ink-3 sm:px-6">Cette conversation est close. Ouvrez-en une nouvelle pour poursuivre l’échange.</p> }
+  @else if (canReply()) {
+    <form class="flex flex-col gap-3 border-t border-line-soft p-4 sm:p-6" (ngSubmit)="send()" [attr.aria-busy]="sending()">
+      <label class="form-field"><span class="form-label">Votre réponse</span><textarea class="form-control" name="reply" maxlength="4000" required [(ngModel)]="draft" [disabled]="sending()"></textarea></label>
+      <button class="btn btn-primary self-end" type="submit" [disabled]="sending() || !draft.trim()">{{ sending() ? 'Envoi…' : 'Envoyer' }}</button>
+    </form>
+  }
+</section>

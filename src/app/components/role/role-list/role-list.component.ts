@@ -1,3 +1,5 @@
+import { paginate } from '../../../shared/pagination/paginate';
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { ToastService } from '../../../service/toast-service/toast.service';
@@ -17,7 +19,7 @@ import { RoleFormComponent } from '../role-form/role-form.component';
 @Component({
   selector: 'app-roles',
   standalone: true,
-  imports: [TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, RoleFormComponent, LucidePlus],
+  imports: [PaginationComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, RoleFormComponent, LucidePlus],
   templateUrl: './role-list.component.html',
   styleUrl: './role-list.component.css'
 })
@@ -34,6 +36,7 @@ export class RolesComponent implements OnInit {
   protected readonly global = this.route.snapshot?.data?.['global'] === true;
   protected readonly establishmentId = signal('');
   protected readonly roles = signal<EstablishmentRole[]>([]);
+  protected readonly pages = paginate(this.roles);
   protected readonly isLoading = signal(true);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);

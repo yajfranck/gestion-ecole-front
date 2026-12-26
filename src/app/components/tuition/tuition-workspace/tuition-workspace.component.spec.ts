@@ -6,9 +6,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { TuitionWorkspaceComponent } from './tuition-workspace.component';
+import { pageOf } from '../../../testing/page-fixture';
 import { OutstandingChargesComponent } from '../outstanding-charges/outstanding-charges.component';
 import { FileDownloadService } from '../../../service/file-download-service/file-download.service';
-import { TuitionFee, type PaymentReceipt } from '../../../models/tuition/tuition.model';
+import { WorkspaceAccessService } from '../../../core/workspace-access.service';
+import { TuitionFee } from '../../../models/tuition/tuition.model';
 
 const FEE_TYPE = { id: 'fee-type-1', establishmentId: 'school-1', code: 'TUITION', name: 'Frais de scolarité', enabled: true, createdAt: '', updatedAt: '' };
 
@@ -27,13 +29,16 @@ describe('TuitionWorkspaceComponent', () => {
     fixture.detectChanges();
     // L'onglet « Encaissement », ouvert en premier, charge aussi les soldes et leurs moyens de paiement.
     http.match((request) => request.url.endsWith('/establishments/school-1/payment-methods')).forEach(request => request.flush([]));
-    http.expectOne((request) => request.url.endsWith('/tuition-fees/outstanding')).flush([]);
+    http.expectOne((request) => request.url.endsWith('/tuition-fees/outstanding')).flush({ ...pageOf([]), totals: [] });
     http.expectOne((request) => request.url.endsWith('/establishments/school-1/tuition-fee-types')).flush([FEE_TYPE]);
     http.expectOne((request) => request.url.endsWith('/establishments/school-1/school-years/year-1/tuition-fees')).flush([]);
     fixture.detectChanges();
     if (initialTab) openTab(fixture, initialTab);
     return { fixture, http };
   }
+
+  const NO_PAYMENTS = { ...pageOf([]), totals: [] };
+  const payments = (http: HttpTestingController) => http.expectOne(request => request.url.endsWith('/school-years/year-1/payments'));
 
   function openTab(fixture: ComponentFixture<TuitionWorkspaceComponent>, label: string) {
     (Array.from(fixture.nativeElement.querySelectorAll('nav[aria-label="Rubriques financières"] button')) as HTMLButtonElement[]).find(tab => tab.textContent?.trim() === label)!.click();
@@ -44,11 +49,55 @@ describe('TuitionWorkspaceComponent', () => {
     const { fixture, http } = create([], '');
     const tabs = Array.from(fixture.nativeElement.querySelectorAll('nav[aria-label="Rubriques financières"] button') as NodeListOf<HTMLButtonElement>);
     expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Encaissement', 'Frais', 'Modèles de paiement', 'Historique', 'Configuration']);
-    // Plus de bloc « Encaisser un frais » : l'encaissement part de la ligne de l'élève.
+    // Le formulaire d'encaissement ne s'ouvre qu'à la demande.
     expect(fixture.nativeElement.querySelector('app-fee-collection')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Encaisser un frais');
+    expect(fixture.nativeElement.textContent).toContain('Créances et soldes à régler');
+    // Sans le droit d'encaisser, le bouton disparaît et la liste des soldes reste.
+    const access = TestBed.inject(WorkspaceAccessService);
+    (access.authorities as unknown as { set(value: string[]): void }).set(access.authorities().filter(code => code !== 'can_payment_record'));
+    fixture.detectChanges();
     expect(fixture.nativeElement.textContent).not.toContain('Encaisser un frais');
     expect(fixture.nativeElement.textContent).toContain('Créances et soldes à régler');
     http.verify();
+  });
+
+  it('encaisse un élève sans créance et relit les soldes à la fermeture', () => {
+    const { fixture, http } = create([], '');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    [...root.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Encaisser un frais')!.click();
+    fixture.detectChanges();
+    expect(root.querySelector('dialog app-fee-collection select[name="collectionFeeType"]')).not.toBeNull();
+    fixture.componentInstance['collection']()!.collected.emit();
+    http.expectNone(request => request.url.endsWith('/tuition-fees/outstanding'));
+    fixture.componentInstance['closeCollection']();
+    fixture.detectChanges();
+    expect(root.querySelector('app-fee-collection')).toBeNull();
+    http.expectOne(request => request.url.endsWith('/tuition-fees/outstanding')).flush(NO_PAYMENTS);
+    http.expectOne(request => request.url.endsWith('/school-years/year-1/tuition-fees')).flush([]);
+    http.verify();
+  });
+
+  it('choisit les types de frais exigés pour le certificat, y compris un type système', () => {
+    const { fixture, http } = create([], 'Configuration');
+    http.match(() => true).forEach(request => request.flush([]));
+    fixture.componentInstance['feeTypes'].set([{ ...FEE_TYPE, system: true, certificateRequired: false }]);
+    fixture.detectChanges();
+    const box = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input[aria-label="Exiger « Frais de scolarité » pour le certificat de scolarité"]')!;
+    const url = '/establishments/school-1/tuition-fee-types/fee-type-1/certificate-requirement';
+    box().click();
+    const request = http.expectOne(item => item.url.endsWith(url));
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ required: true });
+    request.flush({ ...FEE_TYPE, system: true, certificateRequired: true });
+    fixture.detectChanges();
+    expect(box().checked).toBeTrue();
+
+    box().click();
+    http.expectOne(item => item.url.endsWith(url)).flush(null, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+    expect(box().checked).toBeTrue();
   });
 
   it('charge les modèles seulement à l’ouverture de leur onglet', () => {
@@ -65,7 +114,8 @@ describe('TuitionWorkspaceComponent', () => {
     const { fixture, http } = create([], '');
     const outstanding = fixture.debugElement.query(By.directive(OutstandingChargesComponent)).componentInstance as OutstandingChargesComponent;
     outstanding.collected.emit();
-    http.expectOne(request => request.url.endsWith('/school-years/year-1/tuition-fees')).flush([]);
+    http.expectOne(request => request.url.endsWith('/school-years/year-1/tuition-fees')).flush([{ id: 'fee-9', name: 'Cantine' }]);
+    expect(fixture.componentInstance['fees']().map(fee => fee.id)).toEqual(['fee-9']);
     http.verify();
   });
 
@@ -78,7 +128,8 @@ describe('TuitionWorkspaceComponent', () => {
     expect(fixture.nativeElement.querySelector('app-tuition-fee-wizard')).toBeNull();
 
     openTab(fixture, 'Historique');
-    expect(fixture.nativeElement.textContent).toContain('Historique d’un élève');
+    payments(http).flush(NO_PAYMENTS);
+    expect(fixture.nativeElement.textContent).toContain('Paiements de l’année');
     expect(fixture.nativeElement.textContent).not.toContain('Définir un frais scolaire');
 
     openTab(fixture, 'Configuration');
@@ -150,62 +201,24 @@ describe('TuitionWorkspaceComponent', () => {
     expect(fixture.componentInstance['availableClasses']().map(item => item.id)).toEqual(['class-1']);
     http.verify();
   });
-  it('propose le PDF depuis le reçu affiché dans l’historique', () => {
-    const files = jasmine.createSpyObj<FileDownloadService>('FileDownloadService', ['save']);
-    TestBed.overrideProvider(FileDownloadService, { useValue: files });
-    const { fixture, http } = create();
-    openTab(fixture, 'Historique');
-    fixture.componentInstance['receipt'].set({
-      paymentId: 'payment-1', receiptNumber: 'REC-1', establishmentId: 'school-1', studentId: 'student',
-      studentNumber: 'STU-1', studentFirstName: 'Ada', studentLastName: 'Lovelace', feeName: 'Scolarité',
-      amountPaid: 30, currency: 'XAF', paymentMethodCode: 'CASH', reference: null, receivedAt: '2026-12-05T10:00:00Z',
-      recordedBy: 'operator', chargeAmount: 100, balanceAfterPayment: 70, dueDate: '2027-01-15',
-    } satisfies PaymentReceipt);
-    fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('app-payment-receipt-download button') as HTMLButtonElement;
-    expect(button.textContent).toContain('Télécharger le reçu PDF');
-    button.click();
-    const pdf = new Blob(['%PDF-1.7'], { type: 'application/pdf' });
-    http.expectOne(request => request.url.endsWith('/payments/payment-1/receipt/pdf')).flush(pdf);
-    expect(files.save).toHaveBeenCalledOnceWith(pdf, 'recu-REC-1.pdf');
-    http.verify();
-  });
-
   describe('historique', () => {
     const ada = { id: 'student-1', establishmentId: 'school-1', studentNumber: 'STU-1', firstName: 'Ada', lastName: 'Lovelace', enabled: true };
     const charge = { id: 'charge-1', feeId: 'fee-1', establishmentId: 'school-1', academicYearId: 'year-1', studentId: 'student-1', studentNumber: 'STU-1', studentFirstName: 'Ada', studentLastName: 'Lovelace',
       name: 'Scolarité T1', amount: 100, currency: 'XAF', dueDate: '2027-01-15', totalPaid: 30, balance: 70, overdue: false, payments: [] };
 
-    it('recherche l’élève par autocomplétion serveur au lieu d’une liste déroulante', () => {
+    it('garde l’élève choisi en changeant d’onglet et relit ses paiements au retour', () => {
       const { fixture, http } = create(); openTab(fixture, 'Historique');
-      const root = fixture.nativeElement as HTMLElement;
-      expect(root.querySelector('select#tuition-history-student')).toBeNull();
-      const field = root.querySelector<HTMLInputElement>('app-student-autocomplete input[role="combobox"]')!;
-      expect(field).not.toBeNull();
-      expect(root.querySelector('app-student-autocomplete label')!.textContent).toContain('Rechercher un élève');
-      http.verify();
-    });
-
-    it('charge l’historique de l’élève choisi et le vide quand la saisie change', () => {
-      const { fixture, http } = create(); openTab(fixture, 'Historique');
-      const component = fixture.componentInstance;
-      component['onHistoryStudentSelected'](ada);
-      http.expectOne(r => r.url.endsWith('/school-years/year-1/students/student-1/tuition-fees')).flush([charge]);
+      payments(http).flush(NO_PAYMENTS);
+      const charges = (r: { url: string }) => r.url.endsWith('/school-years/year-1/students/student-1/tuition-fees');
+      fixture.componentInstance['openStudentHistory'](ada);
       fixture.detectChanges();
-      expect(fixture.nativeElement.textContent).toContain('Scolarité T1');
-      expect(component['historyStudent']()?.id).toBe('student-1');
-
-      component['clearHistoryStudent']();
+      http.expectOne(charges).flush([charge]);
+      openTab(fixture, 'Frais');
+      openTab(fixture, 'Historique');
+      payments(http).flush(NO_PAYMENTS);
+      http.expectOne(charges).flush([{ ...charge, name: 'Scolarité relue' }]);
       fixture.detectChanges();
-      expect(component['historyStudentId']()).toBe('');
-      expect(fixture.nativeElement.textContent).not.toContain('Scolarité T1');
-      http.verify();
-    });
-
-    it('ignore un élève d’un autre établissement', () => {
-      const { fixture, http } = create(); openTab(fixture, 'Historique');
-      fixture.componentInstance['onHistoryStudentSelected']({ ...ada, establishmentId: 'other' });
-      http.expectNone(r => r.url.includes('/students/student-1/tuition-fees'));
+      expect(fixture.nativeElement.textContent).toContain('Scolarité relue');
       http.verify();
     });
 
@@ -226,5 +239,22 @@ describe('TuitionWorkspaceComponent', () => {
       expect(field.value).toBe('Ada Lovelace · STU-1');
       http.verify();
     });
+  });
+
+  it('demande un motif lorsque l’application d’un frais exige l’approbation du report', () => {
+    const { fixture, http } = create();
+    const access = TestBed.inject(WorkspaceAccessService);
+    (access.authorities as unknown as { set(value: string[]): void }).set([...access.authorities(), 'can_payment_schedule_override']);
+    const url = (request: { url: string }) => request.url.endsWith('/tuition-fees/fee-1/apply');
+    const fee = { id: 'fee-1', name: 'Scolarité', establishmentId: 'school-1', academicYearId: 'year-1' } as TuitionFee;
+    fixture.componentInstance['applyFee'](fee);
+    http.expectOne(url).flush({ detail: 'This deferral requires approval by an authorized user and a reason' }, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Approuver le report de paiement');
+    fixture.componentInstance['applyFee'](fee, 'Accord de la direction');
+    const approved = http.expectOne(url);
+    expect(approved.request.body).toEqual({ deferralApprovalReason: 'Accord de la direction' });
+    approved.flush({ chargesCreated: 2 });
+    expect(fixture.componentInstance['deferralFee']()).toBeNull();
   });
 });

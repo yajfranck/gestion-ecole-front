@@ -1,5 +1,5 @@
 <div class="space-y-4">
-  <header class="page-header"><h2 class="page-title">Présences et absences</h2></header>
+  <header class="page-header"><h2 class="page-heading">Présences et absences</h2></header>
   @if (!canRead()) {
     <output class="state-error">La consultation des présences n’est pas autorisée pour votre compte dans cet établissement.</output>
   } @else {
@@ -29,19 +29,20 @@
         </div>
       }
       @if (!loading() && !error() && !classes().length) { <p class="state-empty">Aucune classe active dans cette année scolaire.</p> }
+      @if (!loading() && !error() && classes().length && !classId()) { <p class="state-empty border-t border-line-soft">Choisissez une classe pour consulter ou faire l’appel du jour.</p> }
       @if (!loading() && !loadingRooms() && classId() && !rooms().length && !error()) { <p class="state-empty">Aucune salle active dans cette classe.</p> }
       @if (loaded() && !classroomId() && canWrite()) { <p class="form-hint px-5 py-3">Sélectionnez une salle pour saisir ou corriger les pointages. La vue « Toutes les salles » est en lecture seule.</p> }
       @if (loaded()) {
         <div class="flex flex-wrap items-center gap-4 border-y border-line-soft px-5 py-3 text-sm" aria-live="polite">
-          <span class="text-success">Présents : {{ present() }}</span><span class="text-danger">Absents : {{ absent() }}</span><span>Non renseignés : {{ unreported() }}</span>
+          <span class="text-success">Présents : {{ present() }}</span><span class="text-danger">Absents : {{ absent() }}</span><span class="text-warning">En retard : {{ late() }}</span><span>Non renseignés : {{ unreported() }}</span>
           @if (!canEdit()) { <span>{{ canWrite() ? 'Sélectionnez une salle pour modifier' : 'Lecture seule' }}</span> }
         </div>
         @if (rows().length === 0) { <p class="state-empty">Aucun élève actif inscrit dans cette classe.</p> }
         @else {
           <ng-template #attendanceTable let-editMode="editMode">
           <div class="table-wrap"><table class="w-full min-w-3xl text-left text-sm">
-            <caption class="sr-only">Appel du {{ date() }}</caption>
-            <thead><tr><th class="px-5 py-3">Élève</th><th class="px-4 py-3">Pointage</th><th class="px-4 py-3">Justifiée</th><th class="px-4 py-3">Commentaire</th><th class="px-4 py-3">Actions</th></tr></thead>
+            <caption class="sr-only">Appel du {{ date() | date:'dd/MM/yyyy' }}</caption>
+            <thead><tr><th class="px-5 py-3">Élève</th><th class="px-4 py-3">Pointage</th><th class="px-4 py-3">Justifiée</th><th class="px-4 py-3">Commentaire</th><th class="px-4 py-3 text-right">Actions</th></tr></thead>
             <tbody class="divide-y divide-line-soft">
               @for (row of rows(); track row.studentId) {
                 <tr>
@@ -49,7 +50,7 @@
                   <td class="px-4 py-3">
                     <select class="form-control min-w-40" [attr.aria-label]="'Pointage de ' + row.firstName + ' ' + row.lastName" [ngModel]="row.status" (ngModelChange)="status(row.studentId, $event)" [disabled]="!editMode || !canEdit() || pending.saving() || conflict()">
                       @if (wasUnreported(row.studentId)) { <option value="NON_RENSEIGNE">Non renseigné</option> }
-                      <option value="PRESENT">Présent</option><option value="ABSENT">Absent</option>
+                      <option value="PRESENT">Présent</option><option value="ABSENT">Absent</option><option value="LATE">En retard</option>
                     </select>
                   </td>
                   <td class="px-4 py-3"><input type="checkbox" class="h-4 w-4 accent-success" [attr.aria-label]="'Absence justifiée pour ' + row.firstName" [ngModel]="row.absenceJustified" (ngModelChange)="update(row.studentId, { absenceJustified: $event })" [disabled]="!editMode || !canEdit() || row.status !== 'ABSENT' || pending.saving() || conflict()"></td>

@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { GuardianContactEditorComponent } from './guardian-contact-editor.component';
 import { GuardianService } from '../../../service/guardian-service/guardian.service';
+import { ToastService } from '../../../service/toast-service/toast.service';
 
 describe('GuardianContactEditorComponent', () => {
   const guardian = { id: 'guardian', firstName: 'Jean', lastName: 'Test', email: 'jean@example.org', phone: '111', relationship: 'UNCLE' as const };
@@ -34,7 +35,7 @@ describe('GuardianContactEditorComponent', () => {
     submit(fixture);
 
     expect(api.updateGuardian).toHaveBeenCalledWith('school', 'student', 'guardian', { lastName: 'Modèle', phone: '222' });
-    expect(fixture.nativeElement.textContent).toContain('Fiche du tuteur enregistrée');
+    expect(TestBed.inject(ToastService).notifications().at(-1)?.message).toContain('fiche du tuteur a été enregistrée');
   });
 
   it('efface le téléphone par une chaîne vide et n’appelle pas le serveur sans modification', async () => {

@@ -1,0 +1,46 @@
+<form class="form-grid" (ngSubmit)="save()" [attr.aria-busy]="saving()">
+  <fieldset class="form-field-wide m-0 min-w-0 border-0 p-0" [disabled]="saving()">
+    <legend class="form-label mb-1.5">Échanger avec</legend>
+    <div class="flex flex-wrap gap-2">
+      <button class="btn btn-secondary" type="button" [attr.aria-pressed]="kind() === 'SCHOOL_GUARDIAN'" (click)="selectKind('SCHOOL_GUARDIAN')">Un tuteur</button>
+      <button class="btn btn-secondary" type="button" [attr.aria-pressed]="kind() === 'INTERNAL'" (click)="selectKind('INTERNAL')">Des collègues</button>
+    </div>
+    <p class="form-hint mt-1.5">{{ kind() === 'SCHOOL_GUARDIAN' ? 'Les membres de l’école autorisés à lire les messages verront cet échange.' : 'Seuls les participants verront cet échange.' }}</p>
+  </fieldset>
+
+  <div class="form-field form-field-wide">
+    <label class="form-label is-required" for="recipient-search">Destinataire{{ kind() === 'INTERNAL' ? 's' : '' }}</label>
+    @if (kind() === 'SCHOOL_GUARDIAN' && guardian(); as item) {
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-subtle px-3 py-1.5 text-sm"><span class="min-w-0 break-words">{{ item.guardianName }} · {{ item.studentName }}</span><button class="btn btn-quiet" type="button" [disabled]="saving()" (click)="guardian.set(null)">Changer</button></div>
+    } @else {
+      @if (kind() === 'INTERNAL') {
+        @for (item of employees(); track item.id) {
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-subtle px-3 py-1.5 text-sm"><span class="min-w-0 break-words">{{ item.name }} · {{ item.position }}</span><button class="btn btn-quiet" type="button" [disabled]="saving()" [attr.aria-label]="'Retirer ' + item.name" (click)="removeEmployee(item.id)">Retirer</button></div>
+        }
+      }
+      <input id="recipient-search" class="form-control" type="search" name="search" autocomplete="off" maxlength="100" [placeholder]="kind() === 'INTERNAL' ? 'Nom du collègue' : 'Nom du tuteur ou de l’élève'" [ngModel]="search()" (ngModelChange)="onSearch($event)" (keydown.enter)="$event.preventDefault()" [disabled]="saving()">
+      <div aria-live="polite">
+        @if (searching()) { <p class="form-hint">Recherche…</p> }
+        @else if (searchError()) { <p class="form-field-error" role="alert">{{ searchError() }}</p> }
+        @else if (results(); as found) {
+          <ul class="max-h-60 overflow-y-auto rounded-lg border border-line">
+            @if (kind() === 'SCHOOL_GUARDIAN') {
+              @for (item of found.guardians; track item.guardianId + item.studentId) { <li><button class="recipient" type="button" (click)="chooseGuardian(item)">{{ item.guardianName }} <span class="text-ink-4">· {{ item.studentName }}</span></button></li> }
+              @empty { <li class="px-3 py-3 text-sm text-ink-4">Aucun tuteur ne correspond.</li> }
+            } @else {
+              @for (item of found.employees; track item.id) { <li><button class="recipient" type="button" [disabled]="hasEmployee(item.id)" (click)="addEmployee(item)">{{ item.name }} <span class="text-ink-4">· {{ item.position }}</span></button></li> }
+              @empty { <li class="px-3 py-3 text-sm text-ink-4">Aucun collègue ne correspond.</li> }
+            }
+          </ul>
+        } @else { <p class="form-hint">Saisissez au moins 2 caractères.</p> }
+      </div>
+    }
+  </div>
+  <label class="form-field form-field-wide"><span class="form-label is-required">Objet</span><input class="form-control" name="subject" maxlength="160" required [(ngModel)]="subject" [disabled]="saving()"></label>
+  <label class="form-field form-field-wide"><span class="form-label is-required">Message</span><textarea class="form-control min-h-32" name="body" maxlength="4000" required [(ngModel)]="body" [disabled]="saving()"></textarea></label>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+  <div class="form-actions">
+    <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
+    <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Envoi…' : 'Envoyer' }}</button>
+  </div>
+</form>

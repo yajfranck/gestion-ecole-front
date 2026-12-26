@@ -1,7 +1,8 @@
+import { STUDENT_REINTEGRATION_MESSAGE } from '../../../shared/api-error';
 import { Component, computed, DestroyRef, effect, HostListener, inject, input, OnDestroy, output, signal, untracked, viewChild } from '@angular/core';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { EnrollmentDraft, EnrollmentIdentity } from '../../../models/enrollment/enrollment-draft.model';
-import { Enrollment, EnrollmentCreation } from '../../../models/enrollment/enrollment.model';
+import { Enrollment, EnrollmentCreation, isActiveEnrollment } from '../../../models/enrollment/enrollment.model';
 import { Guardian, LinkGuardianRequest } from '../../../models/guardian/guardian.model';
 import { SchoolClass } from '../../../models/school-class/school-class.model';
 import { Student } from '../../../models/student/student.model';
@@ -23,6 +24,7 @@ import { StepperComponent, StepperStep } from '../../../shared/stepper/stepper.c
   styleUrl: './enrollment-journey.component.css'
 })
 export class EnrollmentJourneyComponent implements OnDestroy {
+  protected readonly reintegrationMessage = STUDENT_REINTEGRATION_MESSAGE;
   protected readonly access = inject(WorkspaceAccessService);
   private readonly drafts = inject(EnrollmentDraftService);
   private readonly context = inject(EnrollmentContextService);
@@ -92,13 +94,14 @@ export class EnrollmentJourneyComponent implements OnDestroy {
         const id = this.currentDraft.studentId || this.initialStudentId();
         if (id) {
           const student = this.students().find(student => student.id === id && student.enabled && student.establishmentId === establishmentId);
-          if (student && !this.enrollments().some(enrollment => enrollment.studentId === id)) {
+          if (student && !this.departed(student) && !this.enrolled(id)) {
             this.student.set(student);
             this.context.setStudent(student);
             this.currentDraft.studentId = student.id;
             if (!draft?.studentId || draft.step !== 1 || !this.access.hasPermission('can_student_update', establishmentId)) {
-              this.currentDraft.identity = { firstName: student.firstName, lastName: student.lastName, ...(student.healthNotes ? {healthNotes:student.healthNotes} : {}) };
+              this.currentDraft.identity = { firstName: student.firstName, lastName: student.lastName };
             }
+            if (!this.access.hasPermission('can_student_health_read', establishmentId)) delete this.currentDraft.identity.healthNotes;
             this.identityInitial.set(structuredClone(this.currentDraft.identity));
             this.step.set(draft?.step === 1 ? 1 : 2);
             this.persist();
@@ -109,7 +112,10 @@ export class EnrollmentJourneyComponent implements OnDestroy {
     });
   }
 
-  protected enrolled(id: string): boolean { return this.enrollments().some(enrollment => enrollment.studentId === id); }
+  /** Un élève transféré ou sorti doit être réintégré avant toute inscription : le serveur la refuserait. */
+  protected departed(student: Student): boolean { return student.status === 'TRANSFERRED' || student.status === 'LEFT'; }
+
+  protected enrolled(id: string): boolean { return this.enrollments().some(enrollment => enrollment.studentId === id && isActiveEnrollment(enrollment)); }
 
   protected switchMode(mode: 'new' | 'existing'): void {
     if (this.saving()) return;
@@ -120,7 +126,7 @@ export class EnrollmentJourneyComponent implements OnDestroy {
 
   protected chooseExisting(): void {
     const student = this.existing();
-    if (!student || !student.enabled || student.establishmentId !== this.establishmentId() || this.enrolled(student.id)) return;
+    if (!student || !student.enabled || student.establishmentId !== this.establishmentId() || this.enrolled(student.id) || this.departed(student)) return;
     this.acceptStudent(student);
     this.persist();
   }
@@ -132,9 +138,9 @@ export class EnrollmentJourneyComponent implements OnDestroy {
     this.unavailable.set(false);
     if (this.currentDraft) {
       this.currentDraft.studentId = student.id;
-      this.currentDraft.identity = { firstName: student.firstName, lastName: student.lastName, ...(student.healthNotes ? {healthNotes:student.healthNotes} : {}) };
+      this.currentDraft.identity = { firstName: student.firstName, lastName: student.lastName };
     }
-    this.identityInitial.set({ firstName: student.firstName, lastName: student.lastName, ...(student.healthNotes ? {healthNotes:student.healthNotes} : {}) });
+    this.identityInitial.set({ firstName: student.firstName, lastName: student.lastName });
     this.identityPending.set(false);
     this.guardianReady.set(false);
     this.step.set(2);
@@ -175,7 +181,7 @@ export class EnrollmentJourneyComponent implements OnDestroy {
 
   protected canContinue(): boolean {
     if (this.saving()) return false;
-    if (this.step() === 1) return !!this.student() || (this.mode() === 'new' ? this.access.hasPermission('can_student_create', this.establishmentId()) : !!this.existing() && !this.enrolled(this.existing()!.id));
+    if (this.step() === 1) return !!this.student() || (this.mode() === 'new' ? this.access.hasPermission('can_student_create', this.establishmentId()) : !!this.existing() && !this.enrolled(this.existing()!.id) && !this.departed(this.existing()!));
     if (this.step() === 2) return this.guardianForm()?.canContinue() ?? false;
     return this.enrollmentForm()?.canContinue() ?? false;
   }
@@ -222,7 +228,7 @@ export class EnrollmentJourneyComponent implements OnDestroy {
     if (!this.currentDraft || this.destroyRef.destroyed) return false;
     if (this.step() === 1) this.currentDraft.identity = this.identityForm()?.snapshot() ?? this.currentDraft.identity;
     const student = this.student();
-    this.identityPending.set(!!student && (this.currentDraft.identity.firstName.trim() !== student.firstName || this.currentDraft.identity.lastName.trim() !== student.lastName || (this.currentDraft.identity.healthNotes ?? '').trim() !== (student.healthNotes ?? '')));
+    this.identityPending.set(!!student && (this.currentDraft.identity.firstName.trim() !== student.firstName || this.currentDraft.identity.lastName.trim() !== student.lastName || this.currentDraft.identity.healthNotes != null));
     const guardians = this.step() === 2 ? this.guardianForm()?.snapshots() : undefined;
     if (guardians) {
       this.currentDraft.guardians = guardians;
@@ -241,7 +247,7 @@ export class EnrollmentJourneyComponent implements OnDestroy {
 
   saveAndClose(): void {
     if (this.saving() || !this.persist()) return;
-    if (this.hasContent()) this.toast.info('Parcours enregistré. Vous pourrez le reprendre depuis Finances, onglet Encaissement, « Inscriptions et dossiers en cours ».');
+    if (this.hasContent()) this.toast.info('Parcours enregistré. Vous pourrez le reprendre depuis la page Inscriptions.');
     this.pending.dirty.set(false);
     this.closed.emit();
   }

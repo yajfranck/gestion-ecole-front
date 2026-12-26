@@ -1,14 +1,6 @@
-<section [class.section]="!fixedStudent()" [attr.aria-labelledby]="fixedStudent() ? null : 'fee-collection-title'" [attr.aria-label]="fixedStudent() ? 'Encaisser un frais' : null">
-  @if (!fixedStudent()) {
-  <div class="section-header">
-    <div>
-      <h3 id="fee-collection-title" class="section-title">Encaisser un frais</h3>
-      <p class="section-hint">Choisissez le type de frais : le formulaire suit son modèle de paiement.</p>
-    </div>
-    @if (access.allows(enrollmentsPermission, establishmentId())) {
-      <a class="btn btn-secondary" [routerLink]="['/establishments', establishmentId(), 'school-years', academicYearId(), 'enrollments']">Inscriptions et dossiers en cours</a>
-    }
-  </div>
+<section aria-label="Encaisser un frais">
+  @if (!fixedStudent() && canCollect()) {
+    <p class="section-hint px-5 pt-5 sm:px-6">Pour tout élève, y compris sans créance : préinscription, tenue, cotisation… Le formulaire suit le modèle de paiement du type choisi.</p>
   }
 
   @if (!canCollect()) {
@@ -61,7 +53,7 @@
       <div class="mx-5 mb-4 rounded-lg border border-success-line bg-success-soft px-4 py-3 text-sm text-success sm:mx-6" role="status">
         <p class="font-semibold">Inscription enregistrée.</p>
         @for (payment of created.payments; track payment.id) {
-          <div class="mt-2 flex flex-wrap items-center justify-between gap-3"><span>Reçu {{ payment.receiptNumber }} · {{ money(payment.amount, payment.currency) }}</span>
+          <div class="mt-2 flex flex-wrap items-center justify-between gap-3"><span>{{ payment.feeName ? payment.feeName + ' · ' : '' }}Reçu {{ payment.receiptNumber }} · {{ money(payment.amount, payment.currency) }}</span>
             <app-payment-receipt-download [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [paymentId]="payment.id" [receiptNumber]="payment.receiptNumber" /></div>
         }
       </div>
@@ -138,14 +130,14 @@
             <label class="form-field">
               <span class="form-label is-required">Devise</span>
               <select class="form-control" name="otherCurrency" [ngModel]="otherCurrency()" (ngModelChange)="otherCurrency.set($event)" [disabled]="saving()">
-                @for (item of currencyOptions; track item.code) { <option [value]="item.code">{{ item.code }} — {{ item.label }}</option> }
+                @for (item of currencyOptions; track item.code) { <option [value]="item.code">{{ item.label }}</option> }
               </select>
             </label>
           }
 
           @if (option(); as selected) {
             @if (selected.description) { <p class="form-hint form-field-wide">{{ selected.description }}</p> }
-            @if (!selected.chargeId && selected.allowedPlans.length > 1) {
+            @if (selected.allowedPlans.length > 1) {
               <label class="form-field form-field-wide">
                 <span class="form-label is-required">Modèle de paiement</span>
                 <select class="form-control md:max-w-md" name="collectionPlan" required [ngModel]="selected.selectedPlanId ?? ''" (ngModelChange)="selectPlan($event)" [disabled]="saving() || loading()">
@@ -153,8 +145,12 @@
                   @for (plan of selected.allowedPlans; track plan.id) { <option [value]="plan.id">{{ plan.name }}{{ plan.defaultPlan ? ' · par défaut' : '' }}</option> }
                 </select>
               </label>
-            } @else if (selected.allowedPlans.length === 1) {
+            } @else if (selected.allowedPlans.length === 1 && selected.selectedPlanId) {
               <p class="form-hint form-field-wide">Modèle de paiement : {{ selected.allowedPlans[0].name }}.</p>
+            } @else if (selected.paid) {
+              <p class="form-hint form-field-wide">Aucun modèle de paiement : un versement a déjà été reçu, ce frais garde ses conditions d’origine.</p>
+            } @else {
+              <p class="form-hint form-field-wide">Aucun modèle de paiement ne s’applique à cet élève pour ce frais : il se règle en une fois. Vérifiez le type de frais, la classe et l’année du modèle.</p>
             }
             <app-payment-order-status class="form-field-wide" [eligibility]="selected.paymentEligibility ?? undefined" />
             @if (!selected.selectionRequired) {
@@ -164,18 +160,28 @@
                 <div><dt class="text-ink-4">Solde</dt><dd class="font-semibold text-warning">{{ money(payable()) }}</dd></div>
                 <div><dt class="text-ink-4">Attendu maintenant</dt><dd class="font-semibold text-ink">{{ money(expected()) }}</dd></div>
               </dl>
-              @if (selected.installments.length > 1) {
-                <div class="overflow-x-auto md:col-span-2">
-                  <table class="min-w-full text-left text-sm">
-                    <caption class="pb-2 text-left font-semibold text-ink-2">Tranches restantes</caption>
-                    <thead class="table-head"><tr><th scope="col" class="p-3">Tranche</th><th scope="col" class="p-3">Échéance</th><th scope="col" class="p-3">Tolérance jusqu’au</th><th scope="col" class="p-3">Montant</th></tr></thead>
-                    <tbody class="divide-y divide-line-soft">
-                      @for (item of selected.installments; track item.order) {
-                        <tr><td class="p-3">{{ item.label }}</td><td class="p-3">{{ item.dueOn ? (item.dueOn | date:'dd/MM/yyyy') : 'Après l’acompte' }}</td><td class="p-3">{{ item.graceEndsOn && item.graceEndsOn !== item.dueOn ? (item.graceEndsOn | date:'dd/MM/yyyy') : '—' }}</td><td class="p-3">{{ money(item.amount) }}</td></tr>
+              @if (tranches(); as items) {
+                @if (items.length) {
+                  <fieldset class="m-0 min-w-0 border-0 p-0 md:col-span-2" [disabled]="saving()" aria-describedby="tranches-hint">
+                    <legend class="form-label">Tranches à encaisser</legend>
+                    <p id="tranches-hint" class="form-hint">Les tranches se règlent dans l’ordre des échéances : cocher une tranche coche aussi les précédentes. Le montant reçu se calcule tout seul et reste modifiable.</p>
+                    <ul class="mt-2 divide-y divide-line-soft rounded-lg border border-line">
+                      @for (item of items; track item.order) {
+                        <li>
+                          <label class="flex min-h-11 items-center gap-3 px-4 py-3 text-sm">
+                            <input #box type="checkbox" [name]="'tranche-' + item.order" [checked]="item.selected" [disabled]="!item.due" (change)="toggleTranche(item, box)">
+                            <span class="min-w-0 flex-1">
+                              <span class="block font-medium text-ink">{{ item.label }}</span>
+                              <span class="block text-xs text-ink-4">{{ item.dueOn ? 'Échéance ' + (item.dueOn | date:'dd/MM/yyyy') : 'Échéance fixée après l’acompte' }}{{ item.graceEndsOn && item.graceEndsOn !== item.dueOn ? ' · tolérance jusqu’au ' + (item.graceEndsOn | date:'dd/MM/yyyy') : '' }}</span>
+                              @if (item.partial) { <span class="block text-xs text-warning">Réglée en partie : {{ money(item.partial) }}</span> }
+                            </span>
+                            <span class="whitespace-nowrap font-semibold text-ink">{{ money(item.due) }}</span>
+                          </label>
+                        </li>
                       }
-                    </tbody>
-                  </table>
-                </div>
+                    </ul>
+                  </fieldset>
+                }
               }
               @if (selected.discountProposal; as proposal) {
                 <label class="flex items-start gap-2 rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-700 md:col-span-2">
@@ -208,7 +214,7 @@
                 <label class="form-field form-field-wide">
                   <span class="form-label is-required">Motif de la dérogation</span>
                   <textarea class="form-control min-h-20" name="derogationReason" required maxlength="1000" rows="3" [ngModel]="derogationReason()" (ngModelChange)="derogationReason.set($event)" [disabled]="saving()"></textarea>
-                  <span class="form-hint">Le motif, votre compte et la date sont conservés dans l’historique de l’échéancier.</span>
+                  <span class="form-hint">Le motif vaut aussi approbation du report du solde lorsque le modèle de paiement l’exige. Le motif, votre compte et la date sont conservés dans l’historique de l’échéancier.</span>
                 </label>
               } @else {
                 <p class="form-error form-field-wide" role="alert">Une dérogation est nécessaire et votre compte ne permet pas de l’accorder. Encaissez au moins {{ money(expected()) }} ou adressez-vous à une personne habilitée.</p>

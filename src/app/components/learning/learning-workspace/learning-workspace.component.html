@@ -7,7 +7,7 @@
     <label class="form-field sm:max-w-sm"><span class="form-label">Classe</span><select #classSelect class="form-control" [value]="classId()" (change)="selectClass(classSelect.value, classSelect)" [disabled]="loading() || pending.saving()"><option value="">Choisir une classe</option>@for (schoolClass of classes(); track schoolClass.id) { <option [value]="schoolClass.id">{{ schoolClass.name }}</option> }</select></label>
     @if (!classes().length && !loading() && !error()) { <p class="state-empty">Aucune classe disponible pour cette année.</p> }
   }
-  @if (error()) { <p class="state-error" role="alert">{{ error() }}</p> }
+  @if (error() && !editing()) { <p class="state-error" role="alert">{{ error() }}</p> }
 
   @if (scope()) {
     <form class="flex flex-wrap items-end gap-3" (ngSubmit)="load()"><label class="form-field"><span class="form-label">Type</span><select class="form-control" name="typeFilter" [(ngModel)]="type" [disabled]="pending.saving()"><option value="">Tous</option><option value="LESSON">Cours</option><option value="ASSIGNMENT">Devoirs</option></select></label><button class="btn btn-secondary" [disabled]="loading() || pending.saving()">Filtrer</button></form>
@@ -20,7 +20,7 @@
 </td></tr> }
       @empty { <tr><td colspan="5">Aucun contenu disponible.</td></tr> }
     </tbody></table></div>
-    <div class="flex flex-wrap items-center justify-between gap-3 text-sm"><span>{{ result.totalElements }} contenu(s) · Page {{ result.page + 1 }}</span><div class="flex gap-2"><button class="btn btn-secondary" [disabled]="result.page === 0 || loading() || pending.saving()" (click)="load(result.page - 1)">Précédent</button><button class="btn btn-secondary" [disabled]="(result.page + 1) * result.size >= result.totalElements || loading() || pending.saving()" (click)="load(result.page + 1)">Suivant</button></div></div>
+    @if (pageInfo(); as info) { <app-pagination [page]="info" [size]="result.size" noun="contenus" [disabled]="loading() || pending.saving()" (pageChange)="load($event)" /> }
   }
   @if (detailsLoading()) { <p class="state-loading" role="status">Chargement du contenu et des documents…</p> }
   @if (editing()) {

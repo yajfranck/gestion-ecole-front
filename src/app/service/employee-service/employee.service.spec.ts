@@ -20,7 +20,7 @@ describe('EmployeeService', () => {
     service.getEmployees('school-1').subscribe();
     http.expectOne(`${environment.apiUrl}/establishments/school-1/employees`).flush([]);
 
-    service.inviteEmployee('school-1', { employeeNumber: 'EMP-01', firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.test', positionId: 'pos-1' }).subscribe();
+    service.inviteEmployee('school-1', { firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.test', positionId: 'pos-1' }).subscribe();
     const invitation = http.expectOne(`${environment.apiUrl}/establishments/school-1/employees`);
     expect(invitation.request.method).toBe('POST');
     expect(invitation.request.body.positionId).toBe('pos-1');
@@ -45,5 +45,16 @@ describe('EmployeeService', () => {
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual(requestBody);
     request.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('renvoie une invitation et réactive un membre du personnel', () => {
+    service.resendInvitation('school-1', 'emp-1').subscribe();
+    const invitation = http.expectOne(`${environment.apiUrl}/establishments/school-1/employees/emp-1/invitation`);
+    expect(invitation.request.method).toBe('POST');
+    invitation.flush({ employeeId: 'emp-1', status: 'INVITATION_SENT' });
+    service.reactivateEmployee('school-1', 'emp-1').subscribe();
+    const reactivation = http.expectOne(`${environment.apiUrl}/establishments/school-1/employees/emp-1/reactivation`);
+    expect(reactivation.request.method).toBe('POST');
+    reactivation.flush({});
   });
 });

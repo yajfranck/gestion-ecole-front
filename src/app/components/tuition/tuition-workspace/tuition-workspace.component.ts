@@ -1,33 +1,36 @@
+import { paginate } from '../../../shared/pagination/paginate';
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { PaymentOrderSettingsComponent } from '../payment-order-settings/payment-order-settings.component';
 import { paymentOrderError } from '../../../shared/payment-order-error';
-import { PaymentReceiptDownloadComponent } from '../payment-receipt-download/payment-receipt-download.component';
+import { FeeCollectionComponent } from '../fee-collection/fee-collection.component';
+import { PaymentHistoryComponent } from '../payment-history/payment-history.component';
+import { StudentPaymentHistoryComponent } from '../student-payment-history/student-payment-history.component';
 import { PaymentScheduleWorkspaceComponent } from '../payment-schedule-workspace/payment-schedule-workspace.component';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { ToastService } from '../../../service/toast-service/toast.service';
+import { DialogComponent } from '../../../shared/dialog/dialog.component';
+import { DeferralApprovalComponent } from '../../../shared/deferral-approval/deferral-approval.component';
+import { deferralApprovalNeeded } from '../../../shared/payment-rule-error';
 import { FormModalComponent } from '../../../shared/form-modal/form-modal.component';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
-import { FINANCE_VIEW_PERMISSIONS } from '../../../core/feature-permissions';
+import { COLLECT_FEE_PERMISSION, FINANCE_VIEW_PERMISSIONS } from '../../../core/feature-permissions';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, input, OnInit, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LucidePlus } from '@lucide/angular';
 import { SchoolClass } from '../../../models/school-class/school-class.model';
 import { Student } from '../../../models/student/student.model';
-import { StudentAutocompleteComponent } from '../../../shared/student-autocomplete/student-autocomplete.component';
 import {
   CreateTuitionFeeTypeRequest,
   FeeCreationResponse,
-  PaymentReceipt,
   RenamePaymentMethodRequest,
   RenameTuitionFeeTypeRequest,
-  StudentFeeCharge,
   TuitionFee,
   TuitionFeeType,
-  TuitionPayment,
   TuitionPaymentMethod
 } from '../../../models/tuition/tuition.model';
 import { TuitionService } from '../../../service/tuition-service/tuition.service';
@@ -37,13 +40,14 @@ import { PaymentPlanManagerComponent } from '../payment-plan-manager/payment-pla
 import { PaymentScheduleService } from '../../../service/payment-schedule-service/payment-schedule.service';
 import type { PaymentPlan } from '../../../models/payment-schedule/payment-schedule.model';
 import { TuitionFeeWizardComponent } from '../tuition-fee-wizard/tuition-fee-wizard.component';
+import { subscriptionError } from '../../../shared/subscription-error';
 
 type FinanceView = 'collections' | 'models' | 'fees' | 'history' | 'settings' | 'installments';
 
 @Component({
   selector: 'app-tuition-workspace',
   standalone: true,
-  imports: [OutstandingChargesComponent, PaymentPlanManagerComponent, PaymentOrderSettingsComponent, PaymentReceiptDownloadComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucidePlus, TuitionFeeWizardComponent, PaymentScheduleWorkspaceComponent, StudentAutocompleteComponent],
+  imports: [PaginationComponent, DialogComponent, DeferralApprovalComponent, OutstandingChargesComponent, PaymentPlanManagerComponent, PaymentOrderSettingsComponent, FeeCollectionComponent, PaymentHistoryComponent, StudentPaymentHistoryComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucidePlus, TuitionFeeWizardComponent, PaymentScheduleWorkspaceComponent],
   templateUrl: './tuition-workspace.component.html',
   styleUrl: './tuition-workspace.component.css'
 })
@@ -77,40 +81,48 @@ export class TuitionWorkspaceComponent implements OnInit {
   protected readonly editingPaymentMethodCode = signal<string | null>(null);
   protected readonly isRenamingPaymentMethod = signal(false);
   protected readonly deactivatingPaymentMethodCode = signal<string | null>(null);
+  protected readonly methodFormError = signal<string | null>(null);
   protected readonly methodsError = signal<string | null>(null);
   protected readonly feeTypes = signal<TuitionFeeType[]>([]);
   protected readonly feeTypeRevision = computed(() => this.feeTypes().map(type => type.id).sort().join(','));
   protected readonly isLoadingFeeTypes = signal(true);
   protected readonly isSavingFeeType = signal(false);
+  protected readonly feeTypeFormError = signal<string | null>(null);
   protected readonly feeTypesError = signal<string | null>(null);
   protected readonly editingFeeTypeId = signal<string | null>(null);
   protected readonly isRenamingFeeType = signal(false);
   protected readonly deactivatingFeeTypeId = signal<string | null>(null);
+  protected readonly canUpdateFeeTypes = computed(() => this.access.hasPermission('can_tuition_fee_type_update', this.establishmentId()));
+  protected readonly certificateFeeTypeId = signal<string | null>(null);
 
   protected readonly fees = signal<TuitionFee[]>([]);
+  protected readonly feeTypePages = paginate(this.feeTypes);
+  protected readonly methodPages = paginate(this.paymentMethods);
+  protected readonly feePages = paginate(this.fees);
   protected readonly isLoadingFees = signal(true);
   protected readonly feeWizardOpen = signal(false);
   protected readonly paymentPlans = signal<PaymentPlan[]>([]);
   protected readonly applyingFeeId = signal<string | null>(null);
+  /** Frais dont l'application attend l'approbation d'un report. */
+  protected readonly deferralFee = signal<TuitionFee | null>(null);
+  protected readonly deferralReason = signal('');
   protected readonly feesError = signal<string | null>(null);
 
   protected readonly successMessage = signal<string | null>(null);
 
-  protected readonly historyStudentId = signal('');
-  /** Élève choisi par la recherche ; à défaut, celui de la liste chargée (lien profond). */
-  private readonly historyStudentChoice = signal<Student | null>(null);
-  protected readonly historyStudent = computed(() => {
-    const id = this.historyStudentId();
-    if (!id) return null;
-    const chosen = this.historyStudentChoice();
-    return chosen?.id === id ? chosen : this.students().find(student => student.id === id) ?? null;
-  });
-  protected readonly studentCharges = signal<StudentFeeCharge[]>([]);
-  protected readonly isLoadingStudentCharges = signal(false);
-  protected readonly studentChargesError = signal<string | null>(null);
-  protected readonly receipt = signal<PaymentReceipt | null>(null);
-  protected readonly loadingReceiptId = signal<string | null>(null);
-  protected readonly receiptError = signal<string | null>(null);
+  /** Élève consulté dans l'historique, gardé en changeant d'onglet. */
+  protected readonly historyStudent = signal<Student | null>(null);
+  protected readonly historyMode = signal<'payments' | 'student'>('payments');
+  /** La liste n'est chargée qu'une fois demandée : un lien vers le dossier d'un élève n'en a pas besoin. */
+  protected readonly paymentsOpened = signal(true);
+
+  /** Encaissement sans passer par une créance : l'élève se choisit dans la fenêtre. */
+  protected readonly collectPermission = COLLECT_FEE_PERMISSION;
+  protected readonly collectionOpen = signal(false);
+  protected collectionTrigger: HTMLElement | null = null;
+  protected collectedInDialog = false;
+  private readonly outstanding = viewChild(OutstandingChargesComponent);
+  protected readonly collection = viewChild(FeeCollectionComponent);
 
   protected feeTypeCode = '';
   protected feeTypeName = '';
@@ -126,10 +138,11 @@ export class TuitionWorkspaceComponent implements OnInit {
   ngOnInit(): void {
     const views: FinanceView[] = ['collections', 'installments', 'fees', 'models', 'history', 'settings'];
     this.activeView.set(views.find((view) => this.canView(view)) ?? 'settings');
-    const studentId = this.initialStudentId();
-    if (studentId && this.canView('history') && this.students().some((student) => student.id === studentId)) {
+    const student = this.students().find((item) => item.id === this.initialStudentId());
+    if (student && this.canView('history')) {
       this.activeView.set('history');
-      this.loadStudentCharges(studentId);
+      this.paymentsOpened.set(false);
+      this.openStudentHistory(student);
     }
     this.loadPaymentMethods();
     this.loadFeeTypes();
@@ -139,6 +152,32 @@ export class TuitionWorkspaceComponent implements OnInit {
   protected selectView(view: FinanceView): void {
     if (!this.canView(view)) return;
     this.activeView.set(view);
+  }
+
+  protected openPaymentHistory(): void {
+    this.paymentsOpened.set(true);
+    this.historyMode.set('payments');
+  }
+
+  protected openStudentHistory(student: Student): void {
+    this.historyStudent.set(student);
+    this.historyMode.set('student');
+  }
+
+  protected openCollection(event: Event): void {
+    if (!this.access.allows(COLLECT_FEE_PERMISSION, this.establishmentId())) return;
+    this.collectionTrigger = event.currentTarget as HTMLElement;
+    this.collectedInDialog = false;
+    this.collectionOpen.set(true);
+  }
+
+  /** Le reçu reste affiché dans la fenêtre : les listes sont relues à sa fermeture. */
+  protected closeCollection(): void {
+    if (this.collection()?.saving()) return;
+    this.collectionOpen.set(false);
+    if (!this.collectedInDialog) return;
+    this.outstanding()?.reload();
+    this.loadFees();
   }
 
   protected loadPaymentMethods(): void {
@@ -162,12 +201,12 @@ export class TuitionWorkspaceComponent implements OnInit {
     this.isAddingPaymentMethod.set(true);
     this.newPaymentMethodCode = '';
     this.newPaymentMethodName = '';
-    this.methodsError.set(null);
+    this.methodFormError.set(null);
   }
 
   protected cancelAddingPaymentMethod(): void {
     this.isAddingPaymentMethod.set(false);
-    this.methodsError.set(null);
+    this.methodFormError.set(null);
   }
 
   protected saveNewPaymentMethod(): void {
@@ -175,16 +214,16 @@ export class TuitionWorkspaceComponent implements OnInit {
     const code = this.newPaymentMethodCode.trim().toUpperCase();
     const name = this.newPaymentMethodName.trim();
     if (!/^[A-Z][A-Z0-9_]{0,39}$/.test(code) || !name || name.length > 100 || this.isSavingPaymentMethod()) {
-      this.methodsError.set('Saisissez un code valide et un libellé de 100 caractères maximum.');
+      this.methodFormError.set('Saisissez un code valide et un libellé de 100 caractères maximum.');
       return;
     }
     if (this.paymentMethods().some((method) => method.code === code)) {
-      this.methodsError.set('Ce code de moyen de paiement existe déjà.');
+      this.methodFormError.set('Ce code de moyen de paiement existe déjà.');
       return;
     }
 
     const methods = [...this.paymentMethods().map(({ code: methodCode, name: methodName }) => ({ code: methodCode, name: methodName })), { code, name }];
-    this.methodsError.set(null);
+    this.methodFormError.set(null);
     this.isSavingPaymentMethod.set(true);
     this.tuitionService.replacePaymentMethods(this.establishmentId(), methods).subscribe({
       next: (savedMethods) => {
@@ -194,7 +233,7 @@ export class TuitionWorkspaceComponent implements OnInit {
         this.successMessage.set(`Moyen de paiement « ${name} » ajouté.`);
       },
       error: (error: unknown) => {
-        this.methodsError.set(this.errorFor(error, 'Impossible d’ajouter ce moyen de paiement.'));
+        this.methodFormError.set(this.errorFor(error, 'Impossible d’ajouter ce moyen de paiement.'));
         this.isSavingPaymentMethod.set(false);
       }
     });
@@ -204,19 +243,19 @@ export class TuitionWorkspaceComponent implements OnInit {
     if (!this.access.hasPermission('can_payment_method_update', this.establishmentId())) return;
     this.editingPaymentMethodCode.set(method.code);
     this.paymentMethodEditName = method.name;
-    this.methodsError.set(null);
+    this.methodFormError.set(null);
   }
 
   protected cancelRenamingPaymentMethod(): void {
     this.editingPaymentMethodCode.set(null);
-    this.methodsError.set(null);
+    this.methodFormError.set(null);
   }
 
   protected renamePaymentMethod(method: TuitionPaymentMethod): void {
     if (!this.access.hasPermission('can_payment_method_update', this.establishmentId())) return;
     const name = this.paymentMethodEditName.trim();
     if (!name || name.length > 100 || this.isRenamingPaymentMethod()) {
-      this.methodsError.set('Le libellé doit contenir de 1 à 100 caractères.');
+      this.methodFormError.set('Le libellé doit contenir de 1 à 100 caractères.');
       return;
     }
     if (name === method.name) {
@@ -224,7 +263,7 @@ export class TuitionWorkspaceComponent implements OnInit {
       return;
     }
 
-    this.methodsError.set(null);
+    this.methodFormError.set(null);
     this.isRenamingPaymentMethod.set(true);
     const request: RenamePaymentMethodRequest = { name };
     this.tuitionService.renamePaymentMethod(this.establishmentId(), method.code, request).subscribe({
@@ -235,7 +274,7 @@ export class TuitionWorkspaceComponent implements OnInit {
         this.successMessage.set(`Moyen de paiement renommé en « ${renamed.name} ».`);
       },
       error: (error: unknown) => {
-        this.methodsError.set(this.errorFor(error, 'Impossible de renommer ce moyen de paiement.'));
+        this.methodFormError.set(this.errorFor(error, 'Impossible de renommer ce moyen de paiement.'));
         this.isRenamingPaymentMethod.set(false);
       }
     });
@@ -247,7 +286,6 @@ export class TuitionWorkspaceComponent implements OnInit {
     if (this.deactivatingPaymentMethodCode()) return;
     this.confirmation.confirm(`Désactiver « ${method.name} » ? Les reçus existants seront conservés.`, () => {
 
-    this.methodsError.set(null);
     this.deactivatingPaymentMethodCode.set(method.code);
     this.tuitionService.deactivatePaymentMethod(this.establishmentId(), method.code).subscribe({
       next: () => {
@@ -257,7 +295,7 @@ export class TuitionWorkspaceComponent implements OnInit {
         this.successMessage.set(`Moyen de paiement « ${method.name} » désactivé.`);
       },
       error: (error: unknown) => {
-        this.methodsError.set(this.errorFor(error, 'Impossible de désactiver ce moyen de paiement.'));
+        this.toast.error(this.errorFor(error, 'Impossible de désactiver ce moyen de paiement.'));
         this.deactivatingPaymentMethodCode.set(null);
       }
     });
@@ -302,16 +340,16 @@ export class TuitionWorkspaceComponent implements OnInit {
     const code = this.feeTypeCode.trim().toUpperCase();
     const name = this.feeTypeName.trim();
     if (!/^[A-Z][A-Z0-9_]{0,39}$/.test(code) || !name || name.length > 100 || this.isSavingFeeType()) {
-      this.feeTypesError.set('Saisissez un code valide et un libellé de 100 caractères maximum.');
+      this.feeTypeFormError.set('Saisissez un code valide et un libellé de 100 caractères maximum.');
       return;
     }
     if (this.feeTypes().some((feeType) => feeType.code === code)) {
-      this.feeTypesError.set('Ce code de type de frais existe déjà.');
+      this.feeTypeFormError.set('Ce code de type de frais existe déjà.');
       return;
     }
 
     const request: CreateTuitionFeeTypeRequest = { code, name };
-    this.feeTypesError.set(null);
+    this.feeTypeFormError.set(null);
     this.isSavingFeeType.set(true);
     this.tuitionService.createTuitionFeeType(this.establishmentId(), request).subscribe({
       next: (feeType) => {
@@ -322,7 +360,7 @@ export class TuitionWorkspaceComponent implements OnInit {
         this.loadFeeTypes();
       },
       error: (error: unknown) => {
-        this.feeTypesError.set(this.feeTypeErrorFor(error, 'Impossible de créer ce type de frais.'));
+        this.feeTypeFormError.set(this.feeTypeErrorFor(error, 'Impossible de créer ce type de frais.'));
         this.isSavingFeeType.set(false);
       }
     });
@@ -333,7 +371,7 @@ export class TuitionWorkspaceComponent implements OnInit {
     if (!this.access.hasPermission('can_tuition_fee_type_update', this.establishmentId())) return;
     this.editingFeeTypeId.set(feeType.id);
     this.feeTypeEditName = feeType.name;
-    this.feeTypesError.set(null);
+    this.feeTypeFormError.set(null);
   }
 
   protected renameFeeType(feeType: TuitionFeeType): void {
@@ -341,7 +379,7 @@ export class TuitionWorkspaceComponent implements OnInit {
     if (!this.access.hasPermission('can_tuition_fee_type_update', this.establishmentId())) return;
     const name = this.feeTypeEditName.trim();
     if (!name || name.length > 100 || this.isRenamingFeeType()) {
-      this.feeTypesError.set('Le libellé doit contenir de 1 à 100 caractères.');
+      this.feeTypeFormError.set('Le libellé doit contenir de 1 à 100 caractères.');
       return;
     }
     if (name === feeType.name) {
@@ -350,7 +388,7 @@ export class TuitionWorkspaceComponent implements OnInit {
     }
 
     const request: RenameTuitionFeeTypeRequest = { name };
-    this.feeTypesError.set(null);
+    this.feeTypeFormError.set(null);
     this.isRenamingFeeType.set(true);
     this.tuitionService.renameTuitionFeeType(this.establishmentId(), feeType.id, request).subscribe({
       next: (renamed) => {
@@ -360,8 +398,31 @@ export class TuitionWorkspaceComponent implements OnInit {
         this.successMessage.set(`Type de frais renommé en « ${renamed.name} ».`);
       },
       error: (error: unknown) => {
-        this.feeTypesError.set(this.feeTypeErrorFor(error, 'Impossible de renommer ce type de frais.'));
+        this.feeTypeFormError.set(this.feeTypeErrorFor(error, 'Impossible de renommer ce type de frais.'));
         this.isRenamingFeeType.set(false);
+      }
+    });
+  }
+
+  protected requireForCertificate(feeType: TuitionFeeType, box: HTMLInputElement): void {
+    const required = box.checked;
+    if (this.certificateFeeTypeId() || !this.access.hasPermission('can_tuition_fee_type_update', this.establishmentId())) {
+      box.checked = !!feeType.certificateRequired;
+      return;
+    }
+    this.certificateFeeTypeId.set(feeType.id);
+    this.tuitionService.requireFeeTypeForCertificate(this.establishmentId(), feeType.id, required).subscribe({
+      next: (updated) => {
+        this.feeTypes.update((feeTypes) => feeTypes.map((item) => item.id === updated.id ? updated : item));
+        this.certificateFeeTypeId.set(null);
+        this.toast.success(required
+          ? `« ${updated.name} » doit être réglé pour obtenir le certificat de scolarité.`
+          : `« ${updated.name} » n’est plus exigé pour le certificat de scolarité.`);
+      },
+      error: (error: unknown) => {
+        box.checked = !required;
+        this.toast.error(this.feeTypeErrorFor(error, 'Impossible de modifier ce réglage.'));
+        this.certificateFeeTypeId.set(null);
       }
     });
   }
@@ -373,7 +434,6 @@ export class TuitionWorkspaceComponent implements OnInit {
     if (this.deactivatingFeeTypeId()) return;
     this.confirmation.confirm(`Désactiver le type « ${feeType.name} » ? Les frais et créances historiques seront conservés.`, () => {
 
-    this.feeTypesError.set(null);
     this.deactivatingFeeTypeId.set(feeType.id);
     this.tuitionService.deactivateTuitionFeeType(this.establishmentId(), feeType.id).subscribe({
       next: () => {
@@ -382,7 +442,7 @@ export class TuitionWorkspaceComponent implements OnInit {
         this.successMessage.set(`Type de frais « ${feeType.name} » désactivé.`);
       },
       error: (error: unknown) => {
-        this.feeTypesError.set(this.feeTypeErrorFor(error, 'Impossible de désactiver ce type de frais.'));
+        this.toast.error(this.feeTypeErrorFor(error, 'Impossible de désactiver ce type de frais.'));
         this.deactivatingFeeTypeId.set(null);
       }
     });
@@ -410,77 +470,29 @@ export class TuitionWorkspaceComponent implements OnInit {
     this.successMessage.set(`Type de frais « ${feeType.name} » créé.`);
   }
 
-  protected applyFee(fee: TuitionFee): void {
+  protected closeDeferral(): void { if (!this.applyingFeeId()) this.deferralFee.set(null); }
+
+  protected applyFee(fee: TuitionFee, deferralReason = ''): void {
     if (!this.access.hasPermission('can_tuition_apply', this.establishmentId())) return;
     if (this.applyingFeeId()) return;
     this.applyingFeeId.set(fee.id);
-    this.feesError.set(null);
     this.successMessage.set(null);
-    this.tuitionService.applyTuitionFee(this.establishmentId(), this.academicYearId(), fee.id).subscribe({
+    this.tuitionService.applyTuitionFee(this.establishmentId(), this.academicYearId(), fee.id, deferralReason).subscribe({
       next: ({ chargesCreated }) => {
+        this.deferralFee.set(null);
         this.applyingFeeId.set(null);
         this.successMessage.set(`${chargesCreated} nouvelle(s) créance(s) créée(s) pour « ${fee.name} ».`);
       },
       error: (error: unknown) => {
-        this.feesError.set(this.errorFor(error, 'Impossible d’appliquer ce frais.'));
         this.applyingFeeId.set(null);
+        if (deferralApprovalNeeded(error)) { this.deferralReason.set(deferralReason); this.deferralFee.set(fee); return; }
+        this.deferralFee.set(null);
+        this.toast.error(this.errorFor(error, 'Impossible d’appliquer ce frais.'));
       }
     });
   }
 
-  protected onPaymentOrderSaved(): void { this.loadFees(); if (this.historyStudentId()) this.loadStudentCharges(this.historyStudentId()); }
-
-  protected loadStudentCharges(studentId: string): void {
-    if (!this.access.hasPermission('can_tuition_read', this.establishmentId())) return;
-    this.historyStudentId.set(studentId);
-    this.isLoadingStudentCharges.set(true);
-    this.studentChargesError.set(null);
-    this.tuitionService.getStudentCharges(this.establishmentId(), this.academicYearId(), studentId).subscribe({
-      next: (charges) => {
-        this.studentCharges.set(charges);
-        this.isLoadingStudentCharges.set(false);
-      },
-      error: (error: unknown) => {
-        this.studentChargesError.set(this.errorFor(error, 'Impossible de charger l’historique de cet élève.'));
-        this.isLoadingStudentCharges.set(false);
-      }
-    });
-  }
-
-  /** Élève choisi dans la recherche de l'historique (autocomplétion côté serveur). */
-  protected onHistoryStudentSelected(student: Student): void {
-    if (student.establishmentId !== this.establishmentId()) return;
-    this.historyStudentChoice.set(student);
-    this.studentCharges.set([]);
-    this.receipt.set(null);
-    this.loadStudentCharges(student.id);
-  }
-
-  /** La saisie a été modifiée après un choix : l'historique affiché ne correspond plus au champ. */
-  protected clearHistoryStudent(): void {
-    this.historyStudentId.set('');
-    this.historyStudentChoice.set(null);
-    this.studentCharges.set([]);
-    this.studentChargesError.set(null);
-    this.receipt.set(null);
-  }
-
-  protected loadReceipt(payment: TuitionPayment | string): void {
-    if (!this.access.hasPermission('can_payment_receipt_read', this.establishmentId())) return;
-    const paymentId = typeof payment === 'string' ? payment : payment.id;
-    this.loadingReceiptId.set(paymentId);
-    this.receiptError.set(null);
-    this.tuitionService.getReceipt(this.establishmentId(), this.academicYearId(), paymentId).subscribe({
-      next: (receipt) => {
-        this.receipt.set(receipt);
-        this.loadingReceiptId.set(null);
-      },
-      error: (error: unknown) => {
-        this.receiptError.set(this.errorFor(error, 'Impossible de consulter ce reçu.'));
-        this.loadingReceiptId.set(null);
-      }
-    });
-  }
+  protected onPaymentOrderSaved(): void { this.loadFees(); }
 
   protected scopeLabel(fee: TuitionFee): string {
     if (fee.scope === 'SCHOOL_CLASS') {
@@ -495,15 +507,13 @@ export class TuitionWorkspaceComponent implements OnInit {
     return 'Toute l’année';
   }
 
-  protected paymentMethodName(code: string): string {
-    return this.paymentMethods().find((method) => method.code === code)?.name ?? code;
-  }
-
   protected formatAmount(amount: number, currency: string): string {
     return formatMoney(amount, currency);
   }
 
   private feeTypeErrorFor(error: unknown, fallback: string): string {
+    const subscription = subscriptionError(error);
+    if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
       if (error.status === 400) return 'Le code ou le libellé du type de frais est invalide.';
       if (error.status === 403) return 'Votre compte ne dispose pas de la permission nécessaire pour gérer les types de frais.';
@@ -515,6 +525,8 @@ export class TuitionWorkspaceComponent implements OnInit {
   }
 
   private errorFor(error: unknown, fallback: string, payment = false): string {
+    const subscription = subscriptionError(error);
+    if (subscription) return subscription;
     const blocked = paymentOrderError(error); if (blocked) return blocked;
     if (error instanceof HttpErrorResponse) {
       if (error.error?.code === 'PAYMENT_DESCRIPTION_REQUIRED') return 'Une description est obligatoire pour le moyen de paiement Autre.';

@@ -27,8 +27,10 @@ describe('DashboardService', () => {
   it('transmet les deux identifiants sélectionnés et le filtre de date', () => {
     authorize(['can_dashboard_read'], { school: ['can_dashboard_read'] });
     TestBed.inject(WorkspaceContextService).current.set({ establishmentId: 'school', establishmentName: 'École', academicYearId: 'year', academicYearName: 'Année' });
-    TestBed.inject(DashboardService).get({ date: '2026-10-17' }).subscribe();
-    TestBed.inject(HttpTestingController).expectOne(`${environment.apiUrl}/establishments/school/school-years/year/dashboard?date=2026-10-17`).flush({});
+    let received: unknown;
+    TestBed.inject(DashboardService).get({ date: '2026-10-17' }).subscribe(data => received = data);
+    TestBed.inject(HttpTestingController).expectOne(`${environment.apiUrl}/establishments/school/school-years/year/dashboard?date=2026-10-17`).flush({ scope: 'ESTABLISHMENT' });
+    expect(received).toEqual(jasmine.objectContaining({ scope: 'ESTABLISHMENT' }));
   });
   it('refuse un tableau de bord sans permission, même sans contexte', () => {
     authorize([]);

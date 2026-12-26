@@ -5,11 +5,10 @@ import { EstablishmentFormComponent } from './establishment-form.component';
 describe('EstablishmentFormComponent', () => {
   let fixture: ComponentFixture<EstablishmentFormComponent>;
   const fields = {
-    code: ' SCHOOL-001 ',
     name: ' École Exemple ',
+    code: ' SCHOOL-001 ',
     administratorFirstName: ' Ada ',
     administratorLastName: ' Lovelace ',
-    administratorEmployeeNumber: ' ADM-001 ',
     administratorEmail: 'ada@example.org'
   };
 
@@ -54,8 +53,20 @@ describe('EstablishmentFormComponent', () => {
       code: 'SCHOOL-001',
       name: 'École Exemple',
       types: ['PRIMAIRE', 'COLLEGE'],
-      administrator: { employeeNumber: 'ADM-001', firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.org' }
+      administrator: { firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.org' }
     });
+  });
+
+  it('remplit le code à partir du nom jusqu’à sa modification manuelle', async () => {
+    const code = () => (fixture.nativeElement.querySelector('input[name="code"]') as HTMLInputElement).value;
+    await fill({ name: 'École Sacré-Cœur' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(code()).toBe('ECOLESACRECOEUR');
+    await fill({ code: 'sacre', name: 'École du Lac' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(code()).toBe('SACRE');
   });
 
   it('affiche les erreurs des champs obligatoires sans soumettre', async () => {
@@ -63,7 +74,7 @@ describe('EstablishmentFormComponent', () => {
     fixture.componentInstance.submitted.subscribe(emitted);
     await submit();
     expect(emitted).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.querySelectorAll('[aria-invalid="true"]').length).toBe(7);
+    expect(fixture.nativeElement.querySelectorAll('[aria-invalid="true"]').length).toBe(6);
     expect(fixture.nativeElement.textContent).toContain('Sélectionnez au moins un cycle scolaire.');
   });
 

@@ -124,11 +124,11 @@
       <div class="section-body space-y-4">
         @for (total of result.totals; track total.currency) {
           <dl class="grid gap-4 rounded-lg border border-line p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-            <div><dt class="form-hint">Net facturé</dt><dd class="mt-0.5 text-sm font-semibold text-ink">{{ total.amount | currency:total.currency:'code' }}</dd></div>
-            <div><dt class="form-hint">Net payé total</dt><dd class="mt-0.5 text-sm font-semibold text-ink">{{ total.paid | currency:total.currency:'code' }}</dd></div>
-            <div><dt class="form-hint">Restant dû</dt><dd class="mt-0.5 text-sm font-semibold text-ink">{{ total.remaining | currency:total.currency:'code' }}</dd></div>
-            <div><dt class="form-hint">Exigible aujourd’hui</dt><dd class="mt-0.5 text-sm font-semibold text-ink">{{ total.currentlyDue | currency:total.currency:'code' }}</dd></div>
-            <div><dt class="form-hint">Paiements selon les filtres</dt><dd class="mt-0.5 text-sm font-semibold text-ink">{{ total.filteredPaid | currency:total.currency:'code' }}</dd></div>
+            <div><dt class="form-hint">Net facturé</dt><dd class="mt-0.5 text-sm font-semibold text-ink">{{ total.amount | money: total.currency }}</dd></div>
+            <div><dt class="form-hint">Net payé total</dt><dd class="mt-0.5 text-sm font-semibold text-ink">{{ total.paid | money: total.currency }}</dd></div>
+            <div><dt class="form-hint">Restant dû</dt><dd class="mt-0.5 text-sm font-semibold text-ink">{{ total.remaining | money: total.currency }}</dd></div>
+            <div><dt class="form-hint">Exigible aujourd’hui</dt><dd class="mt-0.5 text-sm font-semibold text-ink">{{ total.currentlyDue | money: total.currency }}</dd></div>
+            <div><dt class="form-hint">Paiements selon les filtres</dt><dd class="mt-0.5 text-sm font-semibold text-ink">{{ total.filteredPaid | money: total.currency }}</dd></div>
           </dl>
         }
         <p class="form-hint">Les filtres de période, moyen et description sélectionnent les paiements. Les colonnes de solde conservent la situation financière complète des frais correspondants. Les totaux couvrent toutes les pages et sont séparés par devise.</p>
@@ -150,10 +150,10 @@
                 <td class="p-3 whitespace-nowrap">{{ row.firstName }} {{ row.lastName }}<span class="block text-xs text-ink-4">{{ row.studentNumber }}</span></td>
                 <td class="p-3 whitespace-nowrap">{{ row.className ?? 'Sans inscription' }}<span class="block text-xs text-ink-4">{{ row.classroomName }}</span></td>
                 <td class="p-3 whitespace-nowrap">{{ row.feeName ?? 'Sans frais' }}<span class="block text-xs text-ink-4">{{ row.feeTypeName }}</span></td>
-                <td class="p-3 whitespace-nowrap">{{ row.currency ? (row.amount | currency:row.currency:'code') : '—' }}</td>
-                <td class="p-3 whitespace-nowrap">{{ row.currency ? (row.paid | currency:row.currency:'code') : '—' }}</td>
-                <td class="p-3 whitespace-nowrap">{{ row.currency ? (row.remaining | currency:row.currency:'code') : '—' }}</td>
-                <td class="p-3 whitespace-nowrap">{{ row.currency ? (row.filteredPaid | currency:row.currency:'code') : '—' }}</td>
+                <td class="p-3 whitespace-nowrap">{{ row.currency ? (row.amount | money: row.currency) : '—' }}</td>
+                <td class="p-3 whitespace-nowrap">{{ row.currency ? (row.paid | money: row.currency) : '—' }}</td>
+                <td class="p-3 whitespace-nowrap">{{ row.currency ? (row.remaining | money: row.currency) : '—' }}</td>
+                <td class="p-3 whitespace-nowrap">{{ row.currency ? (row.filteredPaid | money: row.currency) : '—' }}</td>
                 <td class="p-3">{{ labels[row.paymentStatus] }}@if (row.overdue) {<span class="block text-xs text-danger">En retard</span>}@if (row.enrollmentStatus === 'CANCELLED') {<span class="block text-xs text-ink-4">Inscription annulée</span>}</td>
               </tr>
             } @empty {
@@ -163,11 +163,7 @@
         </table>
       </div>
 
-      <div class="flex items-center justify-between gap-3 border-t border-line-soft px-5 py-3.5 sm:px-6">
-        <button class="btn btn-secondary" type="button" (click)="page(-1)" [disabled]="loading() || result.page === 0">Précédent</button>
-        <span class="text-sm text-ink-3">Page {{ result.page + 1 }}</span>
-        <button class="btn btn-secondary" type="button" (click)="page(1)" [disabled]="loading() || (result.page + 1) * result.size >= result.totalElements">Suivant</button>
-      </div>
+      @if (pageInfo(); as info) { <app-pagination [page]="info" [size]="result.size" noun="lignes" [disabled]="loading()" (pageChange)="page($event)" /> }
     </section>
   }
 </section>

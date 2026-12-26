@@ -1,4 +1,3 @@
-import { ToastService } from '../../../service/toast-service/toast.service';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { Component, DestroyRef, effect, inject, input, output, signal } from '@angular/core';
@@ -18,7 +17,6 @@ import { LucideCheck, LucidePlus, LucideTrash2 } from '@lucide/angular';
   styleUrl: './subject-form.component.css',
 })
 export class SubjectFormComponent {
-  private readonly toast = inject(ToastService);
   protected readonly access = inject(WorkspaceAccessService);
   private readonly api = inject(SubjectService);
   private readonly destroyRef = inject(DestroyRef);
@@ -33,7 +31,6 @@ export class SubjectFormComponent {
   protected rows: { id: number; name: string; code: string }[] = [];
 
   constructor() {
-    this.toast.connect(this.error, 'error');
     effect(() => {
       this.rows = [{ id: this.nextRow++, name: this.subject()?.name ?? '', code: this.subject()?.code ?? '' }];
       this.error.set(null);

@@ -1,17 +1,22 @@
 import { FEATURE_PERMISSIONS } from '../../core/feature-permissions';
 import { PermissionDirective } from '../permission/permission.directive';
-import { Component, ElementRef, Injector, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { WorkspaceAccessService } from '../../core/workspace-access.service';
 import { AuthService } from '../../core/auth.service';
 import { WorkspaceContextService } from '../workspace-context.service';
 import { PendingChangesService } from '../pending-changes.service';
 import { EstablishmentNavComponent } from '../../components/establishment/establishment-nav/establishment-nav.component';
+import { CommunicationIndicatorComponent, schoolInbox } from '../../components/communication/communication-indicator/communication-indicator.component';
+import { SubscriptionBannerComponent } from '../../components/subscription/subscription-banner/subscription-banner.component';
 import { LicenseAccessService } from '../../core/license-access.service';
+import { CommunicationSummaryService } from '../../service/communication-summary-service/communication-summary.service';
+import { ToastService } from '../../service/toast-service/toast.service';
+import { AppLogoComponent } from '../app-logo/app-logo.component';
 
 @Component({
   selector: 'app-authenticated-layout',
-  imports: [PermissionDirective, RouterLink, RouterLinkActive, RouterOutlet, EstablishmentNavComponent],
+  imports: [AppLogoComponent, PermissionDirective, RouterLink, RouterLinkActive, RouterOutlet, EstablishmentNavComponent, CommunicationIndicatorComponent, SubscriptionBannerComponent],
   templateUrl: './authenticated-layout.component.html',
   styleUrl: './authenticated-layout.component.css'
 })
@@ -28,6 +33,24 @@ export class AuthenticatedLayoutComponent {
   protected readonly menuOpen = signal(false);
   private readonly menuCloseButton = viewChild<ElementRef<HTMLButtonElement>>('menuCloseButton');
   private readonly menuToggleButton = viewChild<ElementRef<HTMLButtonElement>>('menuToggleButton');
+
+  private readonly communication = inject(CommunicationSummaryService);
+  private readonly toast = inject(ToastService);
+  /** L'icône Messages de l'en-tête suffit, sauf si elle ouvre la boîte d'une école ou n'est pas affichée. */
+  protected readonly parentMessages = computed(() => this.access.has('can_guardian_read_children')
+    && (!this.communication.allowed() || !!schoolInbox(this.access, this.workspace()?.establishmentId)));
+
+  constructor() {
+    // Refus posés par les intercepteurs : une notification, puis le signal est prêt pour le refus suivant.
+    effect(() => {
+      const message = this.access.notice();
+      if (message) untracked(() => { this.toast.error(message); this.access.notice.set(null); });
+    });
+    effect(() => {
+      const message = this.licenseAccess.notice();
+      if (message) untracked(() => { this.toast.error(message); this.licenseAccess.notice.set(null); });
+    });
+  }
 
   protected toggleMenu(): void {
     if (this.menuOpen()) {

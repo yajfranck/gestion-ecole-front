@@ -1,3 +1,5 @@
+import { paginate } from '../../../shared/pagination/paginate';
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -16,6 +18,7 @@ import {
 } from '../../../models/student/student-import.model';
 import { FileDownloadService } from '../../../service/file-download-service/file-download.service';
 import { StudentImportService } from '../../../service/student-import-service/student-import.service';
+import { DeferralApprovalComponent } from '../../../shared/deferral-approval/deferral-approval.component';
 import { apiError } from '../../../shared/api-error';
 
 /** Les permissions sont exigées ensemble par le backend : l'import crée élèves, inscriptions et liens tuteurs. */
@@ -25,7 +28,7 @@ const MAX_POLLS = 150;
 
 @Component({
   selector: 'app-academic-year-student-import',
-  imports: [DecimalPipe],
+  imports: [PaginationComponent, DecimalPipe, DeferralApprovalComponent],
   templateUrl: './academic-year-student-import.component.html',
   styleUrl: './academic-year-student-import.component.css'
 })
@@ -41,8 +44,12 @@ export class AcademicYearStudentImportComponent implements OnInit {
   protected readonly file = signal<File | null>(null);
   protected readonly submitting = signal(false);
   protected readonly result = signal<StudentImport | null>(null);
+  protected readonly errorPages = paginate(() => this.result()?.errors ?? [], this.result);
   protected readonly error = signal<string | null>(null);
   protected readonly timedOut = signal(false);
+
+  protected readonly deferralReason = signal('');
+  protected readonly canApproveDeferral = computed(() => this.access.hasPermission('can_payment_schedule_override', this.establishmentId()));
 
   protected readonly columns = STUDENT_IMPORT_COLUMNS;
   protected readonly maxRows = STUDENT_IMPORT_MAX_ROWS;
@@ -86,7 +93,7 @@ export class AcademicYearStudentImportComponent implements OnInit {
     this.submitting.set(true);
     this.error.set(null);
     this.timedOut.set(false);
-    this.api.submit(this.establishmentId(), this.academicYearId(), file)
+    this.api.submit(this.establishmentId(), this.academicYearId(), file, this.canApproveDeferral() ? this.deferralReason().trim() : '')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (accepted) => {
@@ -118,6 +125,7 @@ export class AcademicYearStudentImportComponent implements OnInit {
   protected reset(): void {
     if (this.busy()) return;
     this.file.set(null);
+    this.deferralReason.set('');
     this.result.set(null);
     this.error.set(null);
     this.timedOut.set(false);

@@ -1,3 +1,4 @@
+import type { Page } from '../page/page.model';
 import type { PaymentEligibility } from './payment-order.model';
 import type { PaymentPlanTerms } from '../payment-schedule/payment-schedule.model';
 
@@ -16,6 +17,8 @@ export interface TuitionFeeType {
   system?: boolean;
   paymentPriority?: number;
   paymentBlocking?: boolean;
+  /** À solder avant la délivrance du certificat de scolarité. */
+  certificateRequired?: boolean;
   id: string;
   establishmentId: string;
   code: string;
@@ -70,6 +73,8 @@ export interface CreateTuitionFeeRequest {
   schoolClassIds?: string[] | null;
   studentId?: string | null;
   paymentTerms?: PaymentPlanTerms;
+  /** Approuve le report prévu par le modèle ; exige `can_payment_schedule_override`. */
+  deferralApprovalReason?: string;
   description?: string;
 }
 
@@ -89,6 +94,10 @@ export interface TuitionPayment {
   amount: number;
   currency: string;
   paymentMethodCode: string;
+  /** Libellé au moment du paiement, conservé même si le moyen est renommé ou désactivé. */
+  paymentMethodName?: string;
+  /** Part annulée ou remboursée depuis ; 0 sinon. */
+  reversedAmount?: number;
   reference: string | null;
   receivedAt: string;
   recordedBy: string;
@@ -111,7 +120,81 @@ export interface StudentFeeCharge {
   totalPaid: number;
   balance: number;
   overdue: boolean;
+  /** Part des échéances dont le délai de grâce est dépassé. */
+  overdueBalance?: number;
+  /** Plus proche échéance non soldée, à défaut la date du frais. */
+  nextDueDate?: string | null;
+  /** Solde fermé par l’annulation de l’inscription, et non réglé. */
+  closedByCancellation?: boolean;
   payments: TuitionPayment[];
+}
+
+/** Un paiement de l'année, avec l'élève et le frais concernés. */
+export interface PaymentHistoryEntry {
+  id: string;
+  receiptNumber: string;
+  studentId: string;
+  studentNumber: string;
+  studentFirstName: string;
+  studentLastName: string;
+  schoolClassId: string | null;
+  schoolClassName: string | null;
+  chargeId: string;
+  feeId: string;
+  feeName: string;
+  feeTypeName: string;
+  amount: number;
+  reversedAmount: number;
+  currency: string;
+  paymentMethodCode: string;
+  paymentMethodName: string;
+  reference: string | null;
+  receivedAt: string;
+  recordedBy: string;
+  description: string | null;
+}
+
+/** Totaux de tout le résultat filtré, pas seulement de la page affichée. */
+export interface PaymentHistoryTotal {
+  currency: string;
+  received: number;
+  reversed: number;
+}
+
+export interface PaymentHistoryPage extends Page<PaymentHistoryEntry> {
+  totals: PaymentHistoryTotal[];
+}
+
+export interface PaymentHistoryQuery {
+  search?: string;
+  schoolClassId?: string;
+  feeTypeId?: string;
+  /** Jours inclus, au format AAAA-MM-JJ. */
+  from?: string;
+  to?: string;
+}
+
+/** Totaux de tout le résultat filtré, pas seulement de la page affichée. */
+export interface OutstandingTotal {
+  currency: string;
+  balance: number;
+  overdueBalance: number;
+}
+
+export interface OutstandingChargesPage extends Page<StudentFeeCharge> {
+  totals: OutstandingTotal[];
+}
+
+/** Échéance dépassée après le délai de grâce, ou non ; sans valeur, toutes les créances. */
+export type OutstandingDueStatus = 'OVERDUE' | 'NOT_OVERDUE';
+
+export interface OutstandingChargesQuery {
+  page?: number;
+  size?: number;
+  search?: string;
+  dueStatus?: OutstandingDueStatus | '';
+  schoolClassId?: string;
+  feeTypeId?: string;
 }
 
 /** Code du type de frais système regroupant les achats divers (tenues, APE…). */
@@ -138,6 +221,8 @@ export interface PaymentReceipt {
   amountPaid: number;
   currency: string;
   paymentMethodCode: string;
+  paymentMethodName?: string;
+  reversedAmount?: number;
   reference: string | null;
   receivedAt: string;
   recordedBy: string;

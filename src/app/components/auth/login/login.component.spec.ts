@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router, UrlTree } from '@angular/router';
@@ -54,6 +54,16 @@ describe('LoginComponent', () => {
       expect(onboarding.ensure).toHaveBeenCalledOnceWith(true);
       expect(navigate).toHaveBeenCalledOnceWith('/establishments');
       expect(component['isSubmitting']()).toBeFalse();
+    });
+  }
+
+  for (const [header, delay] of [['45', '45 secondes'], ['60', '1 minute'], ['850', '15 minutes'], [null, 'quelques minutes']] as const) {
+    it(`annonce le délai après trop de tentatives (${header})`, () => {
+      auth.login.and.returnValue(throwError(() => new HttpErrorResponse({ status: 429, headers: new HttpHeaders(header ? { 'Retry-After': header } : {}) })));
+      const { component, navigate } = login();
+      expect(component['errorMessage']()).toBe(`Trop de tentatives de connexion. Réessayez dans ${delay}.`);
+      expect(component['isSubmitting']()).toBeFalse();
+      expect(navigate).not.toHaveBeenCalled();
     });
   }
 

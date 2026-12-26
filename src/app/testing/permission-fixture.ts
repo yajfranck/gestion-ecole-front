@@ -15,6 +15,7 @@ export function providePermissionFixture(
     has: (permission: string) => authorities().includes(permission),
     hasPermission: (permission: string, establishmentId?: string) => (establishmentId === undefined || establishments.includes(establishmentId)) && authorities().includes(permission),
     hasPlatformPermission: (permission: string) => platformScope && platformPermissions.includes(permission),
+    isMember: (establishmentId: string) => !platformScope || establishments.includes(establishmentId),
     canUpdateEstablishment: (establishmentId: string) => establishments.includes(establishmentId) && authorities().includes('can_establishment_update'),
     hasAnyPermission: WorkspaceAccessService.prototype.hasAnyPermission,
     hasAllPermissions: WorkspaceAccessService.prototype.hasAllPermissions,
@@ -31,6 +32,7 @@ export function withPermissionChecks<T extends object>(stub: T): T & WorkspaceAc
   return {
     has,
     notice: signal<string | null>(null),
+    isMember: () => true,
     hasPlatformPermission: partial.hasPlatformPermission ?? (() => false),
     hasAnyPermission: WorkspaceAccessService.prototype.hasAnyPermission,
     hasAllPermissions: WorkspaceAccessService.prototype.hasAllPermissions,

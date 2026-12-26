@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import {
   Establishment,
   EstablishmentOnboardingResponse,
+  EstablishmentReactivation,
   OnboardEstablishmentRequest,
   UpdateEstablishmentRequest
 } from '../../models/establishment/establishment.model';
@@ -28,5 +29,10 @@ export class EstablishmentService {
 
   deactivate(establishmentId: string): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/establishments/${establishmentId}`);
+  }
+
+  /** Rouvre aussi le personnel désactivé par la fermeture ; la réponse en donne le bilan. */
+  reactivate(establishmentId: string): Observable<EstablishmentReactivation> {
+    return this.http.post<EstablishmentReactivation>(`${this.apiUrl}/establishments/${establishmentId}/reactivation`, null);
   }
 }

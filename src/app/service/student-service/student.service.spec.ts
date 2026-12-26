@@ -28,6 +28,18 @@ describe('StudentService', () => {
     expect((result as { last: boolean }).last).toBeTrue();
   });
 
+  it('filtre par statut, change le statut et lit l’historique', () => {
+    service.getStudents('school-1', 0, 20, '', 'LEFT').subscribe();
+    http.expectOne(`${url}?page=0&size=20&status=LEFT`).flush(page([], 0, true));
+    service.updateStatus('school-1', 'st-1', { status: 'LEFT', reason: 'Déménagement' }).subscribe();
+    const change = http.expectOne(`${url}/st-1/status`);
+    expect(change.request.method).toBe('PATCH');
+    expect(change.request.body).toEqual({ status: 'LEFT', reason: 'Déménagement' });
+    change.flush({});
+    service.getStatusHistory('school-1', 'st-1').subscribe();
+    expect(http.expectOne(`${url}/st-1/status-history`).request.method).toBe('GET');
+  });
+
   it('transmet la recherche par nom au serveur, sans paramètre vide', () => {
     service.getStudents('school-1', 0, 20, '  Ada Lovelace ').subscribe();
     const request = http.expectOne(r => r.url === url);

@@ -1,3 +1,5 @@
+import { DEFAULT_PAGE_SIZE } from '../../../models/page/page.model';
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { ToastService } from '../../../service/toast-service/toast.service';
@@ -14,10 +16,11 @@ import { Subscription } from 'rxjs';
 import { SubjectFormComponent } from '../subject-form/subject-form.component';
 import { Subject } from '../../../models/subject/subject.model';
 import { SubjectService } from '../../../service/subject-service/subject.service';
+import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
   selector: 'app-subject-list',
-  imports: [TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, SubjectFormComponent, FormsModule, NgTemplateOutlet],
+  imports: [PaginationComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, SubjectFormComponent, FormsModule, NgTemplateOutlet],
   templateUrl: './subject-list.component.html',
   styleUrl: './subject-list.component.css'
 })
@@ -26,7 +29,6 @@ export class SubjectListComponent implements OnInit {
 
   constructor() {
     this.toast.connect(this.successMessage, 'success');
-    this.toast.connect(this.formError, 'error');
   }
 
   private readonly confirmation = inject(ConfirmationDialogService);
@@ -37,7 +39,7 @@ export class SubjectListComponent implements OnInit {
 
   readonly establishmentId = input.required<string>();
 
-  protected readonly pageSize = 20;
+  protected readonly pageSize = DEFAULT_PAGE_SIZE;
   protected readonly subjects = signal<Subject[]>([]);
   protected readonly pageInfo = signal({ page: 0, first: true, last: true, totalElements: 0, totalPages: 0 });
   /** Saisie en cours ; `searchTerm` n'est envoyé au serveur qu'au clic sur Rechercher (ou Entrée). */
@@ -54,7 +56,6 @@ export class SubjectListComponent implements OnInit {
   /** Bouton qui a ouvert la création : le focus y revient à la fermeture. */
   protected createFocus: HTMLElement | null = null;
   protected readonly loadError = signal<string | null>(null);
-  protected readonly formError = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);
 
   protected readonly editingSubject = computed(() => this.subjects().find(subject => subject.id === this.editingId()) ?? null);
@@ -103,7 +104,6 @@ export class SubjectListComponent implements OnInit {
     if (!this.access.hasPermission('can_subject_update', this.establishmentId())) return;
     this.createFocus = null;
     this.editingId.set(subject.id);
-    this.formError.set(null);
     this.successMessage.set(null);
   }
 
@@ -112,14 +112,12 @@ export class SubjectListComponent implements OnInit {
     this.createFocus = trigger;
     this.editingId.set(null);
     this.successMessage.set(null);
-    this.formError.set(null);
     this.createOpen.set(true);
   }
 
   protected cancelEditing(): void {
     this.editingId.set(null);
     this.createOpen.set(false);
-    this.formError.set(null);
   }
 
   protected onSaved(subjects: Subject[]): void {
@@ -140,7 +138,6 @@ export class SubjectListComponent implements OnInit {
     this.confirmation.confirm(`Archiver la matière « ${subject.name} » ?`, () => {
 
     this.archivingId.set(subject.id);
-    this.formError.set(null);
     this.successMessage.set(null);
     this.subjectService.archiveSubject(this.establishmentId(), subject.id).subscribe({
       next: () => {
@@ -150,7 +147,7 @@ export class SubjectListComponent implements OnInit {
         this.load();
       },
       error: (error: unknown) => {
-        this.formError.set(this.errorMessage(error, true));
+        this.toast.error(this.errorMessage(error, true));
         this.archivingId.set(null);
       }
     });
@@ -159,6 +156,8 @@ export class SubjectListComponent implements OnInit {
   }
 
   private errorMessage(error: unknown, archiving = false): string {
+    const subscription = subscriptionError(error);
+    if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
       if (error.status === 400) return 'Vérifiez le code et le nom de la matière.';
       if (error.status === 403) return 'Votre compte ne dispose pas de l’autorisation nécessaire pour cette opération.';

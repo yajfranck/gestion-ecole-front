@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '../../models/page/page.model';
 import { HttpClient, HttpEventType } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
@@ -20,7 +21,7 @@ export function learningFileError(file: File): string | null {
 export class LearningService {
   private readonly http = inject(HttpClient);
 
-  list(scope: LearningScope, type: LearningType | '', page: number, size = 20) {
+  list(scope: LearningScope, type: LearningType | '', page: number, size = DEFAULT_PAGE_SIZE) {
     return this.http.get<LearningPage>(this.base(scope), { params: { ...(type ? { type } : {}), page, size } });
   }
 

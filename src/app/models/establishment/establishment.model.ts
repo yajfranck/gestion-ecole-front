@@ -24,11 +24,16 @@ export interface Establishment {
   updatedAt: string;
 }
 
+export interface EstablishmentReactivation extends Establishment {
+  reactivatedEmployees: number;
+  /** Désactivés avec l'école, mais dont le poste est désactivé : ils le restent. */
+  skippedEmployees: number;
+}
+
 /** PATCH : chaque champ absent reste inchangé ; `types` remplace l'ensemble des cycles. */
 export type UpdateEstablishmentRequest = Partial<Pick<Establishment, 'code' | 'name' | 'types'>>;
 
 export interface EstablishmentAdministratorRequest {
-  employeeNumber: string;
   firstName: string;
   lastName: string;
   email: string;
@@ -46,6 +51,7 @@ export interface EstablishmentOnboardingResponse {
   establishment: Establishment;
   administratorInvitation: {
     employeeId: string;
-    status: 'INVITATION_SENT';
+    /** `ACCOUNT_LINKED` : compte existant rattaché, sans e-mail d’invitation. */
+    status: 'INVITATION_SENT' | 'ACCOUNT_LINKED';
   };
 }

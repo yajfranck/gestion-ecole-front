@@ -1,13 +1,18 @@
 import { paymentOrderError } from './payment-order-error';
-import { paymentRuleError } from './payment-rule-error';
+import { DEFERRAL_APPROVAL_MESSAGE, deferralApprovalNeeded, paymentRuleError } from './payment-rule-error';
+import { subscriptionError, subscriptionOperationError } from './subscription-error';
 import { HttpErrorResponse } from '@angular/common/http';
 import { LicenseBlockedError } from '../core/license.interceptor';
 
+export const STUDENT_REINTEGRATION_MESSAGE = 'Cet élève est transféré ou sorti. Dans Élèves, utilisez « Changer le statut » pour le réintégrer, puis inscrivez-le.';
+
 export function apiError(error: unknown, licenseBlocked = false): string {
-  const blocked = paymentOrderError(error) ?? paymentRuleError(error); if (blocked) return blocked;
+  const blocked = paymentOrderError(error) ?? paymentRuleError(error) ?? subscriptionError(error) ?? subscriptionOperationError(error); if (blocked) return blocked;
   if (error instanceof LicenseBlockedError) return error.message;
   if (!(error instanceof HttpErrorResponse)) return 'Une erreur est survenue. Réessayez.';
   if (error.error?.code === 'PAYMENT_DESCRIPTION_REQUIRED') return 'Renseignez une description de 1 à 500 caractères pour le moyen de paiement Autre.';
+  if (error.error?.code === 'STUDENT_REINTEGRATION_REQUIRED') return STUDENT_REINTEGRATION_MESSAGE;
+  if (deferralApprovalNeeded(error)) return DEFERRAL_APPROVAL_MESSAGE;
   if (error.status === 403) return licenseBlocked
     ? 'Opération bloquée par la licence de l’établissement.'
     : 'Accès refusé. Vos droits ou la licence ne permettent pas cette opération.';

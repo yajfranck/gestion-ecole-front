@@ -7,21 +7,21 @@
       <p class="section-hint mt-0.5" aria-hidden="true">Identité de l’établissement sur la plateforme.</p>
     </div>
     <div class="form-field">
-      <label class="form-label is-required" for="establishment-code">Code</label>
-      <input #codeCtrl="ngModel" class="form-control font-mono" id="establishment-code" autofocus name="code" [(ngModel)]="code" maxlength="40" required pattern=".*\S.*" autocomplete="off"
-        [attr.aria-invalid]="codeCtrl.invalid && (codeCtrl.touched || createForm.submitted)" aria-describedby="establishment-code-hint">
-      @if (codeCtrl.invalid && (codeCtrl.touched || createForm.submitted)) {
-        <span class="form-field-error" role="alert">Saisissez un code établissement.</span>
-      }
-      <span class="form-hint" id="establishment-code-hint">Identifiant unique, par exemple SCHOOL-001.</span>
-    </div>
-    <div class="form-field">
       <label class="form-label is-required" for="establishment-name">Nom de l’établissement</label>
-      <input #nameCtrl="ngModel" class="form-control" id="establishment-name" name="name" [(ngModel)]="name" maxlength="200" required pattern=".*\S.*" autocomplete="organization"
+      <input #nameCtrl="ngModel" class="form-control" id="establishment-name" autofocus name="name" [ngModel]="name" (ngModelChange)="onName($event)" maxlength="200" required pattern=".*\S.*" autocomplete="organization"
         [attr.aria-invalid]="nameCtrl.invalid && (nameCtrl.touched || createForm.submitted)">
       @if (nameCtrl.invalid && (nameCtrl.touched || createForm.submitted)) {
         <span class="form-field-error" role="alert">Saisissez le nom de l’établissement.</span>
       }
+    </div>
+    <div class="form-field">
+      <label class="form-label is-required" for="establishment-code">Code</label>
+      <input #codeCtrl="ngModel" class="form-control font-mono" id="establishment-code" name="code" [ngModel]="code" (ngModelChange)="onCode($event)" maxlength="40" required pattern=".*\S.*" autocomplete="off"
+        [attr.aria-invalid]="codeCtrl.invalid && (codeCtrl.touched || createForm.submitted)" aria-describedby="establishment-code-hint">
+      @if (codeCtrl.invalid && (codeCtrl.touched || createForm.submitted)) {
+        <span class="form-field-error" role="alert">Saisissez un code établissement.</span>
+      }
+      <span class="form-hint" id="establishment-code-hint">Rempli automatiquement à partir du nom. Modifiez-le si une autre école l’utilise déjà.</span>
     </div>
 
     <div class="md:col-span-2">
@@ -30,7 +30,7 @@
 
     <div class="mt-2 border-t border-line-soft pt-5 md:col-span-2">
       <h3 class="form-group-title" aria-hidden="true">Premier administrateur</h3>
-      <p class="section-hint mt-0.5" aria-hidden="true">Cette personne recevra une invitation pour définir son mot de passe.</p>
+      <p class="section-hint mt-0.5" aria-hidden="true">Cette personne recevra une invitation pour définir son mot de passe. Si elle a déjà un compte, il est rattaché à l’établissement sans nouvel e-mail. Son matricule est attribué automatiquement.</p>
     </div>
     <div class="form-field">
       <label class="form-label is-required" for="administrator-first-name">Prénom</label>
@@ -48,15 +48,7 @@
         <span class="form-field-error" role="alert">Saisissez le nom.</span>
       }
     </div>
-    <div class="form-field">
-      <label class="form-label is-required" for="administrator-employee-number">Matricule</label>
-      <input #employeeNumberCtrl="ngModel" class="form-control font-mono" id="administrator-employee-number" name="administratorEmployeeNumber" [(ngModel)]="administratorEmployeeNumber" maxlength="40" required pattern=".*\S.*" autocomplete="off"
-        [attr.aria-invalid]="employeeNumberCtrl.invalid && (employeeNumberCtrl.touched || createForm.submitted)">
-      @if (employeeNumberCtrl.invalid && (employeeNumberCtrl.touched || createForm.submitted)) {
-        <span class="form-field-error" role="alert">Saisissez le matricule.</span>
-      }
-    </div>
-    <div class="form-field">
+    <div class="form-field form-field-wide">
       <label class="form-label is-required" for="administrator-email">Adresse e-mail</label>
       <input #emailCtrl="ngModel" class="form-control" id="administrator-email" name="administratorEmail" type="email" [(ngModel)]="administratorEmail" maxlength="254" required email autocomplete="email"
         [attr.aria-invalid]="emailCtrl.invalid && (emailCtrl.touched || createForm.submitted)">

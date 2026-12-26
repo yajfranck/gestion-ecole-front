@@ -1,3 +1,5 @@
+import { serverPages } from '../../../shared/pagination/server-pages';
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { FormModalComponent } from '../../../shared/form-modal/form-modal.component';
@@ -19,10 +21,11 @@ import { Classroom } from '../../../models/classroom/classroom.model';
 import { schoolClassCapacity } from '../../../shared/school-class-capacity';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
+import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
   selector: 'app-school-class-manager',
-  imports: [TableActionDirective, TableActionsComponent, FormModalComponent, FormsModule, DialogComponent, SchoolClassDetailComponent, SchoolClassFormComponent, SchoolClassGridComponent, ClassSubjectManagerComponent, ClassroomManagerComponent],
+  imports: [PaginationComponent, TableActionDirective, TableActionsComponent, FormModalComponent, FormsModule, DialogComponent, SchoolClassDetailComponent, SchoolClassFormComponent, SchoolClassGridComponent, ClassSubjectManagerComponent, ClassroomManagerComponent],
   templateUrl: './school-class-manager.component.html',
   styleUrl: './school-class-manager.component.css'
 })
@@ -32,7 +35,6 @@ export class SchoolClassManagerComponent implements OnInit {
 
   constructor() {
     this.toast.connect(this.successMessage, 'success');
-    this.toast.connect(this.actionError, 'error');
   }
 
   private readonly confirmation = inject(ConfirmationDialogService);
@@ -44,32 +46,30 @@ export class SchoolClassManagerComponent implements OnInit {
   readonly academicYearId = input.required<string>();
   readonly initialClassId = input<string | null>(null);
 
-  protected readonly classes = signal<SchoolClass[]>([]);
-  protected readonly classIndicators = computed(() => Object.fromEntries(this.classes().map(schoolClass => [schoolClass.id, schoolClassCapacity(schoolClass)] as const)));
-  protected readonly isLoading = signal(true);
   protected readonly isSaving = signal(false);
   protected readonly archivingId = signal<string | null>(null);
   protected readonly editingId = signal<string | null>(null);
   protected readonly expandedId = signal<string | null>(null);
-  protected readonly loadError = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);
   protected readonly createOpen = signal(false);
   protected readonly createTrigger = viewChild<ElementRef<HTMLButtonElement>>('createTrigger');
   protected readonly searchTerm = signal('');
   protected readonly selectedSeries = signal('');
-  protected readonly seriesOptions = computed(() => [...new Set(this.classes()
-    .map((schoolClass) => schoolClass.series?.trim())
-    .filter((series): series is string => !!series))].sort((left, right) => left.localeCompare(right, 'fr')));
-  protected readonly filteredClasses = computed(() => {
-    const search = this.searchTerm().trim().toLocaleLowerCase('fr');
-    const series = this.selectedSeries();
-    return this.classes().filter((schoolClass) => {
-      const matchesSearch = !search || [schoolClass.name, schoolClass.code, schoolClass.series ?? '']
-        .some((value) => value.toLocaleLowerCase('fr').includes(search));
-      return matchesSearch && (!series || schoolClass.series?.trim() === series);
-    });
+  protected readonly seriesOptions = signal<string[]>([]);
+  /** Une classe demandée par le lien est d'abord identifiée, pour que la recherche la montre. */
+  private readonly ready = signal(false);
+  /** Recherche et pagination côté serveur : seule la page affichée est chargée. */
+  protected readonly classPages = serverPages({
+    scope: () => this.ready() && this.can('read') ? `${this.establishmentId()}/${this.academicYearId()}` : null,
+    filters: () => ({ search: this.searchTerm().trim(), series: this.selectedSeries() }),
+    load: (filters, page) => this.academicYearService.searchClasses(this.establishmentId(), this.academicYearId(), filters, page)
   });
+  protected readonly classes = this.classPages.rows;
+  protected readonly classIndicators = computed(() => Object.fromEntries(this.classes().map(schoolClass => [schoolClass.id, schoolClassCapacity(schoolClass)] as const)));
+  protected readonly isLoading = this.classPages.loading;
+  protected readonly loadError = computed(() => this.classPages.error() ? this.errorMessage(this.classPages.error()) : null);
+  protected readonly hasFilters = computed(() => !!this.searchTerm().trim() || !!this.selectedSeries());
 
   protected code = '';
   protected name = '';
@@ -92,11 +92,11 @@ export class SchoolClassManagerComponent implements OnInit {
 
   protected updateClassrooms(schoolClassId: string, rooms: Classroom[]): void {
     const active = rooms.filter(room => room.enabled && room.establishmentId === this.establishmentId() && room.academicYearId === this.academicYearId() && room.schoolClassId === schoolClassId);
-    this.classes.update(classes => classes.map(schoolClass => schoolClass.id === schoolClassId ? {
+    this.classPages.update(page => ({ ...page, content: page.content.map(schoolClass => schoolClass.id === schoolClassId ? {
       ...schoolClass,
       classroomCount: active.length,
       totalCapacity: active.reduce((total, room) => total + room.maxStudents, 0)
-    } : schoolClass));
+    } : schoolClass) }));
     if (this.classDetail()?.schoolClassId() === schoolClassId) this.classDetail()?.setClassrooms(rooms);
   }
 
@@ -137,38 +137,29 @@ export class SchoolClassManagerComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.load();
-  }
-
-  protected load(): void {
-    if (!this.access.hasPermission('can_school_class_read', this.establishmentId())) { this.isLoading.set(false); return; }
-    this.isLoading.set(true);
-    this.loadError.set(null);
-    this.academicYearService.getClasses(this.establishmentId(), this.academicYearId()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (classes) => {
-        this.classes.set(classes.filter(schoolClass => schoolClass.enabled && schoolClass.establishmentId === this.establishmentId()));
-        const initial = this.initialClassId();
-        if (initial && this.expandedId() === null && classes.some((item) => item.id === initial)) {
-          this.expandedId.set(initial);
-        }
-        this.isLoading.set(false);
+    if (!this.can('read')) return;
+    this.loadSeries();
+    const initial = this.initialClassId();
+    if (!initial) { this.ready.set(true); return; }
+    this.academicYearService.getClass(this.establishmentId(), initial).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: schoolClass => {
+        this.searchTerm.set(schoolClass.name);
+        this.expandedId.set(schoolClass.id);
+        this.ready.set(true);
       },
-      error: (error: unknown) => {
-        this.loadError.set(this.errorMessage(error));
-        this.isLoading.set(false);
-      }
+      // Classe absente ou archivée : la liste complète reste utile.
+      error: () => this.ready.set(true)
     });
   }
 
-  /** Après un rattachement : relit les compteurs sans masquer la table ni fermer le panneau ouvert. */
-  protected refreshClassCounts(): void {
-    const [school, year] = [this.establishmentId(), this.academicYearId()];
-    if (!this.access.hasPermission('can_school_class_read', school)) return;
-    this.academicYearService.getClasses(school, year).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (classes) => {
-        if (school !== this.establishmentId() || year !== this.academicYearId()) return;
-        this.classes.set(classes.filter(schoolClass => schoolClass.enabled && schoolClass.establishmentId === school));
-      },
+  /** Relit la page affichée, sans masquer le tableau ni fermer le panneau ouvert. */
+  protected load(): void {
+    this.classPages.reload();
+  }
+
+  private loadSeries(): void {
+    this.academicYearService.getClassSeries(this.establishmentId()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: series => this.seriesOptions.set(series),
       error: () => undefined
     });
   }
@@ -179,6 +170,7 @@ export class SchoolClassManagerComponent implements OnInit {
       ? `La classe « ${classes[0].name} » a été créée. Ajoutez ses salles depuis le bouton Salles.`
       : `${classes.length} classes ont été créées. Ajoutez leurs salles depuis le bouton Salles.`);
     this.load();
+    this.loadSeries();
   }
 
   protected toggleDetail(schoolClass: SchoolClass): void {
@@ -215,6 +207,7 @@ export class SchoolClassManagerComponent implements OnInit {
         this.editingId.set(null);
         this.successMessage.set(`La classe « ${name} » a été modifiée.`);
         this.load();
+        this.loadSeries();
       },
       error: (error: unknown) => {
         this.actionError.set(this.errorMessage(error));
@@ -230,7 +223,6 @@ export class SchoolClassManagerComponent implements OnInit {
     this.confirmation.confirm(`Archiver la classe « ${schoolClass.name} » ?`, () => {
 
     this.archivingId.set(schoolClass.id);
-    this.actionError.set(null);
     this.successMessage.set(null);
     this.academicYearService.archiveClass(this.establishmentId(), schoolClass.id).subscribe({
       next: () => {
@@ -238,9 +230,12 @@ export class SchoolClassManagerComponent implements OnInit {
         if (this.expandedId() === schoolClass.id) this.expandedId.set(null);
         this.successMessage.set(`La classe « ${schoolClass.name} » a été archivée.`);
         this.load();
+        this.loadSeries();
       },
       error: (error: unknown) => {
-        this.actionError.set(this.errorMessage(error));
+        this.toast.error(error instanceof HttpErrorResponse && error.status === 409
+          ? `La classe « ${schoolClass.name} » ne peut pas être archivée : elle a encore des inscriptions actives, des salles actives ou des cours dans l’emploi du temps d’une année non terminée. Retirez-les d’abord.`
+          : this.errorMessage(error));
         this.archivingId.set(null);
       }
     });
@@ -249,6 +244,8 @@ export class SchoolClassManagerComponent implements OnInit {
   }
 
   private errorMessage(error: unknown): string {
+    const subscription = subscriptionError(error);
+    if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
       if (error.status === 400) return 'Vérifiez le code, le nom et la série de la classe.';
       if (error.status === 403) return 'Votre compte ne dispose pas de l’autorisation nécessaire pour cette opération.';

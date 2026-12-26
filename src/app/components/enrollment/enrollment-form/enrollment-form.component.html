@@ -1,12 +1,14 @@
 <section class="section-body" aria-label="Nouvelle inscription">
-  @if (!embedded()) {
-  <ol class="mb-5 grid gap-2 text-sm sm:grid-cols-3" aria-label="Étapes de l’inscription"><li [class.font-bold]="step() === 1" [class.text-green-900]="step() === 1" [attr.aria-current]="step() === 1 ? 'step' : null">1. Élève et affectation</li><li [class.font-bold]="step() === 2" [class.text-green-900]="step() === 2" [attr.aria-current]="step() === 2 ? 'step' : null">2. Règlement des frais</li><li [class.font-bold]="step() === 3" [class.text-green-900]="step() === 3" [attr.aria-current]="step() === 3 ? 'step' : null">3. Vérification</li></ol>
-  }
+  <ol class="mb-5 grid gap-2 sm:grid-cols-3" [attr.aria-label]="embedded() ? 'Étapes de la classe et de l’encaissement' : 'Étapes de l’inscription'">
+    @for (label of stepLabels; track label; let index = $index) {
+      <li class="border-t-2 pt-2 text-sm" [class]="step() === index + 1 ? 'border-brand-500 font-semibold text-brand-700' : step() > index + 1 ? 'border-brand-200 text-ink-3' : 'border-line text-ink-4'" [attr.aria-current]="step() === index + 1 ? 'step' : null">{{ index + 1 }}/3 · {{ label }}</li>
+    }
+  </ol>
   @if (error()) { <div class="form-error mb-4" role="alert"><p>{{ error() }}</p>@if (unpaidFeeIds().length) { <button class="state-retry" type="button" (click)="prepare(true, true)" [disabled]="loading()">Actualiser les frais applicables</button> }</div> }
   @if (step() === 1) {
     <form *appPermission="'can_enrollment_create'" class="grid gap-4 sm:grid-cols-2" (ngSubmit)="prepare()">
       @if (embedded()) {
-        <p class="rounded-lg border border-success-line bg-success-soft px-4 py-3 text-sm text-success sm:col-span-2">Dossier de {{ studentName() }}</p>
+        <p class="rounded-lg border border-success-line bg-success-soft px-4 py-3 text-sm text-success sm:col-span-2">Dossier : {{ studentName() }}</p>
       } @else {
       <label class="form-field"><span class="form-label is-required">Élève</span><select class="form-control" name="enrollmentStudentId" [(ngModel)]="studentId" (ngModelChange)="selectionChanged()" required [disabled]="loading()"><option value="" disabled>Choisir un élève</option>@for (student of students(); track student.id) { <option [value]="student.id" [disabled]="hasEnrollment(student.id)">{{ student.firstName }} {{ student.lastName }}{{ hasEnrollment(student.id) ? ' · déjà inscrit' : '' }}</option> }</select></label>
       }
@@ -27,10 +29,10 @@
     }
     <form *appPermission="'can_enrollment_create'" class="grid gap-4" (ngSubmit)="review()">
       @for (line of lines(); track line.fee.id) {
-        <fieldset class="grid min-w-0 gap-3 rounded-lg border border-line p-4 sm:grid-cols-3"><legend class="px-1 text-sm font-semibold">{{ line.fee.name }}</legend><p class="text-sm sm:col-span-3">À régler : {{ line.balance | currency:line.fee.currency:'code' }}</p>
+        <fieldset class="grid min-w-0 gap-3 rounded-lg border border-line p-4 sm:grid-cols-3"><legend class="px-1 text-sm font-semibold">{{ line.fee.name }}</legend><p class="text-sm sm:col-span-3">À régler : {{ line.balance | money: line.fee.currency }}</p>
           @if (unpaidFeeIds().includes(line.fee.id)) { <p class="form-error sm:col-span-3">Ce frais fait partie des règlements à corriger.</p> }
           @if (line.balance > 0) {
-            <label class="form-field">Versement ({{ line.fee.currency }})<input class="form-control" [name]="'amount-' + line.fee.id" type="number" min="0" [max]="line.balance" step="0.01" [(ngModel)]="line.amount" [disabled]="!canPay()"></label>
+            <label class="form-field">Versement ({{ line.fee.currency | currencyLabel }})<input class="form-control" [name]="'amount-' + line.fee.id" type="number" min="0" [max]="line.balance" step="0.01" [(ngModel)]="line.amount" [disabled]="!canPay()"></label>
             <label class="form-field">Moyen de paiement<select class="form-control" [name]="'method-' + line.fee.id" [(ngModel)]="line.method" [disabled]="!canPay()"><option value="" disabled>Choisir un moyen</option>@for (method of methods(); track method.code) { <option [value]="method.code">{{ method.name }}</option> }</select></label>
             <app-other-payment-description [method]="line.method" [(description)]="line.description" [disabled]="!canPay()" />
             <label class="form-field">Référence (facultative)<input class="form-control" [name]="'reference-' + line.fee.id" [(ngModel)]="line.reference" maxlength="120" [disabled]="!canPay()"></label>
@@ -38,7 +40,7 @@
         </fieldset>
       } @empty { <p class="state-empty">Aucun frais applicable. L’inscription ne nécessite aucun paiement.</p> }
       @if (hasLegacyFees()) {
-        <label class="flex items-start gap-3 text-sm"><input class="mt-1 size-4 accent-brand-500" name="acceptAdvance" type="checkbox" [(ngModel)]="acceptAdvance"><span>J’accepte une avance et le suivi du solde restant.</span></label>
+        <label class="flex items-start gap-3 text-sm"><input class="mt-0.5" name="acceptAdvance" type="checkbox" [(ngModel)]="acceptAdvance"><span>J’accepte une avance et le suivi du solde restant.</span></label>
       }
       @if (!canPay() && lines().length) { <p class="form-hint">Pour encaisser un règlement, votre compte doit disposer de la permission d’enregistrer les paiements.</p> }
       @if (!embedded()) { <div class="form-actions"><button class="btn btn-secondary" type="button" (click)="back()">Retour à l’affectation</button><button class="btn btn-primary" [disabled]="loading()">Vérifier l’inscription</button></div> }
@@ -46,8 +48,12 @@
   }
   @if (step() === 3) {
     <h3 class="section-title">Vérifier l’inscription et les paiements</h3><dl class="my-4 grid gap-3 text-sm sm:grid-cols-3"><div><dt>Élève</dt><dd>{{ studentName() }}</dd></div><div><dt>Classe</dt><dd>{{ className() }}</dd></div><div><dt>Salle</dt><dd>{{ roomName() }}</dd></div></dl>
+    @if (feesHidden()) {
+      <p class="rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" role="status">Votre compte ne permet pas de consulter les frais. Si cette inscription exige un règlement, elle sera refusée et devra être finalisée par une personne habilitée à encaisser.</p>
+    } @else {
     <p class="text-sm">{{ canChoosePlans() && financeState().preview ? 'Règlement et échéancier vérifiés.' : acceptAdvance ? 'Avance explicitement acceptée.' : 'Règlement intégral des soldes applicables.' }}</p>
-    <ul class="my-4 space-y-2 text-sm">@for (line of lines(); track line.fee.id) { <li>{{ line.fee.name }} : {{ (line.amount || 0) | currency:line.fee.currency:'code' }} versés · Reste {{ (line.balance - (line.amount || 0)) | currency:line.fee.currency:'code' }}@if (line.amount && line.amount > 0) { <span class="block">{{ methodName(line.method) }} @if (line.method === 'OTHER') { · {{ line.description }} } · {{ line.reference || 'Sans référence' }}</span> }</li> } @empty { <li>Aucun frais applicable.</li> }</ul>
+    <ul class="my-4 space-y-2 text-sm">@for (line of lines(); track line.fee.id) { <li>{{ line.fee.name }} : {{ (line.amount || 0) | money: line.fee.currency }} versés · Reste {{ (line.balance - (line.amount || 0)) | money: line.fee.currency }}@if (line.amount && line.amount > 0) { <span class="block">{{ methodName(line.method) }} @if (line.method === 'OTHER') { · {{ line.description }} } · {{ line.reference || 'Sans référence' }}</span> }</li> } @empty { <li>Aucun frais applicable.</li> }</ul>
+    }
     @if (!embedded()) { <p class="form-hint">La confirmation enregistre l’inscription et ses paiements ensemble. Un refus annule l’ensemble de cette tentative.</p> }
       @if (!embedded()) { <div class="form-actions mt-4"><button class="btn btn-secondary" type="button" (click)="back()" [disabled]="saving()">Modifier le règlement</button><button class="btn btn-primary" type="button" (click)="confirm()" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Confirmer l’inscription et les paiements' }}</button></div> }
   }

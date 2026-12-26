@@ -129,4 +129,10 @@ export interface InstallmentFilter {
 export interface ReminderSettings { readonly establishmentId?: string; readonly enabled: boolean; readonly daysBefore: number; readonly repeatDays: number; readonly zoneId: string }
 export interface PaymentNotification { readonly id: string; readonly studentId: string; readonly kind: 'DUE_SOON' | 'OVERDUE'; readonly message: string; readonly createdAt: string }
 export const PAYMENT_MODE_LABELS: Record<PaymentMode, string> = { FULL: 'Paiement intégral', INSTALLMENTS: 'Paiement en tranches', DEFERRED: 'Paiement différé', PERIODIC: 'Paiement périodique' };
+/** Décisions tracées sur un échéancier. */
+export const FINANCIAL_EVENT_LABELS: Readonly<Record<string, string | undefined>> = {
+  INITIALIZED: 'Échéancier créé', REOPENED: 'Échéancier rouvert par une nouvelle inscription', PLAN_CHANGED: 'Modèle de paiement choisi à l’encaissement', DEFER: 'Échéance reportée', RESCHEDULE: 'Solde rééchelonné',
+  DISCOUNT: 'Réduction accordée', WAIVE: 'Solde exonéré', CANCEL: 'Solde annulé', PARTIAL_PAYMENT_DEROGATION: 'Versement partiel accepté par dérogation',
+  REFUND: 'Paiement remboursé', VOID: 'Paiement annulé'
+};
 export const INSTALLMENT_STATUS_LABELS: Record<InstallmentStatus, string> = { PENDING: 'En attente', PARTIALLY_PAID: 'Partiellement réglée', PAID: 'Réglée', CANCELLED: 'Annulée', WAIVED: 'Exonérée' };

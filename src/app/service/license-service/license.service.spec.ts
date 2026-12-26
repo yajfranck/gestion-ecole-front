@@ -16,10 +16,21 @@ describe('LicenseService', () => {
   afterEach(() => http.verify());
 
   it('consulte licences et catalogue sans offre codée en dur', () => {
-    service.list('school').subscribe();
-    http.expectOne(`${environment.apiUrl}/establishments/school/license`).flush([]);
-    service.offers().subscribe();
-    http.expectOne(`${environment.apiUrl}/admin/license-offers`).flush([]);
+    const received: unknown[] = [];
+    service.list('school').subscribe(items => received.push(items));
+    http.expectOne(`${environment.apiUrl}/establishments/school/license`).flush([{ id: 1 }]);
+    service.offers().subscribe(items => received.push(items));
+    http.expectOne(`${environment.apiUrl}/admin/license-offers`).flush([{ id: 'offer' }]);
+    expect(received).toEqual([[{ id: 1 }], [{ id: 'offer' }]]);
+  });
+
+  it('crée une offre dans le catalogue plateforme', () => {
+    const body = { code: 'ECO', name: 'Essentiel', features: ['SCHOOL_MANAGEMENT' as const] };
+    service.createOffer(body).subscribe(offer => expect(offer.id).toBe('offer'));
+    const request = http.expectOne(`${environment.apiUrl}/admin/license-offers`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(body);
+    request.flush({ id: 'offer', ...body });
   });
 
   it('attribue une offre et utilise les transitions documentées', () => {

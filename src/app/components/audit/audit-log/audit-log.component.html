@@ -1,0 +1,59 @@
+<section class="section" aria-labelledby="audit-title" [attr.aria-busy]="loading()">
+  <header class="section-header">
+    <div>
+      <h2 id="audit-title" class="page-heading">{{ global ? 'Journal de la plateforme' : 'Journal d’activité' }}</h2>
+      <p class="section-hint">Qui a fait quoi, et quand. Le journal ne contient ni les données saisies ni les montants, et ne peut pas être modifié. @if (timeZone(); as zone) { Dates et heures : fuseau {{ zone }}. }</p>
+    </div>
+    @if (allowed()) { <button class="state-retry" type="button" [disabled]="loading()" (click)="reload()">Actualiser</button> }
+  </header>
+  @if (!allowed()) {
+    <p class="state-empty">La consultation du journal n’est pas autorisée pour votre compte.</p>
+  } @else {
+    <form class="grid gap-3 border-b border-line-soft px-5 py-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-3 xl:grid-cols-4" role="search" aria-label="Filtrer le journal" (ngSubmit)="apply()">
+      <label class="form-field"><span class="form-label">Du</span><input class="form-control" type="date" name="auditFrom" [(ngModel)]="draft.from" [max]="draft.to"></label>
+      <label class="form-field"><span class="form-label">Au</span><input class="form-control" type="date" name="auditTo" [(ngModel)]="draft.to" [min]="draft.from"></label>
+      @if (global && establishments().length) {
+        <label class="form-field"><span class="form-label">Établissement</span><select class="form-control" name="auditEstablishment" [(ngModel)]="draft.establishmentId"><option value="">Tous</option>@for (item of establishments(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }</select></label>
+      }
+      <label class="form-field"><span class="form-label">Compte</span><input class="form-control" type="search" name="auditActor" autocomplete="off" maxlength="254" placeholder="E-mail, même partiel" [(ngModel)]="draft.actor"></label>
+      <label class="form-field"><span class="form-label">Opération</span><select class="form-control" name="auditAction" [(ngModel)]="draft.action"><option value="">Toutes</option>@for (option of actions; track option.code) { <option [value]="option.code">{{ option.label }}</option> }</select></label>
+      <label class="form-field"><span class="form-label">Résultat</span><select class="form-control" name="auditOutcome" [(ngModel)]="draft.outcome"><option value="">Tous</option>@for (option of outcomes; track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }</select></label>
+      <div class="flex flex-wrap items-end gap-3"><button class="btn btn-secondary" type="submit" [disabled]="loading()">Filtrer</button>@if (filtered()) { <button class="btn btn-quiet" type="button" (click)="clear()">Effacer les filtres</button> }</div>
+      @if (dateError()) { <p class="form-error sm:col-span-full" role="alert">{{ dateError() }}</p> }
+    </form>
+    @if (error()) {
+      <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="reload()">Réessayer</button></div>
+    } @else if (result(); as page) {
+      @if (page.content.length) {
+        <div class="table-wrap" role="region" aria-labelledby="audit-title" tabindex="0">
+          <table class="w-full min-w-[44rem] text-left text-sm">
+            <caption class="sr-only">Opérations, de la plus récente à la plus ancienne</caption>
+            <thead class="table-head"><tr>
+              <th scope="col" class="px-5 py-3 font-semibold sm:pl-6">Date</th><th scope="col" class="px-4 py-3 font-semibold">Opération</th>
+              @if (global) { <th scope="col" class="px-4 py-3 font-semibold">Établissement</th> }
+              <th scope="col" class="px-4 py-3 font-semibold">Compte</th><th scope="col" class="px-4 py-3 font-semibold">Résultat</th>
+            </tr></thead>
+            <tbody class="divide-y divide-line-soft">
+              @for (event of page.content; track event.id) {
+                <tr class="align-top hover:bg-subtle">
+                  <td class="whitespace-nowrap px-5 py-3 text-ink-3 sm:pl-6">{{ date(event.occurredAt) }}</td>
+                  <td class="px-4 py-3 text-ink">{{ label(event.action) }}
+                    <details class="text-xs text-ink-4"><summary class="flex min-h-11 w-fit cursor-pointer items-center">Détail technique</summary>
+                      <p class="[overflow-wrap:anywhere] pb-2 font-mono">{{ event.method }} {{ event.route }} · {{ event.status }}@if (event.resourceId) { <span class="block">Élément {{ event.resourceId }}</span> }<span class="block">Requête {{ event.requestId }}</span></p>
+                    </details>
+                  </td>
+                  @if (global) { <td class="px-4 py-3 text-ink-3">{{ event.establishmentName || '—' }}</td> }
+                  <td class="px-4 py-3 text-ink-3 [overflow-wrap:anywhere]">{{ event.actor || 'Non identifié' }}</td>
+                  <td class="px-4 py-3"><span class="inline-flex whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold" [class]="tone(event.outcome)">{{ outcomeLabel(event.outcome) }}</span></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pagination [page]="page" noun="opérations" [disabled]="loading()" (pageChange)="load($event)" />
+      } @else if (filtered()) {
+        <div class="state-empty"><p>Aucune opération ne correspond à ces filtres.</p><button class="state-retry" type="button" (click)="clear()">Effacer les filtres</button></div>
+      } @else { <p class="state-empty">Aucune opération enregistrée pour le moment.</p> }
+    } @else { <p class="state-loading" role="status">Chargement du journal…</p> }
+  }
+</section>

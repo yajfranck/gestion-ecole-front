@@ -1,3 +1,5 @@
+import { serverPages } from '../../../shared/pagination/server-pages';
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { ToastService } from '../../../service/toast-service/toast.service';
@@ -6,22 +8,25 @@ import { FormModalComponent } from '../../../shared/form-modal/form-modal.compon
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DialogComponent } from '../../../shared/dialog/dialog.component';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Employee } from '../../../models/employee/employee.model';
+import { Observable } from 'rxjs';
+import { employeeConflict } from '../../../shared/employee-conflict';
+import { Employee, EmployeeInvitationResponse } from '../../../models/employee/employee.model';
 import { EmployeeRole } from '../../../models/role/role.model';
 import { EmployeePosition } from '../../../models/position/position.model';
 import { EmployeeRoleService } from '../../../service/employee-role-service/employee-role.service';
 import { EmployeeService } from '../../../service/employee-service/employee.service';
 import { PositionService } from '../../../service/position-service/position.service';
 import { EmployeeFormComponent } from '../employee-form/employee-form.component';
+import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
   selector: 'app-employee-list',
-  imports: [TableActionDirective, TableActionsComponent, FormModalComponent, DialogComponent, PermissionDirective, FormsModule, EmployeeFormComponent, RouterLink],
+  imports: [PaginationComponent, TableActionDirective, TableActionsComponent, FormModalComponent, DialogComponent, PermissionDirective, FormsModule, EmployeeFormComponent, RouterLink],
   templateUrl: './employee-list.component.html',
   styleUrl: './employee-list.component.css'
 })
@@ -30,7 +35,6 @@ export class EmployeeListComponent implements OnInit {
 
   constructor() {
     this.toast.connect(this.successMessage, 'success');
-    this.toast.connect(this.actionError, 'error');
   }
 
   private readonly confirmation = inject(ConfirmationDialogService);
@@ -45,13 +49,12 @@ export class EmployeeListComponent implements OnInit {
   protected readonly invitationOpen = signal(false);
   protected readonly isInviting = signal(false);
   protected invitationTrigger: HTMLElement | null = null;
-  protected readonly employees = signal<Employee[]>([]);
   protected readonly positions = signal<EmployeePosition[]>([]);
-  protected readonly isLoading = signal(true);
   protected readonly isLoadingPositions = signal(true);
   protected readonly isSaving = signal(false);
   protected readonly isDeactivating = signal(false);
-  protected readonly employeeError = signal<string | null>(null);
+  /** Membre dont l'invitation ou la réactivation est en cours. */
+  protected readonly pendingActionId = signal<string | null>(null);
   protected readonly positionError = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);
@@ -60,7 +63,19 @@ export class EmployeeListComponent implements OnInit {
   protected editTrigger: HTMLElement | null = null;
   protected readonly editingRolesId = signal<string | null>(null);
 
-  protected searchTerm = '';
+  protected readonly searchTerm = signal('');
+  /** Recherche et pagination côté serveur : seule la page affichée est chargée. */
+  protected readonly pages = serverPages({
+    scope: () => this.establishmentId() && this.access.hasPermission('can_employee_read', this.establishmentId()) ? this.establishmentId() : null,
+    filters: () => ({ search: this.searchTerm().trim() }),
+    load: ({ search }, page) => this.employeeService.searchEmployees(this.establishmentId(), search, page)
+  });
+  protected readonly employees = this.pages.rows;
+  protected readonly employeeError = computed(() => {
+    if (this.missingSchool()) return 'Établissement introuvable.';
+    return this.pages.error() ? this.errorFor(this.pages.error()) : null;
+  });
+  private readonly missingSchool = signal(false);
   protected directRoleCodes: EmployeeRole[] = ['STAFF'];
 
   ngOnInit(): void {
@@ -72,38 +87,22 @@ export class EmployeeListComponent implements OnInit {
       this.isUpdatingEmployee.set(false);
       const establishmentId = params.get('establishmentId');
       if (!establishmentId) {
-        this.employeeError.set('Établissement introuvable.');
-        this.isLoading.set(false);
+        this.missingSchool.set(true);
         this.isLoadingPositions.set(false);
         return;
       }
+      this.missingSchool.set(false);
+      this.searchTerm.set('');
       this.establishmentId.set(establishmentId);
-      this.loadEmployees();
       this.loadPositions();
     });
-  }
-
-  protected filteredEmployees(): Employee[] {
-    const query = this.searchTerm.trim().toLocaleLowerCase('fr');
-    return this.employees()
-      .filter((employee) => employee.establishmentId === this.establishmentId())
-      .filter((employee) => !query || [employee.firstName, employee.lastName, employee.employeeNumber, employee.email]
-        .some((value) => value.toLocaleLowerCase('fr').includes(query)));
   }
 
   protected activePositions(): EmployeePosition[] {
     return this.positions().filter((position) => position.enabled);
   }
 
-  protected loadEmployees(): void {
-    if (!this.access.hasPermission('can_employee_read', this.establishmentId())) { this.isLoading.set(false); return; }
-    this.isLoading.set(true);
-    this.employeeError.set(null);
-    this.employeeService.getEmployees(this.establishmentId()).subscribe({
-      next: (employees) => { this.employees.set(employees); this.isLoading.set(false); },
-      error: (error: unknown) => { this.employeeError.set(this.errorFor(error)); this.isLoading.set(false); }
-    });
-  }
+  protected loadEmployees(): void { this.pages.reload(); }
 
   protected loadPositions(): void {
     if (!this.access.hasPermission('can_position_read', this.establishmentId())) { this.isLoadingPositions.set(false); return; }
@@ -129,9 +128,9 @@ export class EmployeeListComponent implements OnInit {
     if (!this.isInviting()) this.invitationOpen.set(false);
   }
 
-  protected onInvited(email: string): void {
+  protected onInvited({ email, status }: { email: string; status: EmployeeInvitationResponse['status'] }): void {
     this.invitationOpen.set(false);
-    this.successMessage.set(`Invitation envoyée à ${email}.`);
+    this.successMessage.set(this.invitationMessage(email, status));
     this.loadEmployees();
   }
 
@@ -195,20 +194,52 @@ export class EmployeeListComponent implements OnInit {
     if (!this.access.hasPermission('can_employee_delete', this.establishmentId())) return;
     if (this.isDeactivating()) return;
     this.isDeactivating.set(true);
-    this.actionError.set(null);
     this.employeeService.deactivateEmployee(this.establishmentId(), employee.id).subscribe({
       next: () => {
             this.isDeactivating.set(false);
         this.successMessage.set(`${employee.firstName} ${employee.lastName} a été désactivé.`);
         this.loadEmployees();
       },
-      error: (error: unknown) => { this.actionError.set(this.errorFor(error)); this.isDeactivating.set(false); }
+      error: (error: unknown) => { this.toast.error(this.errorFor(error)); this.isDeactivating.set(false); }
     });
+  }
+
+  protected confirmInvitation(employee: Employee): void {
+    if (!this.access.hasPermission('can_employee_create', this.establishmentId()) || this.pendingActionId()) return;
+    this.confirmation.confirm(`Renvoyer une invitation à ${employee.email} ? Le lien envoyé précédemment ne fonctionnera plus.`, () =>
+      this.runAction(employee, this.employeeService.resendInvitation(this.establishmentId(), employee.id),
+        (result) => this.invitationMessage(employee.email, result.status)), 'Renvoyer l’invitation');
+  }
+
+  protected confirmReactivation(employee: Employee): void {
+    if (!this.access.hasPermission('can_employee_delete', this.establishmentId()) || this.pendingActionId()) return;
+    const name = `${employee.firstName} ${employee.lastName}`;
+    this.confirmation.confirm(`Réactiver ${name} ? Son accès sera rétabli. Sans compte existant, une nouvelle invitation lui sera envoyée.`, () =>
+      this.runAction(employee, this.employeeService.reactivateEmployee(this.establishmentId(), employee.id),
+        (result) => result.loginEnabled ? `${name} a été réactivé.` : `${name} a été réactivé. Une invitation a été envoyée à ${result.email}.`),
+      'Réactiver un membre du personnel');
+  }
+
+  private runAction<T>(employee: Employee, request: Observable<T>, message: (result: T) => string): void {
+    if (this.pendingActionId()) return;
+    this.pendingActionId.set(employee.id);
+    this.successMessage.set(null);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (result) => { this.pendingActionId.set(null); this.successMessage.set(message(result)); this.loadEmployees(); },
+      error: (error: unknown) => { this.pendingActionId.set(null); this.toast.error(this.errorFor(error)); }
+    });
+  }
+
+  private invitationMessage(email: string, status: EmployeeInvitationResponse['status']): string {
+    return status === 'ACCESS_ALREADY_ACTIVE'
+      ? `Un compte existe déjà pour ${email} : l’accès est actif, aucune invitation n’a été envoyée.`
+      : `Invitation envoyée à ${email}.`;
   }
 
   protected cancel(): void {
     this.closeEmployeeEdit();
     this.editingRolesId.set(null);
+    this.actionError.set(null);
   }
 
   protected roleLabel(role: EmployeeRole): string {
@@ -216,10 +247,12 @@ export class EmployeeListComponent implements OnInit {
   }
 
   private errorFor(error: unknown): string {
+    const subscription = subscriptionError(error);
+    if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
       if (error.status === 403) return 'Votre compte ne dispose pas de l’autorisation nécessaire.';
       if (error.status === 404) return 'La fiche ou le poste est introuvable ou inaccessible.';
-      if (error.status === 409) return 'Un membre du personnel possède déjà cet e-mail ou ce matricule.';
+      if (error.status === 409) return employeeConflict(error);
       if (error.status === 503) return 'Le service de courriel est indisponible, l’invitation n’a pas été envoyée.';
       if (error.status === 0) return 'Le serveur est inaccessible. Vérifiez la connexion puis réessayez.';
     }

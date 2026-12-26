@@ -3,22 +3,22 @@ import { paymentDescriptionError } from '../../../shared/payment-description';
 import { EnrollmentPaymentOptionsComponent, type EnrollmentFinanceState } from '../enrollment-payment-options/enrollment-payment-options.component';
 import type { EnrollmentFinancialSelection } from '../../../models/payment-schedule/payment-schedule.model';
 import { EnrollmentSelectionDraft } from '../../../models/enrollment/enrollment-draft.model';
-import { ToastService } from '../../../service/toast-service/toast.service';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyLabelPipe, MoneyPipe } from '../../../shared/money/money.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, effect, inject, HostListener, input, OnDestroy, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { finalize, forkJoin, of, switchMap } from 'rxjs';
 import { Classroom } from '../../../models/classroom/classroom.model';
-import { Enrollment, EnrollmentCreation, EnrollmentPaymentRequest } from '../../../models/enrollment/enrollment.model';
+import { Enrollment, EnrollmentCreation, EnrollmentPaymentRequest, isActiveEnrollment } from '../../../models/enrollment/enrollment.model';
 import { SchoolClass } from '../../../models/school-class/school-class.model';
 import { Student } from '../../../models/student/student.model';
 import { TuitionFee, TuitionPaymentMethod } from '../../../models/tuition/tuition.model';
 import { ClassroomService } from '../../../service/classroom-service/classroom.service';
 import { EnrollmentService } from '../../../service/enrollment-service/enrollment.service';
 import { TuitionService } from '../../../service/tuition-service/tuition.service';
+import { CampusAccessService } from '../../../core/campus-access.service';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { PendingChangesService } from '../../../shared/pending-changes.service';
 import { paymentOrderError } from '../../../shared/payment-order-error';
@@ -28,8 +28,9 @@ import { EnrollmentContextService } from '../../../service/enrollment-context-se
 
 interface FeeLine { fee: TuitionFee; balance: number; previouslyPaid: number; amount: number | null; method: string; reference: string; description: string; minimum?: number; configured?: boolean }
 
-@Component({ selector: 'app-enrollment-form', imports: [OtherPaymentDescriptionComponent, PermissionDirective, FormsModule, CurrencyPipe, EnrollmentPaymentOptionsComponent], templateUrl: './enrollment-form.component.html', styleUrl: './enrollment-form.component.css' })
+@Component({ selector: 'app-enrollment-form', imports: [OtherPaymentDescriptionComponent, PermissionDirective, FormsModule, CurrencyLabelPipe, MoneyPipe, EnrollmentPaymentOptionsComponent], templateUrl: './enrollment-form.component.html', styleUrl: './enrollment-form.component.css' })
 export class EnrollmentFormComponent implements OnDestroy {
+  private readonly campusAccess = inject(CampusAccessService);
   readonly busyChange = output<boolean>();
   private readonly reportBusy = effect(() => this.busyChange.emit(this.saving()));
   private readonly pending = inject(PendingChangesService);
@@ -52,6 +53,7 @@ export class EnrollmentFormComponent implements OnDestroy {
   readonly initialClassroomId = input('');
   readonly created = output<EnrollmentCreation>();
   protected readonly step = signal(1);
+  protected readonly stepLabels = ['Affectation', 'Règlement des frais', 'Vérification'];
   readonly isLastStep = computed(() => this.step() === 3);
   protected readonly rooms = signal<Classroom[]>([]);
   protected readonly loadingRooms = signal(false);
@@ -95,7 +97,6 @@ export class EnrollmentFormComponent implements OnDestroy {
   private roomsRevision = 0;
 
   constructor() {
-    inject(ToastService).connect(this.error, 'error');
     effect(() => { const step = this.step(); untracked(() => this.progressChanged.emit(step)); });
     effect(() => {
       const studentId = this.initialStudentId();
@@ -105,7 +106,7 @@ export class EnrollmentFormComponent implements OnDestroy {
       const classes = this.classes();
       const enrollments = this.enrollments();
       untracked(() => {
-        this.studentId = students.some((student) => student.id === studentId && student.enabled) && !enrollments.some((item) => item.studentId === studentId) ? studentId : '';
+        this.studentId = students.some((student) => student.id === studentId && student.enabled) && !enrollments.some((item) => item.studentId === studentId && isActiveEnrollment(item)) ? studentId : '';
         this.schoolClassId = classes.some((item) => item.id === classId && item.enabled) ? classId : '';
         this.selectionChanged(true);
         this.financialSelections.set(selection?.financialSelections ?? []);
@@ -145,7 +146,9 @@ export class EnrollmentFormComponent implements OnDestroy {
   @HostListener('window:beforeunload', ['$event'])
   beforeUnload(event: BeforeUnloadEvent): void { if (this.pending.dirty() || this.pending.saving()) { event.preventDefault(); event.returnValue = ''; } }
 
-  protected hasEnrollment(id: string): boolean { return this.enrollments().some((item) => item.studentId === id); }
+  protected hasEnrollment(id: string): boolean { return this.enrollments().some((item) => item.studentId === id && isActiveEnrollment(item)); }
+  /** Sans ce droit, aucun frais n'est affiché : ne jamais en conclure qu'il n'y en a pas. */
+  protected readonly feesHidden = computed(() => !this.access.hasPermission('can_tuition_read', this.establishmentId()));
   protected canPay(): boolean { return this.access.hasPermission('can_payment_record', this.establishmentId()); }
 
   protected selectionChanged(classChanged = false): void {
@@ -212,7 +215,8 @@ export class EnrollmentFormComponent implements OnDestroy {
         this.methods.set(methods);
         this.lines.set(fees.map((fee) => {
           const charge = charges.find((item) => item.feeId === fee.id && item.studentId === this.studentId && item.establishmentId === this.establishmentId());
-          const balance = Math.max(0, charge?.balance ?? fee.amount);
+          // Une créance fermée par l'annulation de l'inscription est de nouveau due à la réinscription.
+          const balance = Math.max(0, charge?.closedByCancellation ? fee.amount - charge.totalPaid : charge?.balance ?? fee.amount);
           const saved = previous.get(fee.id);
           return { fee, balance, previouslyPaid: charge?.totalPaid ?? 0, amount: balance === 0 ? null : saved ? saved.amount : balance, method: saved?.method ?? methods[0]?.code ?? '', reference: saved?.reference ?? '', description: saved?.description ?? '' };
         }));
@@ -269,26 +273,34 @@ export class EnrollmentFormComponent implements OnDestroy {
     this.saving.set(true); this.pending.saving.set(true); this.error.set(null); this.unpaidFeeIds.set([]);
     this.api.createEnrollment(this.establishmentId(), this.academicYearId(), { studentId: this.studentId, schoolClassId: this.schoolClassId,
       classroomId: this.classroomId, acceptAdvance: this.acceptAdvance, payments: this.payments(), ...(this.financialSelections().length ? {financialSelections:this.financialSelections()} : {}) }).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => { this.saving.set(false); this.pending.saving.set(false); })).subscribe({
-      next: (enrollment) => { this.pending.dirty.set(false); this.pending.saving.set(false); this.saving.set(false); this.studentId = ''; this.schoolClassId = ''; this.classroomId = ''; this.rooms.set([]); this.lines.set([]); this.step.set(1); this.created.emit(enrollment); },
+      next: (enrollment) => { this.pending.dirty.set(false); this.pending.saving.set(false); this.saving.set(false); const created = this.withFeeNames(enrollment); this.studentId = ''; this.schoolClassId = ''; this.classroomId = ''; this.rooms.set([]); this.lines.set([]); this.step.set(1); this.created.emit(created); },
       error: (error: unknown) => {
         this.saving.set(false);
         this.context?.invalidatePayments(this.establishmentId(), this.academicYearId(), this.studentId);
         const blocked = paymentOrderError(error);
         if (blocked) { this.error.set(blocked); this.step.set(2); }
-        else if (error instanceof HttpErrorResponse && error.error?.code === 'ENROLLMENT_PAYMENT_REQUIRED') {
+        else if (this.feesHidden() && error instanceof HttpErrorResponse && error.error?.code === 'ENROLLMENT_PAYMENT_REQUIRED') {
+          this.error.set('Cette inscription exige un règlement et votre compte ne permet pas de consulter les frais. Rien n’a été enregistré : demandez à une personne habilitée à encaisser de la finaliser.');
+        } else if (error instanceof HttpErrorResponse && error.error?.code === 'ENROLLMENT_PAYMENT_REQUIRED') {
           this.unpaidFeeIds.set(Array.isArray(error.error.unpaidFeeIds) ? error.error.unpaidFeeIds.filter((id: unknown): id is string => typeof id === 'string') : []);
           this.step.set(2);
           this.error.set('Le règlement requis n’est pas satisfait. Aucun paiement ni inscription de cette tentative n’a été conservé. Corrigez et renvoyez l’ensemble des versements.');
-        } else this.error.set(error instanceof HttpErrorResponse && error.status === 409
+        } else this.error.set(error instanceof HttpErrorResponse && error.status === 409 && !error.error?.code
           ? 'Inscription déjà existante, salle complète ou conflit de règlement. Vérifiez les capacités, les inscriptions et les montants avant de réessayer.' : apiError(error));
       }
     });
   }
 
+  /** Les reçus renvoyés ne portent que l'identifiant du frais. */
+  private withFeeNames(enrollment: EnrollmentCreation): EnrollmentCreation {
+    const names = new Map(this.lines().map(line => [line.fee.id, line.fee.name]));
+    return { ...enrollment, payments: enrollment.payments.map(payment => names.has(payment.feeId) ? { ...payment, feeName: names.get(payment.feeId) } : payment) };
+  }
+
   protected studentName(): string { const student = this.students().find((item) => item.id === this.studentId); return student ? `${student.firstName} ${student.lastName}` : ''; }
   // Places calculées par le serveur (remainingSeats) : aucun comptage à partir des inscriptions.
   protected roomFull(room: Classroom): boolean { return classroomFull(room); }
-  protected roomLabel(room: Classroom): string { return classroomSeatsLabel(room); }
+  protected roomLabel(room: Classroom): string { return classroomSeatsLabel(room, this.campusAccess.available(room.establishmentId)); }
   protected methodName(code: string): string { return this.methods().find((method) => method.code === code)?.name ?? code; }
   protected className(): string { return this.classes().find((item) => item.id === this.schoolClassId)?.name ?? ''; }
   protected roomName(): string { return this.rooms().find((item) => item.id === this.classroomId)?.name ?? ''; }

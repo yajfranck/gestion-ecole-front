@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { DEFAULT_PAGE_SIZE, Page } from '../../models/page/page.model';
 import { environment } from '../../../environments/environment';
 import { AcademicYear } from '../../models/academic-year/academic-year.model';
 import { CreateSchoolClassRequest, CreateSchoolClassesRequest, SchoolClass, SchoolClassRequest } from '../../models/school-class/school-class.model';
@@ -56,6 +57,22 @@ export class AcademicYearService {
   getClasses(establishmentId: string, academicYearId?: string | null): Observable<SchoolClass[]> {
     const params = academicYearId ? new HttpParams().set('academicYearId', academicYearId) : undefined;
     return this.http.get<SchoolClass[]>(this.classesUrl(establishmentId), { params });
+  }
+
+  getClass(establishmentId: string, schoolClassId: string): Observable<SchoolClass> {
+    return this.http.get<SchoolClass>(`${this.classesUrl(establishmentId)}/${schoolClassId}`);
+  }
+
+  /** Recherche par nom, code ou série, faite et paginée par le serveur, avec les indicateurs de l'année. */
+  searchClasses(establishmentId: string, academicYearId: string, filters: { search: string; series: string }, page = 0): Observable<Page<SchoolClass>> {
+    const search = filters.search.trim();
+    return this.http.get<Page<SchoolClass>>(`${this.classesUrl(establishmentId)}/search`, {
+      params: { academicYearId, page, size: DEFAULT_PAGE_SIZE, ...(search ? { search } : {}), ...(filters.series ? { series: filters.series } : {}) }
+    });
+  }
+
+  getClassSeries(establishmentId: string): Observable<string[]> {
+    return this.http.get<string[]>(`${this.classesUrl(establishmentId)}/series`);
   }
 
   createClass(establishmentId: string, request: CreateSchoolClassRequest): Observable<SchoolClass> {

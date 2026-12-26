@@ -1,0 +1,19 @@
+<section class="page">
+  <header class="page-header">
+    <div><h1 class="page-heading">Messages</h1><p class="page-subtitle">Échangez avec les familles et entre collègues. Utilisez « Actualiser » pour voir les nouveaux messages.</p></div>
+    @if (can('create')) { <button class="btn btn-primary" type="button" aria-haspopup="dialog" (click)="creating.set(true)">Nouvelle conversation</button> }
+  </header>
+  @if (!member()) { <p class="section state-empty">Seuls les employés actifs de cette école peuvent lire et écrire des messages.</p> }
+  @else {
+  <div class="tab-bar" role="group" aria-label="Type d’échange">
+    <button class="tab" type="button" [attr.aria-pressed]="kind() === 'SCHOOL_GUARDIAN'" (click)="selectKind('SCHOOL_GUARDIAN')">Avec les tuteurs</button>
+    <button class="tab" type="button" [attr.aria-pressed]="kind() === 'INTERNAL'" (click)="selectKind('INTERNAL')">Entre collègues</button>
+  </div>
+  @if (establishmentId()) { <app-conversation-board [scope]="scope()" [kind]="kind()" [opened]="created()" [canReply]="can('reply')" [canClose]="can('close')" /> }
+  }
+</section>
+@if (creating()) {
+  <app-dialog title="Nouvelle conversation" size="wide" [busy]="busy()" (dismiss)="creating.set(false)">
+    <app-conversation-form [establishmentId]="establishmentId()" [initialKind]="kind()" (busyChange)="busy.set($event)" (created)="onCreated($event)" (cancelled)="creating.set(false)" />
+  </app-dialog>
+}

@@ -88,7 +88,9 @@ describe('TuitionService', () => {
     applyRequest.flush({ chargesCreated: 1 });
 
     service.getOutstandingCharges('school-1', 'year-1').subscribe();
-    http.expectOne(`${feesUrl}/outstanding`).flush([]);
+    http.expectOne(`${feesUrl}/outstanding?page=0&size=10`).flush({ content: [], totals: [] });
+    service.getOutstandingCharges('school-1', 'year-1', { page: 2, search: ' ada ', dueStatus: 'NOT_OVERDUE', schoolClassId: 'class-1', feeTypeId: 'type-1' }).subscribe();
+    http.expectOne(`${feesUrl}/outstanding?page=2&size=10&search=ada&dueStatus=NOT_OVERDUE&schoolClassId=class-1&feeTypeId=type-1`).flush({ content: [], totals: [] });
   });
 
   it('transmet les classes ciblées et restitue leur sélection persistée', () => {
@@ -134,4 +136,11 @@ describe('TuitionService', () => {
     call.flush(pdf);
   });
 
+  it('transmet le motif d’approbation du report lors de l’application d’un frais', () => {
+    const url = `${apiUrl}/establishments/school-1/school-years/year-1/tuition-fees/fee-1/apply`;
+    service.applyTuitionFee('school-1', 'year-1', 'fee-1').subscribe();
+    const plain = http.expectOne(url); expect(plain.request.body).toEqual({}); plain.flush({ chargesCreated: 0 });
+    service.applyTuitionFee('school-1', 'year-1', 'fee-1', 'Accord').subscribe();
+    const approved = http.expectOne(url); expect(approved.request.body).toEqual({ deferralApprovalReason: 'Accord' }); approved.flush({ chargesCreated: 1 });
+  });
 });

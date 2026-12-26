@@ -1,12 +1,13 @@
 <section class="section" aria-labelledby="students-title">
   <header class="section-header">
-    <div><h2 id="students-title" class="section-title">Élèves</h2><p class="section-hint">Recherchez un dossier et consultez l’identité de l’élève ainsi que ses tuteurs. Les nouveaux dossiers se créent depuis Finances, onglet Encaissement.</p></div>
+    <div><h2 id="students-title" class="page-heading">Élèves</h2><p class="section-hint">Recherchez un dossier et consultez l’identité de l’élève ainsi que ses tuteurs.</p></div>
+    @if (canEnroll()) { <a class="btn btn-primary" [routerLink]="['/establishments', establishmentId(), 'school-years', academicYear(), 'enrollments']">Inscrire un élève</a> }
   </header>
   @if (!access.hasPermission('can_student_read', establishmentId())) {
     <p class="state-empty">La consultation des élèves n’est pas autorisée pour votre compte.</p>
   } @else {
     <div class="border-b border-line-soft px-5 py-4 sm:px-6">
-      <form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_16rem_auto] lg:items-end" role="search" aria-label="Filtrer les élèves" (submit)="$event.preventDefault(); submitSearch()">
+      <form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_13rem_13rem_auto] lg:items-end" role="search" aria-label="Filtrer les élèves" (submit)="$event.preventDefault(); submitSearch()">
         <label class="form-field min-w-0" for="student-search"><span class="form-label">Nom de l’élève</span>
           <input id="student-search" type="search" class="form-control" name="studentSearch" maxlength="100" autocomplete="off" placeholder="Nom, prénom ou numéro d’élève" [ngModel]="searchDraft()" (ngModelChange)="searchDraft.set($event)">
         </label>
@@ -16,11 +17,17 @@
             @for (schoolClass of classes(); track schoolClass.id) { <option [value]="schoolClass.id">{{ schoolClass.name }}</option> }
           </select>
         </label>
-        <div class="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-1">
-          <button type="submit" class="btn btn-primary" [disabled]="isLoading()">
+        <label class="form-field min-w-0" for="student-status-filter"><span class="form-label">Statut</span>
+          <select id="student-status-filter" class="form-control" name="studentStatusFilter" [ngModel]="statusFilter()" (ngModelChange)="onStatusFilter($event)" [disabled]="!!classFilter()">
+            <option value="">Tous sauf archivés</option>
+            @for (option of statusOptions; track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }
+          </select>
+        </label>
+        <div class="flex flex-wrap items-center gap-3 lg:col-span-1">
+          <button type="submit" class="btn btn-secondary" [disabled]="isLoading()">
             <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Rechercher
           </button>
-          @if (hasFilters() || searchDraft()) { <button type="button" class="min-h-11 px-2 text-sm font-semibold text-brand-500 underline underline-offset-4" (click)="clearFilters()">Effacer les filtres</button> }
+          @if (hasFilters() || searchDraft()) { <button type="button" class="btn btn-quiet" (click)="clearFilters()">Effacer les filtres</button> }
         </div>
       </form>
       <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -42,39 +49,42 @@
       <p class="state-loading" aria-live="polite">Chargement des élèves…</p>
     } @else if (loadError()) {
       <div class="state-error" role="alert"><p>{{ loadError() }}</p><button type="button" class="state-retry" (click)="load()">Réessayer</button></div>
-    } @else if (!filteredStudents().length) {
+    } @else if (!students().length) {
       @if (hasFilters()) { <div class="state-empty"><p>Aucun élève ne correspond à ces filtres.</p><button class="state-retry" type="button" (click)="clearFilters()">Effacer les filtres</button></div> }
-      @else { <p class="state-empty">Aucun élève enregistré. Commencez un parcours depuis Finances, onglet Encaissement.</p> }
+      @else {
+        <div class="state-empty"><p>Aucun élève enregistré. @if (!academicYear()) { Ouvrez une année scolaire pour commencer une inscription. }</p>
+          @if (canEnroll()) { <a class="btn btn-secondary mt-4" [routerLink]="['/establishments', establishmentId(), 'school-years', academicYear(), 'enrollments']">Commencer une inscription</a> }
+        </div>
+      }
     } @else {
-      <div class="table-wrap"><table class="w-full min-w-[42rem] text-left text-sm">
+      <div class="table-wrap"><table class="w-full sm:min-w-[42rem] text-left text-sm">
         <caption class="sr-only">Dossiers élèves de l’établissement</caption>
-        <thead class="table-head"><tr>@if (canAssign()) { <th scope="col" class="w-10 py-3 pl-5 sm:pl-6"><span class="sr-only">Sélection</span></th> }<th scope="col" class="px-5 py-3 font-semibold sm:px-6">Numéro d’élève</th><th scope="col" class="px-5 py-3 font-semibold">Identité</th><th scope="col" class="px-5 py-3 font-semibold">Classe</th><th scope="col" class="px-5 py-3 text-right font-semibold sm:px-6">Actions</th></tr></thead>
-        <tbody class="divide-y divide-line-soft">@for (student of filteredStudents(); track student.id) {
-          <tr class="hover:bg-subtle">@if (canAssign()) { <td class="py-4 pl-5 sm:pl-6"><input type="checkbox" [attr.aria-label]="'Sélectionner ' + student.firstName + ' ' + student.lastName" [checked]="selectedIds().has(student.id)" [disabled]="!selectedIds().has(student.id) && selectedIds().size >= maxSelection" (change)="toggleSelection(student.id, $any($event.target).checked)"></td> }<td class="px-5 py-4 font-mono text-xs text-brand-500 sm:px-6">{{ student.studentNumber }}</td><th scope="row" class="px-5 py-4 font-semibold text-ink">{{ student.firstName }} {{ student.lastName }}</th><td class="px-5 py-4 text-ink-3">{{ classNames()[student.id] || '—' }}</td><td class="px-5 py-3 text-right sm:px-6">
-<app-table-actions [label]="'Actions de ' + student.firstName + ' ' + student.lastName"><button type="button" aria-haspopup="dialog" [attr.aria-label]="'Voir le dossier de ' + student.firstName + ' ' + student.lastName" (click)="openProfile(student, $event)" appTableAction="view">Voir le dossier</button><button *appPermission="'can_student_update'; establishment: establishmentId()" type="button" aria-haspopup="dialog" [attr.aria-label]="'Modifier le dossier de ' + student.firstName + ' ' + student.lastName" (click)="startEdit(student, $event)" appTableAction="edit">Modifier</button></app-table-actions>
+        <thead class="table-head"><tr>@if (canAssign()) { <th scope="col" class="w-10 py-3 pl-5 sm:pl-6"><span class="sr-only">Sélection</span></th> }<th scope="col" class="px-5 py-3 font-semibold max-sm:hidden sm:px-6">Numéro d’élève</th><th scope="col" class="px-5 py-3 font-semibold">Identité</th><th scope="col" class="px-5 py-3 font-semibold">Classe</th>@if (!classFilter()) { <th scope="col" class="px-5 py-3 font-semibold max-sm:hidden">Statut</th> }<th scope="col" class="px-5 py-3 text-right font-semibold sm:px-6">Actions</th></tr></thead>
+        <tbody class="divide-y divide-line-soft">@for (student of students(); track student.id) {
+          <tr class="hover:bg-subtle">@if (canAssign()) { <td class="py-4 pl-5 sm:pl-6"><input type="checkbox" [attr.aria-label]="'Sélectionner ' + student.firstName + ' ' + student.lastName" [checked]="selectedIds().has(student.id)" [disabled]="!selectedIds().has(student.id) && (!student.enabled || selectedIds().size >= maxSelection)" (change)="toggleSelection(student.id, $any($event.target).checked)"></td> }<td class="px-5 py-4 font-mono text-[0.8125rem] text-ink-3 max-sm:hidden sm:px-6">{{ student.studentNumber }}</td><th scope="row" class="px-5 py-4 font-semibold text-ink">{{ student.firstName }} {{ student.lastName }}<span class="mt-0.5 block font-mono text-xs font-normal text-ink-4 sm:hidden">{{ student.studentNumber }}</span>@if (!classFilter() && student.status; as status) { <span class="mt-1 block sm:hidden"><app-student-status-badge [status]="status" /></span> }</th><td class="px-5 py-4 text-ink-3">{{ classNames()[student.id] || '—' }}</td>@if (!classFilter()) { <td class="px-5 py-4 max-sm:hidden">@if (student.status; as status) { <app-student-status-badge [status]="status" /> } @else { — }</td> }<td class="px-5 py-3 text-right sm:px-6">
+<app-table-actions [label]="'Actions de ' + student.firstName + ' ' + student.lastName"><button type="button" aria-haspopup="dialog" [attr.aria-label]="'Voir le dossier de ' + student.firstName + ' ' + student.lastName" (click)="openProfile(student, $event)" appTableAction="view">Voir le dossier</button>@if (student.enabled) { <button *appPermission="'can_student_update'; establishment: establishmentId()" type="button" aria-haspopup="dialog" [attr.aria-label]="'Modifier le dossier de ' + student.firstName + ' ' + student.lastName" (click)="startEdit(student, $event)" [disabled]="!!pendingId()" appTableAction="edit">Modifier</button> }<button *appPermission="'can_student_status_update'; establishment: establishmentId()" type="button" aria-haspopup="dialog" [attr.aria-label]="'Changer le statut de ' + student.firstName + ' ' + student.lastName" [disabled]="!!pendingId()" (click)="startStatusChange(student, $event)" appTableAction="move">Changer le statut</button>@if (student.enabled) { <button *appPermission="'can_student_delete'; establishment: establishmentId()" type="button" [attr.aria-label]="'Archiver le dossier de ' + student.firstName + ' ' + student.lastName" [disabled]="!!pendingId()" (click)="archive(student)" appTableAction="archive" actionDanger>Archiver le dossier</button> }</app-table-actions>
 </td></tr>
         }</tbody>
       </table></div>
     }
-    @if (!classFilter() && pageInfo().totalPages > 1) {
-      <nav class="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft px-5 py-4 text-sm sm:px-6" aria-label="Pagination des élèves">
-        <span>Page {{ pageInfo().page + 1 }} sur {{ pageInfo().totalPages }}</span>
-        <div class="flex gap-2">
-          <button type="button" class="btn btn-secondary" [disabled]="pageInfo().first" (click)="load(pageInfo().page - 1)">Précédent</button>
-          <button type="button" class="btn btn-secondary" [disabled]="pageInfo().last" (click)="load(pageInfo().page + 1)">Suivant</button>
-        </div>
-      </nav>
-    }
+    <app-pagination [page]="pageInfo()" [size]="pageSize" noun="élèves" [disabled]="isLoading()" (pageChange)="load($event)" />
   }
 </section>
 @if (selectedStudent(); as student) {
   <app-dialog [title]="student.firstName + ' ' + student.lastName" size="wide" [returnFocusTo]="profileTrigger" (dismiss)="selectedStudent.set(null)">
-    <div class="section-body"><app-student-guardians [establishmentId]="establishmentId()" [studentId]="student.id" [readOnly]="true" /></div>
+    <app-student-status-history [student]="student" />
+    @if (student.enabled) { <div class="section-body"><app-student-guardians [establishmentId]="establishmentId()" [studentId]="student.id" [readOnly]="true" /></div> }
+    @if (student.enabled && canCertify(student)) { <app-enrollment-certificate [establishmentId]="establishmentId()" [academicYearId]="academicYear()" [academicYearName]="academicYearName()" [studentId]="student.id" [studentNumber]="student.studentNumber" /> }
   </app-dialog>
 }
 @if (editedStudent(); as student) {
   <app-dialog [title]="'Modifier ' + student.firstName + ' ' + student.lastName" size="wide" [busy]="editSaving()" [returnFocusTo]="editTrigger" (dismiss)="closeEdit()">
-    <app-student-form [establishmentId]="establishmentId()" [student]="student" (updated)="onStudentUpdated($event)" (busyChange)="editSaving.set($event)" (canceled)="editedStudent.set(null)" />
+    <app-student-form [establishmentId]="establishmentId()" [student]="student" [detailed]="true" (updated)="onStudentUpdated($event)" (busyChange)="editSaving.set($event)" (canceled)="editedStudent.set(null)" />
+  </app-dialog>
+}
+@if (statusStudent(); as student) {
+  <app-dialog [title]="'Changer le statut · ' + student.firstName + ' ' + student.lastName" size="wide" [busy]="statusSaving()" [returnFocusTo]="statusTrigger" (dismiss)="statusStudent.set(null)">
+    <app-student-status-form [student]="student" (busyChange)="statusSaving.set($event)" (updated)="onStatusChanged($event)" (cancelled)="statusStudent.set(null)" />
   </app-dialog>
 }
 @if (assignmentOpen()) {

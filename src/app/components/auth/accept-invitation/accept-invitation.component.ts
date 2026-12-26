@@ -4,11 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EmployeeService } from '../../../service/employee-service/employee.service';
 import { GuardianService } from '../../../service/guardian-service/guardian.service';
+import { PasswordFieldComponent } from '../../../shared/password-field/password-field.component';
+import { AppLogoComponent } from '../../../shared/app-logo/app-logo.component';
 
 @Component({
   selector: 'app-accept-invitation',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [AppLogoComponent, FormsModule, PasswordFieldComponent, RouterLink],
   templateUrl: './accept-invitation.component.html',
   styleUrl: './accept-invitation.component.css'
 })

@@ -1,0 +1,115 @@
+<div class="space-y-5">
+  <section class="section" aria-labelledby="history-title">
+    <div class="section-header">
+      <div>
+        <h3 id="history-title" class="section-title">Dossier d’un élève</h3>
+        <p class="section-hint">Ses paiements, ses reçus et ce qu’il lui reste à régler cette année.</p>
+      </div>
+    </div>
+    <div class="section-body">
+      <app-student-autocomplete class="block max-w-xl" label="Rechercher un élève" [establishmentId]="establishmentId()" [initialStudent]="student()" (selected)="selectStudent($event)" (cleared)="student.set(null)" />
+      @if (!student()) {
+        <p class="mt-4 text-sm text-ink-3">Choisissez un élève pour afficher ses paiements et ce qu’il lui reste à régler.</p>
+      }
+    </div>
+  </section>
+
+  @if (student(); as current) {
+    @if (loading()) {
+      <p class="section state-loading" role="status">Chargement de l’historique…</p>
+    } @else if (error()) {
+      <div class="section state-error" role="alert"><span>{{ error() }}</span><button class="state-retry" type="button" (click)="load()">Réessayer</button></div>
+    } @else if (!charges().length) {
+      <p class="section state-empty">Aucun frais enregistré pour {{ current.firstName }} {{ current.lastName }} cette année.</p>
+    } @else {
+      <section class="section" aria-labelledby="history-student">
+        <div class="section-header">
+          <div>
+            <h4 id="history-student" class="section-title">{{ current.firstName }} {{ current.lastName }}</h4>
+            <p class="section-hint">{{ current.studentNumber }}</p>
+          </div>
+        </div>
+        <div class="divide-y divide-line-soft">
+          @for (total of summaries(); track total.currency) {
+            <div class="section-body">
+              <dl class="grid gap-x-5 gap-y-4 sm:grid-cols-3">
+                <div><dt class="text-sm text-ink-4">Total des frais</dt><dd class="mt-1 font-display text-2xl font-semibold text-ink tabular-nums">{{ total.billed | money: total.currency }}</dd></div>
+                <div><dt class="text-sm text-ink-4">Payé</dt><dd class="mt-1 font-display text-2xl font-semibold text-success tabular-nums">{{ total.paid | money: total.currency }}</dd></div>
+                <div>
+                  <dt class="text-sm text-ink-4">Reste à payer</dt>
+                  <dd class="mt-1 font-display text-2xl font-semibold text-ink tabular-nums">{{ total.balance | money: total.currency }}</dd>
+                  @if (total.overdue > 0) { <dd class="mt-1 text-sm font-medium text-danger">dont {{ total.overdue | money: total.currency }} en retard</dd> }
+                </div>
+              </dl>
+              <div class="mt-5 flex items-center gap-3">
+                <div class="h-2 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden="true"><div class="h-full rounded-full bg-success" [style.width.%]="total.progress"></div></div>
+                <span class="text-sm font-medium text-ink-2 tabular-nums">{{ total.progress }} % réglé</span>
+              </div>
+              @if (total.reversed > 0) {
+                <p class="mt-3 text-sm text-ink-3">{{ total.reversed | money: total.currency }} ont été annulés ou remboursés : ces sommes restent dans la liste des paiements mais ne comptent plus dans « Payé ».</p>
+              }
+            </div>
+          }
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="history-payments">
+        <div class="section-header">
+          <h4 id="history-payments" class="section-title">Paiements</h4>
+          <span class="text-sm text-ink-4">{{ payments().length }} paiement{{ payments().length > 1 ? 's' : '' }}</span>
+        </div>
+        @if (payments().length) {
+          <ul class="divide-y divide-line-soft">
+            @for (payment of paymentPages.rows(); track payment.id) {
+              <li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5 py-3 sm:grid-cols-[7.5rem_minmax(0,1fr)_auto_7.5rem] sm:px-6">
+                <p class="order-3 text-sm text-ink-4 sm:order-none sm:text-ink-2">
+                  <time [attr.datetime]="payment.receivedAt">{{ payment.receivedAt | date: 'd MMM y' }} <span class="text-ink-4 sm:block">{{ payment.receivedAt | date: 'HH:mm' }}</span></time>
+                </p>
+                <div class="min-w-0">
+                  <p class="font-medium text-ink [overflow-wrap:anywhere]">{{ payment.feeName }}</p>
+                  <p class="text-sm text-ink-3 [overflow-wrap:anywhere]">{{ payment.paymentMethodName ?? payment.paymentMethodCode }}@if (payment.reference) { · Réf. {{ payment.reference }}}</p>
+                  @if (payment.description) { <p class="text-sm text-ink-4 [overflow-wrap:anywhere]">{{ payment.description }}</p> }
+                  <p class="text-xs text-ink-4 [overflow-wrap:anywhere]">Reçu {{ payment.receiptNumber }}</p>
+                </div>
+                <div class="self-start text-right sm:self-auto"><p class="font-semibold whitespace-nowrap text-ink tabular-nums">{{ payment.amount | money: payment.currency }}</p><app-reversal-badge [amount]="payment.amount" [reversed]="payment.reversedAmount" [currency]="payment.currency" /></div>
+                @if (canReadReceipt()) {
+                  <button class="btn btn-quiet order-4 justify-self-end sm:order-none" type="button" [disabled]="loadingReceiptId() !== null" [attr.aria-busy]="loadingReceiptId() === payment.id" [attr.aria-label]="'Voir le reçu ' + payment.receiptNumber" (click)="openReceipt(payment)">{{ loadingReceiptId() === payment.id ? 'Ouverture…' : 'Voir le reçu' }}</button>
+                }
+              </li>
+            }
+          </ul>
+          <app-pagination [page]="paymentPages.info()" noun="paiements" (pageChange)="paymentPages.go($event)" />
+        } @else {
+          <p class="state-empty">Aucun paiement enregistré pour cette année.</p>
+        }
+      </section>
+
+      <section class="section" aria-labelledby="history-charges">
+        <div class="section-header">
+          <h4 id="history-charges" class="section-title">Frais de l’année</h4>
+          <span class="text-sm text-ink-4">{{ charges().length }} frais</span>
+        </div>
+        <ul class="divide-y divide-line-soft">
+          @for (charge of charges(); track charge.id) {
+            @let status = chargeStatus(charge);
+            <li class="grid gap-x-6 gap-y-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(14rem,20rem)] sm:items-center sm:px-6">
+              <div class="min-w-0">
+                <p class="flex flex-wrap items-center gap-2"><span class="font-medium text-ink [overflow-wrap:anywhere]">{{ charge.name }}</span><span class="status-badge {{ status.tone }}">{{ status.label }}</span></p>
+                <p class="mt-1 text-sm text-ink-4">{{ charge.amount | money: charge.currency }}@if (charge.closedByCancellation) { · solde annulé avec l’inscription } @else if (charge.balance > 0) { · {{ charge.nextDueDate ? 'prochaine échéance le' : 'à régler avant le' }} {{ charge.nextDueDate ?? charge.dueDate | date: 'd MMM y' }} }</p>
+                @if (charge.overdueBalance) { <p class="mt-1 text-sm font-medium text-danger">{{ charge.overdueBalance | money: charge.currency }} en retard</p> }
+              </div>
+              <div>
+                <div class="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true"><div class="h-full rounded-full bg-success" [style.width.%]="chargeProgress(charge)"></div></div>
+                <p class="mt-2 flex flex-wrap justify-between gap-x-3 text-sm tabular-nums"><span class="text-ink-3">Payé {{ charge.totalPaid | money: charge.currency }}</span><span class="font-medium text-ink-2">Reste {{ charge.balance | money: charge.currency }}</span></p>
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
+</div>
+
+@if (receipt(); as current) {
+  <app-payment-receipt-dialog [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [receipt]="current" (closed)="receipt.set(null)" />
+}

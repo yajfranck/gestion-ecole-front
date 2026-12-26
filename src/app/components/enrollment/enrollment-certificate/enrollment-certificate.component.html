@@ -1,0 +1,47 @@
+@if (canDownload() || canSend()) {
+<section class="section-body space-y-4 border-t border-line-soft" aria-labelledby="certificate-title">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h3 id="certificate-title" class="form-group-title">Certificat de scolarité{{ academicYearName() ? ' ' + academicYearName() : '' }}</h3>
+      <p class="section-hint">Document PDF attestant l’inscription de l’élève pour l’année affichée.</p>
+    </div>
+    @if (available()) {
+    <div class="flex flex-wrap gap-2">
+      @if (canDownload()) { <button class="btn btn-secondary" type="button" [disabled]="!!busy()" (click)="download()">{{ busy() === 'download' ? 'Préparation…' : 'Télécharger le certificat' }}</button> }
+      @if (canSend() && !sending()) { <button class="btn btn-secondary" type="button" [disabled]="!!busy()" (click)="prepare()">Envoyer aux tuteurs</button> }
+    </div>
+    }
+  </div>
+  @if (unavailableMessage(); as message) { <p class="rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" role="status">{{ message }}</p> }
+  @else if (availabilityError()) { <div class="state-error" role="alert"><p>{{ availabilityError() }}</p><button class="state-retry" type="button" (click)="loadAvailability()">Réessayer</button></div> }
+  @else if (!availability()) { <p class="text-sm text-ink-4" role="status">Vérification des frais exigés…</p> }
+  @if (sending() && available()) {
+    <form class="space-y-3 rounded-lg border border-line p-4" (submit)="$event.preventDefault(); send()" [attr.aria-busy]="busy() === 'send'">
+      @if (!canChoose()) {
+        <p class="text-sm text-ink-3">Le certificat sera envoyé à tous les tuteurs liés à l’élève.</p>
+      } @else if (guardiansError()) {
+        <div class="state-error" role="alert"><p>{{ guardiansError() }}</p><button class="state-retry" type="button" (click)="loadGuardians()">Réessayer</button></div>
+      } @else if (guardians(); as list) {
+        @if (list.length) {
+          <fieldset class="m-0 border-0 p-0" [disabled]="!!busy()"><legend class="form-label">Destinataires</legend>
+            @for (guardian of list; track guardian.id) {
+              <label class="flex min-h-11 items-center gap-3 text-sm text-ink-2"><input type="checkbox" [disabled]="!guardian.email" [checked]="recipients().has(guardian.id)" (change)="toggle(guardian.id, $any($event.target).checked)"><span>{{ guardian.firstName }} {{ guardian.lastName }} <span class="block text-xs text-ink-4">{{ guardian.email || 'Aucune adresse e-mail' }}</span></span></label>
+            }
+          </fieldset>
+        } @else { <p class="text-sm text-ink-3">Aucun tuteur n’est lié à cet élève.</p> }
+      } @else { <p class="text-sm text-ink-4" role="status">Chargement des tuteurs…</p> }
+      <div class="form-actions">
+        <button class="btn btn-secondary" type="button" [disabled]="!!busy()" (click)="sending.set(false)">Annuler</button>
+        <button class="btn btn-primary" type="submit" [disabled]="!!busy() || !ready()">{{ busy() === 'send' ? 'Envoi…' : 'Envoyer le certificat' }}</button>
+      </div>
+    </form>
+  }
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+  @if (deliveries(); as items) {
+    <ul class="space-y-2" role="status">
+      @for (item of items; track item.guardianId) { <li [class]="item.status === 'SENT' ? 'form-success' : 'form-error'">{{ guardianName(item.guardianId) }} : {{ statusLabels[item.status] }}</li> }
+      @empty { <li class="form-hint">Aucun envoi effectué.</li> }
+    </ul>
+  }
+</section>
+}

@@ -1,28 +1,40 @@
+import { DEFAULT_PAGE_SIZE } from '../../../models/page/page.model';
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { Component, computed, DestroyRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { EnrollmentCertificateComponent } from '../../enrollment/enrollment-certificate/enrollment-certificate.component';
+import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
+import { ToastService } from '../../../service/toast-service/toast.service';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { combineLatest, forkJoin, of, Subscription } from 'rxjs';
+import { FEATURE_PERMISSIONS } from '../../../core/feature-permissions';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import type { Enrollment } from '../../../models/enrollment/enrollment.model';
 import type { SchoolClass } from '../../../models/school-class/school-class.model';
 import { Student } from '../../../models/student/student.model';
+import { STUDENT_STATUS_LABELS, StudentStatus } from '../../../models/student/student-status.model';
 import { AcademicYearService } from '../../../service/academic-year-service/academic-year.service';
 import { EnrollmentService } from '../../../service/enrollment-service/enrollment.service';
 import { StudentService } from '../../../service/student-service/student.service';
 import { apiError } from '../../../shared/api-error';
+import { studentStatusError } from '../../../shared/student-status-error';
 import { DialogComponent } from '../../../shared/dialog/dialog.component';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
 import { StudentFormComponent } from '../student-form/student-form.component';
+import { StudentStatusBadgeComponent } from '../student-status-badge/student-status-badge.component';
+import { StudentStatusFormComponent } from '../student-status-form/student-status-form.component';
+import { StudentStatusHistoryComponent } from '../student-status-history/student-status-history.component';
 import { StudentGuardiansComponent } from '../student-guardians/student-guardians.component';
 import { ClassroomAssignmentComponent } from '../../enrollment/classroom-assignment/classroom-assignment.component';
 
+
 @Component({
   selector: 'app-student-list',
-  imports: [PermissionDirective, TableActionDirective, TableActionsComponent, FormsModule, DialogComponent, StudentFormComponent, StudentGuardiansComponent, ClassroomAssignmentComponent],
+  imports: [PaginationComponent, RouterLink, PermissionDirective, TableActionDirective, TableActionsComponent, FormsModule, DialogComponent, StudentFormComponent, StudentGuardiansComponent, StudentStatusBadgeComponent, StudentStatusFormComponent, StudentStatusHistoryComponent, ClassroomAssignmentComponent, EnrollmentCertificateComponent],
   templateUrl: './student-list.component.html',
   styleUrl: './student-list.component.css'
 })
@@ -34,6 +46,8 @@ export class StudentListComponent {
   private readonly enrollmentService = inject(EnrollmentService);
   private readonly workspaceContext = inject(WorkspaceContextService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly confirmation = inject(ConfirmationDialogService);
+  private readonly toast = inject(ToastService);
   private request?: Subscription;
   private revision = 0;
   private requestedStudentId: string | null = null;
@@ -42,7 +56,7 @@ export class StudentListComponent {
     this.route.queryParamMap ?? of(this.route.snapshot.queryParamMap)
   ]));
   protected readonly establishmentId = signal('');
-  protected readonly pageSize = 20;
+  protected readonly pageSize = DEFAULT_PAGE_SIZE;
   protected readonly students = signal<Student[]>([]);
   protected readonly pageInfo = signal({ page: 0, first: true, last: true, totalElements: 0, totalPages: 0 });
   protected readonly isLoading = signal(true);
@@ -53,6 +67,8 @@ export class StudentListComponent {
   protected readonly selectedStudent = signal<Student | null>(null);
   protected readonly editedStudent = signal<Student | null>(null);
   protected readonly editSaving = signal(false);
+  /** Élève dont une action est en cours : bloque les doubles envois. */
+  protected readonly pendingId = signal<string | null>(null);
   protected profileTrigger: HTMLElement | null = null;
   protected editTrigger: HTMLElement | null = null;
   private readonly editForm = viewChild(StudentFormComponent);
@@ -89,21 +105,15 @@ export class StudentListComponent {
   protected readonly canFilterByClass = computed(() => !!this.academicYear()
     && this.access.hasAllPermissions(['can_enrollment_read', 'can_school_class_read'], this.establishmentId()));
   protected readonly classFilterName = computed(() => this.classes().find(item => item.id === this.classFilter())?.name ?? '');
-  protected readonly hasFilters = computed(() => !!this.searchTerm().trim() || !!this.classFilter());
-  /**
-   * Sans classe, le serveur filtre déjà par nom (`search`) et pagine. Avec une classe, la liste
-   * de la classe est complète : le nom y est filtré localement, dans les deux ordres ou par numéro.
-   */
-  protected readonly filteredStudents = computed(() => {
-    if (!this.classFilter()) return this.students();
-    const normalize = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('fr').replace(/\s+/g, ' ');
-    const search = normalize(this.searchTerm().trim());
-    return this.students().filter(student => !search || [
-      `${student.firstName} ${student.lastName}`, `${student.lastName} ${student.firstName}`, student.studentNumber
-    ].some(value => normalize(value).includes(search)));
-  });
-  /** Nombre de résultats : total serveur sans classe, liste filtrée avec une classe. */
-  protected readonly resultCount = computed(() => this.classFilter() ? this.filteredStudents().length : this.pageInfo().totalElements);
+  /** Vide : tous les dossiers non archivés. Sans objet avec une classe, dont la liste ne porte pas le statut. */
+  protected readonly statusFilter = signal<StudentStatus | ''>('');
+  protected readonly statusOptions = Object.entries(STUDENT_STATUS_LABELS) as [StudentStatus, string][];
+  protected readonly statusStudent = signal<Student | null>(null);
+  protected readonly statusSaving = signal(false);
+  protected statusTrigger: HTMLElement | null = null;
+  protected readonly hasFilters = computed(() => !!this.searchTerm().trim() || !!this.classFilter() || !!this.statusFilter());
+  protected readonly resultCount = computed(() => this.pageInfo().totalElements);
+  protected readonly canEnroll = computed(() => !!this.academicYear() && this.access.allows(FEATURE_PERMISSIONS.enroll, this.establishmentId()));
   private lastYear: string | null = null;
 
   constructor() {
@@ -130,9 +140,11 @@ export class StudentListComponent {
         this.requestedStudentId = params[1].get('studentId') ?? params[0].get('studentId');
         this.selectedStudent.set(null);
         this.editedStudent.set(null);
+        this.statusStudent.set(null);
         this.searchDraft.set('');
         this.searchTerm.set('');
         this.classFilter.set('');
+        this.statusFilter.set('');
         this.resetAssignment();
         this.load();
         this.loadPlacements();
@@ -150,12 +162,12 @@ export class StudentListComponent {
     const classId = this.classFilter();
     if (classId) {
       const year = this.academicYear();
-      this.request = this.enrollmentService.getClassStudents(school, year, classId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      this.request = this.enrollmentService.searchClassStudents(school, year, classId, this.searchTerm(), page).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: roster => {
           if (version !== this.revision) return;
           // La liste de classe ne porte que l'identité : le dossier complet est relu avant modification.
-          this.students.set(roster.map(item => ({ ...item, establishmentId: school, enabled: true })));
-          this.pageInfo.set({ page: 0, first: true, last: true, totalElements: roster.length, totalPages: 1 });
+          this.students.set(roster.content.map(item => ({ ...item, establishmentId: school, enabled: true })));
+          this.pageInfo.set({ page: roster.page, first: roster.first, last: roster.last, totalElements: roster.totalElements, totalPages: roster.totalPages });
           this.isLoading.set(false);
           this.openRequestedStudent(version);
         },
@@ -163,10 +175,10 @@ export class StudentListComponent {
       });
       return;
     }
-    this.request = this.api.getStudents(school, page, this.pageSize, this.searchTerm()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.request = this.api.getStudents(school, page, this.pageSize, this.searchTerm(), this.statusFilter()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
         if (version !== this.revision) return;
-        this.students.set(result.content.filter(student => student.enabled && student.establishmentId === this.establishmentId()));
+        this.students.set(result.content.filter(student => (student.enabled || this.statusFilter() === 'ARCHIVED') && student.establishmentId === this.establishmentId()));
         this.pageInfo.set({ page: result.page, first: result.first, last: result.last, totalElements: result.totalElements, totalPages: result.totalPages });
         this.isLoading.set(false);
         this.openRequestedStudent(version);
@@ -215,31 +227,95 @@ export class StudentListComponent {
   protected startEdit(student: Student, event: Event): void {
     if (!this.access.hasPermission('can_student_update', this.establishmentId())) return;
     this.editTrigger = event.currentTarget as HTMLElement;
-    if (!this.classFilter()) { this.editedStudent.set(student); return; }
+    if (this.pendingId()) return;
+    this.pendingId.set(student.id);
+    // Une ligne de liste ne porte jamais la santé : la fiche complète est relue avant modification.
     const [school, version] = [this.establishmentId(), this.revision];
     this.api.getStudent(school, student.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: full => { if (version === this.revision && school === this.establishmentId()) this.editedStudent.set(full); },
-      error: error => { if (version === this.revision) this.loadError.set(apiError(error)); }
+      next: full => { this.pendingId.set(null); if (version === this.revision && school === this.establishmentId()) this.editedStudent.set(full); },
+      error: error => { this.pendingId.set(null); if (version === this.revision) this.toast.error(apiError(error)); }
     });
   }
 
-  /** Applique la saisie : avec une classe, le filtre est local ; sinon le serveur recherche sur tout l'établissement. */
+  protected archive(student: Student): void {
+    const school = this.establishmentId();
+    if (this.pendingId() || !this.access.hasPermission('can_student_delete', school)) return;
+    const name = `${student.firstName} ${student.lastName}`;
+    this.confirmation.confirm(`Archiver le dossier de ${name} ? Il ne sera plus proposé dans les listes ; son historique est conservé.`, () => {
+      this.pendingId.set(student.id);
+      this.api.archiveStudent(school, student.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.pendingId.set(null);
+          this.toast.success(`Le dossier de ${name} est archivé.`);
+          if (school !== this.establishmentId()) return;
+          this.toggleSelection(student.id, false);
+          const page = this.pageInfo().page;
+          this.load(this.students().length === 1 && page > 0 ? page - 1 : page);
+        },
+        error: (error: unknown) => {
+          this.pendingId.set(null);
+          this.toast.error(studentStatusError(error, name));
+        }
+      });
+    }, 'Archiver le dossier');
+  }
+
+  /** Certificat proposé pour un élève inscrit cette année, ou si le compte ne peut pas lire les inscriptions. */
+  protected canCertify(student: Student): boolean {
+    const school = this.establishmentId();
+    return !!this.academicYear()
+      && this.access.hasAnyPermission(['can_enrollment_certificate_read', 'can_enrollment_certificate_send'], school)
+      && (!this.access.hasPermission('can_enrollment_read', school) || student.id in this.classNames());
+  }
+
+  /** Applique la saisie : le serveur recherche dans la classe choisie ou dans tout l'établissement. */
   protected submitSearch(): void {
     this.searchTerm.set(this.searchDraft().trim());
-    if (!this.classFilter()) this.load(0);
+    this.load(0);
   }
 
   protected onClassFilter(classId: string): void {
     // Le choix d'une classe applique aussi la saisie en attente, pour que la liste corresponde aux champs affichés.
     this.searchTerm.set(this.searchDraft().trim());
     this.classFilter.set(classId);
+    if (classId) this.statusFilter.set('');
     this.load(0);
+  }
+
+  protected onStatusFilter(status: StudentStatus | ''): void {
+    this.searchTerm.set(this.searchDraft().trim());
+    this.statusFilter.set(status);
+    this.load(0);
+  }
+
+  /** Une ligne de classe ne porte pas le statut : le dossier est relu avant de proposer les changements. */
+  protected startStatusChange(student: Student, event: Event): void {
+    const school = this.establishmentId();
+    if (this.pendingId() || !this.access.hasPermission('can_student_status_update', school)) return;
+    this.statusTrigger = event.currentTarget as HTMLElement;
+    if (student.status) { this.statusStudent.set(student); return; }
+    const version = this.revision;
+    this.pendingId.set(student.id);
+    this.api.getStudent(school, student.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: full => { this.pendingId.set(null); if (version === this.revision) this.statusStudent.set(full); },
+      error: error => { this.pendingId.set(null); if (version === this.revision) this.toast.error(apiError(error)); }
+    });
+  }
+
+  /** Le dossier peut quitter la liste filtrée : la page est relue, en reculant si elle devient vide. */
+  protected onStatusChanged(student: Student): void {
+    this.statusStudent.set(null);
+    this.toast.success(`Dossier de ${student.firstName} ${student.lastName} : statut « ${student.status ? STUDENT_STATUS_LABELS[student.status] : 'modifié'} ».`);
+    if (student.status !== 'ACTIVE') this.toggleSelection(student.id, false);
+    const page = this.pageInfo().page;
+    this.load(this.students().length === 1 && page > 0 ? page - 1 : page);
   }
 
   protected clearFilters(): void {
     this.searchDraft.set('');
     this.searchTerm.set('');
     this.classFilter.set('');
+    this.statusFilter.set('');
     this.load(0);
   }
 
@@ -254,6 +330,7 @@ export class StudentListComponent {
     this.students.update((current) => current.map((item) => (item.id === student.id ? student : item)));
     if (this.selectedStudent()?.id === student.id) this.selectedStudent.set(student);
     this.editedStudent.set(null);
+    this.toast.success(`Le dossier de ${student.firstName} ${student.lastName} a été modifié.`);
   }
 
   protected openProfile(student: Student, event: Event): void {

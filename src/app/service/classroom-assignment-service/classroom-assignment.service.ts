@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '../../models/page/page.model';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -13,7 +14,7 @@ export class ClassroomAssignmentService {
   private readonly http = inject(HttpClient);
 
   getCandidates(establishmentId: string, academicYearId: string, schoolClassId: string, query: ClassroomAssignmentCandidateQuery = {}): Observable<Page<ClassroomAssignmentCandidate>> {
-    let params = new HttpParams().set('page', query.page ?? 0).set('size', query.size ?? 20);
+    let params = new HttpParams().set('page', query.page ?? 0).set('size', query.size ?? DEFAULT_PAGE_SIZE);
     if (query.studentIds?.length) {
       for (const id of query.studentIds) params = params.append('studentId', id);
     } else {

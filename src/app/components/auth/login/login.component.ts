@@ -7,10 +7,12 @@ import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { tokenAuthorities } from '../../../core/auth-claims';
 import { SchoolYearOnboardingService } from '../../../core/school-year-onboarding.service';
 import { AuthService } from '../../../core/auth.service';
+import { PasswordFieldComponent } from '../../../shared/password-field/password-field.component';
+import { AppLogoComponent } from '../../../shared/app-logo/app-logo.component';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule],
+  imports: [AppLogoComponent, FormsModule, PasswordFieldComponent],
   templateUrl: './login.component.html',
   styleUrl: './login.component.css'
 })
@@ -23,7 +25,6 @@ export class LoginComponent {
 
   protected login = '';
   protected password = '';
-  protected passwordVisible = false;
   protected readonly isSubmitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly passwordChanged = this.activatedRoute.snapshot.queryParamMap.has('passwordChanged');
@@ -68,6 +69,13 @@ export class LoginComponent {
     if (error instanceof HttpErrorResponse) {
       if (error.status === 401) {
         return 'Identifiant ou mot de passe incorrect.';
+      }
+
+      if (error.status === 429) {
+        const seconds = Math.ceil(Number(error.headers.get('Retry-After')));
+        const [value, unit] = seconds < 60 ? [seconds, 'seconde'] : [Math.ceil(seconds / 60), 'minute'];
+        const delay = value > 0 ? `${value} ${unit}${value > 1 ? 's' : ''}` : 'quelques minutes';
+        return `Trop de tentatives de connexion. Réessayez dans ${delay}.`;
       }
 
       if (error.status === 0) {

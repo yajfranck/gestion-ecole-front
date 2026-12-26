@@ -16,6 +16,7 @@ import { Classroom } from '../../../models/classroom/classroom.model';
 import { Employee } from '../../../models/employee/employee.model';
 import { SchoolClassSubject, Subject } from '../../../models/subject/subject.model';
 import { SubjectService } from '../../../service/subject-service/subject.service';
+import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
   selector: 'app-class-subject-form',
@@ -131,13 +132,13 @@ export class ClassSubjectFormComponent {
           this.saving.set(false);
           this.busyChange.emit(false);
           this.error.set(
-            error instanceof HttpErrorResponse && error.status === 403
+            subscriptionError(error) ?? (error instanceof HttpErrorResponse && error.status === 403
               ? 'Votre compte ne dispose pas de l’autorisation d’affecter cette matière ou ses enseignants.'
               : error instanceof HttpErrorResponse && error.status === 404
                 ? 'La matière, une salle ou un membre du personnel n’est plus disponible. Actualisez les données.'
                 : error instanceof HttpErrorResponse && error.status === 409
                   ? 'Cette matière est déjà affectée ou une affectation a été modifiée simultanément. Actualisez puis réessayez.'
-                  : 'Impossible d’enregistrer l’affectation. Vérifiez les salles et le personnel sélectionnés puis réessayez.',
+                  : 'Impossible d’enregistrer l’affectation. Vérifiez les salles et le personnel sélectionnés puis réessayez.'),
           );
         },
       });

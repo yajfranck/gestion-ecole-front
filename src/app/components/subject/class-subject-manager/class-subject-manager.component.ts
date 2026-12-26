@@ -1,4 +1,5 @@
-import { Component, computed, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { concatMap, forkJoin, from, of, tap } from 'rxjs';
@@ -27,7 +28,6 @@ export class ClassSubjectManagerComponent implements OnInit {
   readonly establishmentId = input.required<string>();
   readonly academicYearId = input.required<string>();
   readonly schoolClassId = input.required<string>();
-  readonly canceled = output<void>();
   readonly busy = signal(false);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
@@ -114,7 +114,12 @@ export class ClassSubjectManagerComponent implements OnInit {
           this.assignments.update(assignments => assignments.filter(item => item.id !== assignment.id));
           this.busy.set(false); this.toast.success('La matière a été retirée de la classe.');
         },
-        error: (error: unknown) => { this.busy.set(false); this.error.set(apiError(error)); }
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.error.set(error instanceof HttpErrorResponse && error.status === 409
+            ? `« ${name} » est utilisée dans un emploi du temps actif de cette classe. Supprimez ses créneaux avant de la retirer.`
+            : apiError(error));
+        }
       });
     }, 'Retirer une matière');
   }

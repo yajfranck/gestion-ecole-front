@@ -1,0 +1,35 @@
+<form class="form-grid" (ngSubmit)="save()" [attr.aria-busy]="saving()">
+  <label class="form-field"><span class="form-label is-required">Classe</span>
+    <select class="form-control" name="classId" required [ngModel]="classId()" (ngModelChange)="selectClass($event)" [disabled]="saving() || !!session()">
+      <option value="" disabled>Choisir une classe</option>
+      @for (item of classes(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+    </select>
+  </label>
+  <label class="form-field"><span class="form-label is-required">Matière</span>
+    <select class="form-control" name="subjectId" required [(ngModel)]="subjectId" [disabled]="saving() || loading() || !subjects().length">
+      <option value="" disabled>Choisir une matière</option>
+      @for (item of subjects(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+    </select>
+    @if (classId() && !loading() && !loadError() && !subjects().length) { <span class="form-field-error">Aucune matière n’est affectée à cette classe.</span> }
+  </label>
+  <label class="form-field"><span class="form-label is-required">Enseignant</span>
+    <select class="form-control" name="teacherId" required [(ngModel)]="teacherId" [disabled]="saving() || loading() || !teachers().length">
+      <option value="" disabled>Choisir un enseignant</option>
+      @for (item of teachers(); track item.id) { <option [value]="item.id">{{ item.firstName }} {{ item.lastName }}{{ item.positionName ? ' · ' + item.positionName : '' }}</option> }
+    </select>
+    @if (!loading() && !loadError() && !teachers().length) { <span class="form-field-error">Votre compte ne permet pas de choisir un enseignant.</span> }
+  </label>
+  <label class="form-field"><span class="form-label is-required">Titre</span><input class="form-control" name="title" maxlength="160" required [(ngModel)]="title" [disabled]="saving()"></label>
+  @if (loading()) { <p class="form-hint md:col-span-2" role="status">Chargement des matières et des enseignants…</p> }
+  @if (loadError()) { <div class="state-error px-0 md:col-span-2" role="alert"><p>{{ loadError() }}</p><button class="state-retry" type="button" (click)="loadReferences()">Réessayer</button></div> }
+  <label class="form-field"><span class="form-label is-required">Début</span><input class="form-control" type="datetime-local" name="startsAt" required [min]="minStart()" [max]="maxStart()" [(ngModel)]="startsAt" [disabled]="saving()"><span class="form-hint">{{ timeZoneHint }}</span></label>
+  <label class="form-field"><span class="form-label is-required">Durée en minutes</span><input class="form-control" type="number" inputmode="numeric" name="duration" min="5" max="480" step="5" required [(ngModel)]="duration" [disabled]="saving()"></label>
+  <label class="form-field form-field-wide"><span class="form-label is-required">Lien de la visioconférence</span><input class="form-control" type="url" name="meetingUrl" maxlength="2000" placeholder="https://" required [(ngModel)]="meetingUrl" [disabled]="saving()"><span class="form-hint">Créez la réunion dans l’outil choisi par l’école, puis collez son lien ici.</span></label>
+  <label class="form-field form-field-wide"><span class="form-label">Instructions</span><textarea class="form-control" name="instructions" maxlength="2000" [(ngModel)]="instructions" [disabled]="saving()"></textarea></label>
+  <label class="flex min-h-11 items-center gap-3 text-sm text-ink-2 md:col-span-2"><input type="checkbox" name="notifyGuardians" [(ngModel)]="notifyGuardians" [disabled]="saving()">Prévenir les tuteurs de la classe par une annonce</label>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+  <div class="form-actions">
+    <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
+    <button class="btn btn-primary" type="submit" [disabled]="saving() || loading()">{{ saving() ? 'Enregistrement…' : session() ? 'Enregistrer' : 'Planifier la séance' }}</button>
+  </div>
+</form>

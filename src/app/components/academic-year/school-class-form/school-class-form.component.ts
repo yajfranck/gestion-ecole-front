@@ -1,4 +1,3 @@
-import { ToastService } from '../../../service/toast-service/toast.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -17,11 +16,7 @@ import { SchoolClassGridComponent } from '../school-class-grid/school-class-grid
   styleUrl: './school-class-form.component.css'
 })
 export class SchoolClassFormComponent {
-  private readonly toast = inject(ToastService);
 
-  constructor() {
-    this.toast.connect(this.error, 'error');
-  }
 
   private readonly access = inject(WorkspaceAccessService);
   private readonly api = inject(AcademicYearService);

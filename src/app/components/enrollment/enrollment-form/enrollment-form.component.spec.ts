@@ -117,6 +117,31 @@ describe('EnrollmentFormComponent', () => {
       const fixture = await create(); const component = fixture.componentInstance; component['prepare'](); component['lines']()[0].amount = amount; component['review'](); expect(component['step']()).toBe(2); expect(api.createEnrollment).not.toHaveBeenCalled();
     });
   }
+  it('signale les frais non consultables et explique le refus du serveur', async () => {
+    access.authorities.set(['can_enrollment_create']);
+    const fixture = await create(); const component = fixture.componentInstance;
+    component['prepare'](); fixture.detectChanges();
+    expect(component['step']()).toBe(3);
+    expect(fixture.nativeElement.textContent).toContain('ne permet pas de consulter les frais');
+    expect(fixture.nativeElement.textContent).not.toContain('Aucun frais applicable');
+    api.createEnrollment.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'ENROLLMENT_PAYMENT_REQUIRED' } })));
+    component['confirm']();
+    expect(component['step']()).toBe(3);
+    expect(component['error']()).toContain('exige un règlement');
+  });
+
+  it('réinscrit après une annulation, avec le solde de nouveau dû et le nom du frais sur le reçu', async () => {
+    tuition.getStudentCharges.and.returnValue(of([{ feeId: 'fee', studentId: 'student', establishmentId: 'school', totalPaid: 30, balance: 0, closedByCancellation: true }]));
+    api.createEnrollment.and.returnValue(of({ ...created, payments: [{ id: 'payment', receiptNumber: 'REC-1', feeId: 'fee' }] }));
+    const fixture = await create(); const component = fixture.componentInstance; const emitted: EnrollmentCreation[] = [];
+    fixture.componentRef.setInput('enrollments', [{ id: 'old', studentId: 'student', status: 'CANCELLED' }]); fixture.detectChanges();
+    component['studentId'] = 'student'; component['schoolClassId'] = 'class'; component['selectionChanged'](true); await fixture.whenStable();
+    component.created.subscribe(value => emitted.push(value));
+    component['prepare'](); expect(component['lines']()[0].balance).toBe(70);
+    component['review'](); component['confirm']();
+    expect(emitted[0].payments[0].feeName).toBe('Scolarité');
+  });
+
   it('refuse un encaissement sans permission', async () => {
     access.authorities.set(['can_enrollment_create', 'can_tuition_read']); const fixture = await create(); const component = fixture.componentInstance; component['prepare'](); component['review'](); expect(component['error']()).toContain('permission d’encaisser'); expect(component['step']()).toBe(2);
   });

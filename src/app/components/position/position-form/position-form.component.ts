@@ -1,4 +1,3 @@
-import { ToastService } from '../../../service/toast-service/toast.service';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -6,6 +5,7 @@ import { effect, Component, inject, input, output, signal } from '@angular/core'
 import { FormsModule } from '@angular/forms';
 import { EstablishmentRole } from '../../../models/role/role.model';
 import { PositionService } from '../../../service/position-service/position.service';
+import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
   selector: 'app-position-form',
@@ -14,11 +14,7 @@ import { PositionService } from '../../../service/position-service/position.serv
   styleUrl: './position-form.component.css'
 })
 export class PositionFormComponent {
-  private readonly toast = inject(ToastService);
 
-  constructor() {
-    this.toast.connect(this.errorMessage, 'error');
-  }
 
   readonly busyChange = output<boolean>();
   private readonly reportBusy = effect(() => this.busyChange.emit(this.isSaving()));
@@ -69,6 +65,8 @@ export class PositionFormComponent {
   }
 
   private errorFor(error: unknown): string {
+    const subscription = subscriptionError(error);
+    if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
       if (error.status === 403) return 'Votre compte ne dispose pas de l’autorisation nécessaire.';
       if (error.status === 409) return 'Un poste porte déjà ce nom dans cet établissement.';

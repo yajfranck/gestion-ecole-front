@@ -1,3 +1,6 @@
+import { paginate } from '../../../shared/pagination/paginate';
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
+import { DatePipe } from '@angular/common';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { ToastService } from '../../../service/toast-service/toast.service';
@@ -15,10 +18,11 @@ import { AcademicYearService } from '../../../service/academic-year-service/acad
 import { EstablishmentService } from '../../../service/establishment-service/establishment.service';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
+import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
   selector: 'app-establishment-settings',
-  imports: [TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, RouterLink, EstablishmentTypePickerComponent],
+  imports: [PaginationComponent, DatePipe, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, RouterLink, EstablishmentTypePickerComponent],
   templateUrl: './establishment-settings.component.html',
   styleUrl: './establishment-settings.component.css'
 })
@@ -28,8 +32,6 @@ export class EstablishmentSettingsComponent implements OnInit {
   constructor() {
     this.toast.connect(this.updateSuccess, 'success');
     this.toast.connect(this.createSuccess, 'success');
-    this.toast.connect(this.updateError, 'error');
-    this.toast.connect(this.createError, 'error');
   }
 
   private readonly route = inject(ActivatedRoute);
@@ -50,6 +52,7 @@ export class EstablishmentSettingsComponent implements OnInit {
   protected readonly workspace = this.workspaceContext.current;
   protected readonly establishmentId = signal('');
   protected readonly years = signal<AcademicYear[]>([]);
+  protected readonly yearPages = paginate(this.years);
   protected readonly establishment = signal<Establishment | null>(null);
   protected readonly isLoading = signal(true);
   protected readonly isCreating = signal(false);
@@ -141,11 +144,11 @@ export class EstablishmentSettingsComponent implements OnInit {
       error: (error: unknown) => {
         this.isSaving.set(false);
         const status = error instanceof HttpErrorResponse ? error.status : 0;
-        this.updateError.set(status === 409 ? 'Ce code est déjà utilisé par un établissement.'
+        this.updateError.set(subscriptionError(error) ?? (status === 409 ? 'Ce code est déjà utilisé par un établissement.'
           : status === 403 ? 'Accès refusé : vous ne pouvez pas modifier cet établissement.'
           : status === 400 ? 'Données invalides : vérifiez le code, le nom et les cycles scolaires.'
           : status === 404 ? 'Cet établissement est absent ou désactivé.'
-          : 'Impossible de modifier l’établissement. Votre saisie est conservée.');
+          : 'Impossible de modifier l’établissement. Votre saisie est conservée.'));
       }
     });
   }
@@ -186,6 +189,8 @@ export class EstablishmentSettingsComponent implements OnInit {
   }
 
   private getErrorMessage(error: unknown): string {
+    const subscription = subscriptionError(error);
+    if (subscription) return subscription;
     if (error instanceof HttpErrorResponse && error.status === 403) {
       return 'Votre compte ne dispose pas de l’autorisation nécessaire pour cette opération.';
     }

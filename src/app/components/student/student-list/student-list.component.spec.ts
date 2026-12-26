@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { environment } from '../../../../environments/environment';
@@ -9,7 +10,8 @@ import { providePermissionFixture } from '../../../testing/permission-fixture';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
 import { StudentFormComponent } from '../student-form/student-form.component';
 import { StudentListComponent } from './student-list.component';
-import { flushStudentsPage } from '../../../testing/page-fixture';
+import { flushStudentsPage, pageOf } from '../../../testing/page-fixture';
+import { ToastService } from '../../../service/toast-service/toast.service';
 
 describe('StudentListComponent', () => {
   const base = `${environment.apiUrl}/establishments/school-1/students`;
@@ -138,6 +140,7 @@ describe('StudentListComponent', () => {
     const fixture = create();
     const root = fixture.nativeElement as HTMLElement;
     root.querySelectorAll<HTMLButtonElement>('tbody button[aria-haspopup="dialog"]')[1].click();
+    TestBed.inject(HttpTestingController).expectOne(`${base}/st-1`).flush(student);
     fixture.detectChanges();
 
     const component = fixture.componentInstance;
@@ -175,9 +178,15 @@ describe('StudentListComponent', () => {
       fixture.detectChanges();
       return fixture;
     }
+    const rosterUrl = `${environment.apiUrl}/establishments/school-1/school-years/year-1/classes/class-1/students/search`;
+    const flushRoster = (content: object[]) => {
+      const request = http().expectOne(request => request.url === rosterUrl);
+      request.flush(pageOf(content));
+      return request.request.params;
+    };
     const filterByClass = (fixture: ReturnType<typeof create>) => {
       fixture.componentInstance['onClassFilter']('class-1');
-      http().expectOne(`${environment.apiUrl}/establishments/school-1/school-years/year-1/classes/class-1/students`).flush(roster);
+      flushRoster(roster);
       fixture.detectChanges();
     };
 
@@ -201,7 +210,7 @@ describe('StudentListComponent', () => {
       expect(fixture.nativeElement.textContent).toContain('Aucun élève ne correspond à ces filtres');
     });
 
-    it('filtre par classe puis par nom, dans les deux ordres ou par numéro, sans accent', () => {
+    it('filtre par classe puis par nom côté serveur', () => {
       const fixture = withPlacements();
       const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>('#student-class-filter')!;
       expect(select.disabled).toBeFalse();
@@ -210,14 +219,14 @@ describe('StudentListComponent', () => {
       expect(fixture.nativeElement.textContent).toContain('2 élèves en CP A');
 
       const component = fixture.componentInstance;
-      component['searchDraft'].set('lovelace adele');
-      expect(component['filteredStudents']().map(item => item.id)).toEqual(['st-1', 'st-2']);
-      component['submitSearch'](); fixture.detectChanges();
-      expect(component['filteredStudents']().map(item => item.id)).toEqual(['st-1']);
-      component['searchDraft'].set('STU-00000002'); component['submitSearch']();
-      expect(component['filteredStudents']().map(item => item.id)).toEqual(['st-2']);
-      // Avec une classe, le filtre par nom ne relance pas de requête.
-      http().expectNone(request => request.url === base);
+      component['searchDraft'].set('lovelace');
+      http().expectNone(() => true);
+      component['submitSearch']();
+      const params = flushRoster([roster[0]]);
+      expect(params.get('search')).toBe('lovelace');
+      expect(params.get('page')).toBe('0');
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent.replace(/\s+/g, ' ')).toContain('1 élève en CP A pour « lovelace »');
     });
 
     it('efface les filtres et revient à la liste paginée de l’établissement', () => {
@@ -225,6 +234,7 @@ describe('StudentListComponent', () => {
       filterByClass(fixture);
       fixture.componentInstance['searchDraft'].set('turing');
       fixture.componentInstance['submitSearch']();
+      flushRoster([roster[1]]);
       fixture.componentInstance['clearFilters']();
       expect(fixture.componentInstance['searchDraft']()).toBe('');
       const request = http().expectOne(request => request.url === base);
@@ -268,9 +278,11 @@ describe('StudentListComponent', () => {
     root.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!.click(); fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(`${base}/st-1`).flush(student);
+    http.expectOne(`${base}/st-1/status-history`).flush([{ id: 'h1', fromStatus: 'ACTIVE', toStatus: 'TRANSFERRED', reason: 'Déménagement', effectiveDate: '2026-10-01', destinationSchool: 'École du Sud', changedBy: 'chef@example.org', changedAt: '2026-10-02T08:00:00Z' }]);
     http.expectOne(`${base}/st-1/guardians`).flush([{ id: 'guardian', firstName: 'Grace', lastName: 'Hopper', email: 'grace@example.org' }]); fixture.detectChanges();
     expect(root.querySelector('dialog')!.textContent).toContain('STU-00000001');
     expect(root.querySelector('dialog')!.textContent).toContain('grace@example.org');
+    expect(root.querySelector('dialog')!.textContent).toContain('École de destination : École du Sud');
     expect(root.querySelector('dialog form')).toBeNull();
     expect(root.querySelector('dialog')!.textContent).not.toContain('Lier un tuteur');
     expect(root.querySelector('dialog')!.textContent).not.toContain('Retirer');
@@ -282,13 +294,102 @@ describe('StudentListComponent', () => {
     route.snapshot.queryParamMap = convertToParamMap({ studentId: 'st-1' });
     const fixture = create();
     const http = TestBed.inject(HttpTestingController);
-    http.expectOne(`${base}/st-1`).flush(student); http.expectOne(`${base}/st-1/guardians`).flush([]); fixture.detectChanges();
+    http.expectOne(`${base}/st-1/status-history`).flush([]); http.expectOne(`${base}/st-1`).flush(student); http.expectOne(`${base}/st-1/guardians`).flush([]); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('dialog')).not.toBeNull();
   });
 
-  it('oriente les nouveaux dossiers vers l’encaissement lorsque le catalogue est vide', () => {
+  it('demande une année scolaire lorsque le catalogue est vide et qu’aucune n’est ouverte', () => {
     const fixture = create([]);
     expect(fixture.nativeElement.textContent).toContain('Aucun élève enregistré');
-    expect(fixture.nativeElement.textContent).toContain('Finances, onglet Encaissement');
+    expect(fixture.nativeElement.textContent).toContain('Ouvrez une année scolaire');
+    expect(fixture.nativeElement.querySelector('a[href*="enrollments"]')).toBeNull();
+  });
+
+  it('oriente les nouveaux dossiers vers le parcours d’inscription de l’année ouverte', () => {
+    configure(['can_student_read', 'can_school_class_read', 'can_enrollment_create']);
+    selectYear();
+    const fixture = create([]);
+    TestBed.inject(HttpTestingController).match((request) => request.url.includes('/classes')).forEach((request) => request.flush([]));
+    fixture.detectChanges();
+    const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a[href*="enrollments"]')];
+    expect(links.map((link) => link.textContent?.trim())).toEqual(['Inscrire un élève', 'Commencer une inscription']);
+    expect(links.every((link) => link.getAttribute('href') === '/establishments/school-1/school-years/year-1/enrollments')).toBeTrue();
+  });
+
+  it('ne propose pas l’inscription sans la permission de créer une inscription', () => {
+    configure(['can_student_read', 'can_school_class_read']);
+    selectYear();
+    const fixture = create([]);
+    TestBed.inject(HttpTestingController).match((request) => request.url.includes('/classes')).forEach((request) => request.flush([]));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('a[href*="enrollments"]')).toBeNull();
+  });
+
+  it('archive un dossier après confirmation et explique une inscription active', () => {
+    const fixture = create();
+    const http = TestBed.inject(HttpTestingController);
+    spyOn(TestBed.inject(ConfirmationDialogService), 'confirm').and.callFake((_message, accept) => accept());
+    fixture.componentInstance['archive'](student);
+    fixture.componentInstance['archive'](student);
+    http.expectOne(request => request.method === 'DELETE' && request.url === `${base}/st-1`).flush({ code: 'STUDENT_ACTIVE_ENROLLMENT' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+    expect(TestBed.inject(ToastService).notifications().at(-1)?.message).toContain('inscription active dans une année scolaire non terminée');
+    fixture.componentInstance['archive'](student);
+    http.expectOne(request => request.method === 'DELETE').flush(null);
+    flushStudentsPage(http, base, []);
+  });
+
+  describe('statut du dossier', () => {
+    const http = () => TestBed.inject(HttpTestingController);
+    const listed = { ...student, status: 'TRANSFERRED' as const };
+    beforeEach(() => configure(['can_student_read', 'can_student_update', 'can_student_delete', 'can_student_status_update']));
+
+    it('affiche le statut et filtre côté serveur, archivés compris', () => {
+      const fixture = create([listed]);
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-student-status-badge')!.textContent).toContain('Transféré');
+      fixture.componentInstance['onStatusFilter']('ARCHIVED');
+      const request = http().expectOne(r => r.url === base);
+      expect(request.request.params.get('status')).toBe('ARCHIVED');
+      request.flush(pageOf([{ ...student, enabled: false, status: 'ARCHIVED' }]));
+      fixture.detectChanges();
+      const row = (fixture.nativeElement as HTMLElement).querySelector('tbody tr')!;
+      expect(row.textContent).toContain('Archivé');
+      expect(row.textContent).toContain('Changer le statut');
+      expect(row.textContent).not.toContain('Modifier');
+      expect(row.textContent).not.toContain('Archiver le dossier');
+      fixture.componentInstance['clearFilters']();
+      expect(http().expectOne(r => r.url === base).request.params.has('status')).toBeFalse();
+    });
+
+    it('ouvre le changement de statut puis relit la page après la réponse', () => {
+      const fixture = create([listed]);
+      fixture.componentInstance['startStatusChange'](listed, new Event('click'));
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-student-status-form')).not.toBeNull();
+      fixture.componentInstance['onStatusChanged']({ ...listed, status: 'PRE_REGISTERED' });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-student-status-form')).toBeNull();
+      flushStudentsPage(http(), base, [listed]);
+    });
+
+    it('relit un dossier sans statut avant de proposer un changement', () => {
+      const fixture = create();
+      fixture.componentInstance['startStatusChange'](student, new Event('click'));
+      expect(fixture.componentInstance['statusStudent']()).toBeNull();
+      http().expectOne(`${base}/st-1`).flush(listed);
+      expect(fixture.componentInstance['statusStudent']()?.status).toBe('TRANSFERRED');
+    });
+  });
+
+  it('ne propose pas de changer le statut sans la permission', () => {
+    expect((create().nativeElement as HTMLElement).textContent).not.toContain('Changer le statut');
+  });
+
+  it('relit la fiche avant modification, même depuis la liste paginée', () => {
+    const fixture = create();
+    fixture.componentInstance['startEdit'](student, new Event('click'));
+    expect(fixture.componentInstance['editedStudent']()).toBeNull();
+    TestBed.inject(HttpTestingController).expectOne(`${base}/st-1`).flush({ ...student, healthNotes: null });
+    expect(fixture.componentInstance['editedStudent']()?.id).toBe('st-1');
   });
 });

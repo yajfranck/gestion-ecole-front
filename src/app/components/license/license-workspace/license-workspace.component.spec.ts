@@ -132,4 +132,14 @@ describe('LicenseWorkspaceComponent', () => {
     fixture.componentInstance['history']({ id: 3, establishmentId: schoolId } as PlatformLicense);
     expect(api.events).toHaveBeenCalledWith(schoolId, 3);
   });
+
+  it('réserve la création d’une offre au périmètre plateforme', async () => {
+    expect((await create()).nativeElement.textContent).not.toContain('Créer une offre');
+    const access = TestBed.inject(WorkspaceAccessService);
+    spyOn(access, 'hasPlatformPermission').and.callFake(permission => permission === 'can_license_offer_create');
+    const fixture = await create();
+    const button = ([...fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[]).find(item => item.textContent?.includes('Créer une offre'))!;
+    button.click(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-license-offer-form')).not.toBeNull();
+  });
 });

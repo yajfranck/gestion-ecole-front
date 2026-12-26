@@ -2,7 +2,7 @@
   <div class="flex flex-wrap items-center justify-between gap-3">
     <h4 class="text-sm font-semibold text-ink-2">Élèves inscrits@if (unassignedStudentCount(); as count) { <span class="ml-2 rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning">{{ count }} élève{{ count > 1 ? 's' : '' }} sans salle</span> }</h4>
     @if (canAssign()) {
-      <button class="btn btn-secondary min-h-9! px-3! text-xs!" type="button" [attr.aria-expanded]="assignmentOpen()" aria-controls="classroom-assignment-panel" (click)="assignmentOpen.set(!assignmentOpen())">{{ assignmentOpen() ? 'Fermer le rattachement' : 'Rattacher à une salle' }}</button>
+      <button class="btn btn-secondary" type="button" [attr.aria-expanded]="assignmentOpen()" aria-controls="classroom-assignment-panel" (click)="assignmentOpen.set(!assignmentOpen())">{{ assignmentOpen() ? 'Fermer le rattachement' : 'Rattacher à une salle' }}</button>
     }
   </div>
   @if (assignmentOpen()) {

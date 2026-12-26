@@ -1,0 +1,32 @@
+<section class="page">
+  <header class="page-header">
+    <h1 class="page-heading">Mes annonces</h1>
+    <button class="btn btn-secondary" type="button" [disabled]="loading()" (click)="load(page()?.page)">Actualiser</button>
+  </header>
+  <section class="section" [attr.aria-busy]="loading()">
+    <div class="tab-bar px-3" role="group" aria-label="Filtrer les annonces">
+      <button class="tab" type="button" [attr.aria-pressed]="!unreadOnly()" (click)="filter(false)">Toutes</button>
+      <button class="tab" type="button" [attr.aria-pressed]="unreadOnly()" (click)="filter(true)">Non lues</button>
+    </div>
+    @if (error()) { <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="load(page()?.page)">Réessayer</button></div> }
+    @if (loading()) { <p class="state-loading" role="status">Chargement des annonces…</p> }
+    @else if (page(); as result) {
+      <ul class="divide-y divide-line-soft">
+        @for (item of result.content; track item.id) {
+          <li>
+            <button class="flex min-h-14 w-full items-start gap-3 px-5 py-3.5 text-left hover:bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500 sm:px-6" type="button"
+              [attr.aria-expanded]="openId() === item.id" [attr.aria-controls]="'announcement-' + item.id" (click)="toggle(item)">
+              <span class="min-w-0 flex-1">
+                <span class="block break-words text-sm text-ink" [class.font-semibold]="!item.read">{{ item.title }}</span>
+                <span class="mt-0.5 block text-xs text-ink-4">{{ item.establishmentName }} · {{ item.publishedAt | date:'dd/MM/yyyy HH:mm' }}</span>
+              </span>
+              @if (!item.read) { <span class="status-badge status-warning shrink-0">Non lue</span> }
+            </button>
+            <p class="whitespace-pre-wrap break-words px-5 pb-5 text-sm leading-7 text-ink-2 sm:px-6" [id]="'announcement-' + item.id" [hidden]="openId() !== item.id">{{ item.body }}</p>
+          </li>
+        } @empty { <li class="state-empty">{{ unreadOnly() ? 'Toutes vos annonces sont lues.' : 'Aucune annonce reçue.' }}</li> }
+      </ul>
+      <app-pagination [page]="result" noun="annonces" [disabled]="loading()" (pageChange)="load($event)" />
+    }
+  </section>
+</section>

@@ -12,13 +12,20 @@
         @if (can('create')) {
           <div class="flex justify-end"><button class="btn btn-secondary" type="button" (click)="add()" [disabled]="!canAdd()"><svg lucidePlus class="size-4" aria-hidden="true"></svg>Ajouter une salle</button></div>
         }
-        <app-form-rows [headings]="['Code *', 'Nom de la salle *', 'Capacité maximale *']" layout="triple">
+        <app-form-rows [headings]="headings()" [layout]="showCampus() ? 'quadruple' : 'triple'">
           @for (row of rows; track row.key; let index = $index) {
             @if (index > 0) { <div class="col-span-full h-px bg-line-soft" aria-hidden="true"></div> }
             <div class="contents" role="group" [attr.aria-label]="'Salle ' + (index + 1)">
               <label class="form-field"><span class="sr-only">Code de la salle {{ index + 1 }}</span><input class="form-control font-mono uppercase" [name]="'roomCode-' + row.key" [(ngModel)]="row.code" required maxlength="40" placeholder="Ex. A" autocomplete="off" [readOnly]="!!row.saved && !can('update')"></label>
               <label class="form-field"><span class="sr-only">Nom de la salle {{ index + 1 }}</span><input class="form-control" [name]="'roomName-' + row.key" [(ngModel)]="row.name" required maxlength="100" placeholder="Ex. Sixième A" [readOnly]="!!row.saved && !can('update')"></label>
               <label class="form-field"><span class="sr-only">Capacité maximale de la salle {{ index + 1 }}</span><input class="form-control" [name]="'roomMaxStudents-' + row.key" type="number" min="1" step="1" [(ngModel)]="row.maxStudents" required placeholder="Ex. 40" [readOnly]="!!row.saved && !can('update')"></label>
+              @if (showCampus()) {
+                <label class="form-field"><span class="sr-only">Campus de la salle {{ index + 1 }}</span><select class="form-control" [name]="'roomCampus-' + row.key" [(ngModel)]="row.campusId" [disabled]="!!row.saved && !can('update')">
+                  <option value="">Aucun campus</option>
+                  @if (formerCampus(row); as former) { <option [value]="former.campusId">{{ former.campusName || 'Campus' }} (archivé)</option> }
+                  @for (campus of campuses(); track campus.id) { <option [value]="campus.id">{{ campus.name }}</option> }
+                </select></label>
+              }
               <div>@if (!row.saved || can('delete')) { <button class="btn btn-secondary size-11! p-0!" type="button" (click)="remove(row)" [attr.aria-label]="row.saved ? 'Archiver la salle ' + row.saved.name : 'Retirer la salle ' + (index + 1)" [title]="row.saved ? 'Archiver la salle' : 'Retirer la ligne'"><svg lucideTrash2 class="size-4" aria-hidden="true"></svg></button> }</div>
             </div>
           } @empty { <p class="col-span-full state-empty">Aucune salle active.</p> }
@@ -27,7 +34,7 @@
       @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
       <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <p class="text-xs text-ink-4">* Champs obligatoires</p>
-        <div class="flex gap-2"><button class="btn btn-secondary" type="button" (click)="canceled.emit()" [disabled]="saving()">Fermer</button>@if (can('create') || can('update')) { <button class="btn btn-primary" type="submit" [disabled]="saving() || !hasChanges()">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button> }</div>
+        <div class="flex gap-2">@if (can('create') || can('update')) { <button class="btn btn-primary" type="submit" [disabled]="saving() || !hasChanges()">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button> }</div>
       </footer>
     </form>
   }

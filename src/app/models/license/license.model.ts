@@ -1,4 +1,4 @@
-export type LicenseFeature = 'SCHOOL_MANAGEMENT' | 'STUDENT_RECORDS' | 'PARENT_PORTAL' | 'TUITION' | 'ATTENDANCE' | 'LEARNING_CONTENT';
+export type LicenseFeature = 'SCHOOL_MANAGEMENT' | 'STUDENT_RECORDS' | 'PARENT_PORTAL' | 'TUITION' | 'ATTENDANCE' | 'LEARNING_CONTENT' | 'MULTI_CAMPUS';
 export type LicenseState = 'UPCOMING' | 'ACTIVE' | 'EXPIRED' | 'SUSPENDED';
 
 export interface PlatformLicense {
@@ -23,6 +23,18 @@ export interface LicenseOffer {
   enabled: boolean;
   createdAt: string;
 }
+
+export type CreateLicenseOfferRequest = Pick<LicenseOffer, 'code' | 'name' | 'features'>;
+
+export const LICENSE_FEATURE_LABELS: Readonly<Record<LicenseFeature, string>> = {
+  SCHOOL_MANAGEMENT: 'Classes, matières et emplois du temps',
+  STUDENT_RECORDS: 'Dossiers élèves et inscriptions',
+  PARENT_PORTAL: 'Portail parent',
+  TUITION: 'Frais et paiements',
+  ATTENDANCE: 'Présences',
+  LEARNING_CONTENT: 'Cours et devoirs',
+  MULTI_CAMPUS: 'Plusieurs campus'
+};
 
 export interface AssignLicenseRequest {
   offerId: string;

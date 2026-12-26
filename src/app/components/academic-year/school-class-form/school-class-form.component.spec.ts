@@ -134,5 +134,7 @@ describe('SchoolClassFormComponent', () => {
     component['rows'][0] = { id: 0, code: '6A', name: 'Sixième A', series: '' };
     component['save']();
     TestBed.inject(HttpTestingController).expectNone((request) => request.method === 'POST');
+    expect(component['saving']()).toBeFalse();
+    expect(component['rows'][0].code).toBe('6A');
   });
 });

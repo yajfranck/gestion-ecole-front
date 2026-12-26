@@ -1,3 +1,6 @@
+import { paginate } from '../../../shared/pagination/paginate';
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
+import { DatePipe } from '@angular/common';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { ToastService } from '../../../service/toast-service/toast.service';
@@ -10,10 +13,11 @@ import { Component, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AcademicPeriod } from '../../../models/academic-period/academic-period.model';
 import { AcademicPeriodService } from '../../../service/academic-period-service/academic-period.service';
+import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
   selector: 'app-academic-period-list',
-  imports: [TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule],
+  imports: [PaginationComponent, DatePipe, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule],
   templateUrl: './academic-period-list.component.html',
   styleUrl: './academic-period-list.component.css'
 })
@@ -22,7 +26,6 @@ export class AcademicPeriodListComponent implements OnInit {
 
   constructor() {
     this.toast.connect(this.successMessage, 'success');
-    this.toast.connect(this.formError, 'error');
   }
 
   private readonly confirmation = inject(ConfirmationDialogService);
@@ -35,6 +38,7 @@ export class AcademicPeriodListComponent implements OnInit {
   readonly yearEndsOn = input('');
 
   protected readonly periods = signal<AcademicPeriod[]>([]);
+  protected readonly pages = paginate(this.periods);
   protected readonly isLoading = signal(true);
   protected readonly isSaving = signal(false);
   protected readonly archivingId = signal<string | null>(null);
@@ -124,7 +128,6 @@ export class AcademicPeriodListComponent implements OnInit {
     this.confirmation.confirm(`Archiver la période « ${period.name} » ? L’historique sera conservé.`, () => {
 
     this.archivingId.set(period.id);
-    this.formError.set(null);
     this.successMessage.set(null);
     this.periodService.archivePeriod(this.establishmentId(), this.academicYearId(), period.id).subscribe({
       next: () => {
@@ -134,7 +137,7 @@ export class AcademicPeriodListComponent implements OnInit {
         this.load();
       },
       error: (error: unknown) => {
-        this.formError.set(this.errorMessage(error));
+        this.toast.error(this.errorMessage(error));
         this.archivingId.set(null);
       }
     });
@@ -149,6 +152,8 @@ export class AcademicPeriodListComponent implements OnInit {
   }
 
   private errorMessage(error: unknown): string {
+    const subscription = subscriptionError(error);
+    if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
       if (error.status === 400) return 'Vérifiez le nom et les dates : elles doivent rester dans l’année scolaire.';
       if (error.status === 403) return 'Votre compte ne dispose pas de l’autorisation nécessaire pour cette opération.';

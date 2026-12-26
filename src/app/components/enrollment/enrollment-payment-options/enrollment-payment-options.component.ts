@@ -1,4 +1,5 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
+import { CurrencyLabelPipe, MoneyPipe } from '../../../shared/money/money.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -23,7 +24,7 @@ export interface EnrollmentFinanceState {
   readonly error?: string | null;
   readonly loading?: boolean;
 }
-@Component({ selector: 'app-enrollment-payment-options', imports: [FormsModule, CurrencyPipe, DatePipe], changeDetection: ChangeDetectionStrategy.OnPush,
+@Component({ selector: 'app-enrollment-payment-options', imports: [FormsModule, CurrencyLabelPipe, MoneyPipe, DatePipe], changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './enrollment-payment-options.component.html', styleUrl: './enrollment-payment-options.component.css' })
 export class EnrollmentPaymentOptionsComponent {
   readonly establishmentId = input.required<string>();

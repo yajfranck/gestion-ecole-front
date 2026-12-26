@@ -1,3 +1,5 @@
+import type { RecordedAttendanceStatus } from '../attendance/attendance.model';
+
 export interface GuardianChildSummary {
   studentId: string;
   studentNumber: string;
@@ -26,6 +28,10 @@ export interface GuardianTuitionFee {
   totalPaid: number;
   balance: number;
   overdue: boolean;
+  /** Reste dû des seules échéances dépassées. */
+  overdueBalance: number;
+  /** Prochaine échéance non soldée ; `dueDate` est la date générale du frais. */
+  nextDueDate: string | null;
 }
 
 export interface GuardianPayment {
@@ -36,20 +42,15 @@ export interface GuardianPayment {
   paymentMethodName: string;
   reference: string | null;
   receivedAt: string;
+  /** Part annulée ou remboursée. */
+  reversedAmount: number;
 }
 
-export interface GuardianAttendanceHistory {
-  establishmentId: string;
-  academicYearId: string;
-  studentId: string;
-  from: string;
-  to: string;
-  records: {
-    date: string;
-    status: 'PRESENT' | 'ABSENT';
-    absenceJustified: boolean;
-    parentComment: string | null;
-    createdAt: string;
-    updatedAt: string;
-  }[];
+export interface GuardianAttendanceEntry {
+  date: string;
+  status: RecordedAttendanceStatus;
+  absenceJustified: boolean;
+  parentComment: string | null;
+  createdAt: string;
+  updatedAt: string;
 }

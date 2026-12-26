@@ -1,0 +1,12 @@
+:host { display: inline-grid; flex-shrink: 0; }
+svg { width: 100%; height: 100%; }
+.tile { fill: var(--color-brand-700); }
+.mark { fill: #fff; }
+.tassel { fill: var(--color-marker); }
+.tassel-cord { fill: none; stroke: var(--color-marker); stroke-width: 2.4; stroke-linecap: round; }
+
+/* Sur un fond sombre ou une photo : tuile blanche, dessin bleu. */
+:host(.is-inverted) .tile { fill: #fff; }
+:host(.is-inverted) .mark { fill: var(--color-brand-700); }
+:host(.is-inverted) .tassel { fill: #f2b705; }
+:host(.is-inverted) .tassel-cord { stroke: #f2b705; }

@@ -26,8 +26,12 @@ describe('EnrollmentService', () => {
   });
 
   it('lists the students of a class', () => {
-    service.getClassStudents('school-1', 'year-1', 'class-1').subscribe();
-    http.expectOne(`${environment.apiUrl}/establishments/school-1/school-years/year-1/classes/class-1/students`).flush([]);
+    let received: unknown;
+    service.getClassStudents('school-1', 'year-1', 'class-1').subscribe(students => received = students);
+    const request = http.expectOne(`${environment.apiUrl}/establishments/school-1/school-years/year-1/classes/class-1/students`);
+    expect(request.request.method).toBe('GET');
+    request.flush([{ id: 'student-1' }]);
+    expect(received).toEqual([jasmine.objectContaining({ id: 'student-1' })]);
   });
 
   it('enregistre salle, décision et versements dans la même requête', () => {

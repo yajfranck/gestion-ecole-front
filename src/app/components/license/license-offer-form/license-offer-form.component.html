@@ -1,0 +1,15 @@
+<form class="form-grid" (ngSubmit)="save()" [attr.aria-busy]="saving()">
+  <label class="form-field"><span class="form-label is-required">Nom de l’offre</span><input class="form-control" name="offerName" autofocus maxlength="100" required [(ngModel)]="name" [disabled]="saving()"></label>
+  <label class="form-field"><span class="form-label is-required">Code</span><input class="form-control" name="offerCode" maxlength="40" required [(ngModel)]="code" [disabled]="saving()"><span class="form-hint">Identifiant unique de l’offre, 40 caractères au plus.</span></label>
+  <fieldset class="form-field-wide m-0 min-w-0 border-0 p-0" [disabled]="saving()">
+    <legend class="form-label is-required">Fonctionnalités incluses</legend>
+    <div class="mt-1 grid sm:grid-cols-2">
+      @for (choice of choices; track choice[0]) { <label class="flex min-h-11 items-center gap-3 text-sm text-ink-2"><input type="checkbox" [name]="choice[0]" [checked]="features().has(choice[0])" (change)="toggle(choice[0], $any($event.target).checked)">{{ choice[1] }}</label> }
+    </div>
+  </fieldset>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+  <div class="form-actions">
+    <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
+    <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Création…' : 'Créer l’offre' }}</button>
+  </div>
+</form>

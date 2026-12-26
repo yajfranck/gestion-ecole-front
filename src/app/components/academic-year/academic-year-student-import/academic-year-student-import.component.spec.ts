@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
+import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { providePermissionFixture } from '../../../testing/permission-fixture';
 import { StudentImportService } from '../../../service/student-import-service/student-import.service';
 import { FileDownloadService } from '../../../service/file-download-service/file-download.service';
@@ -68,7 +69,7 @@ describe('AcademicYearStudentImportComponent', () => {
     choose(fixture, csv());
     launch(fixture);
 
-    expect(api.submit).toHaveBeenCalledOnceWith('school', 'year', jasmine.any(File));
+    expect(api.submit).toHaveBeenCalledOnceWith('school', 'year', jasmine.any(File), '');
     expect(api.get).not.toHaveBeenCalled();
 
     jasmine.clock().tick(2000);
@@ -137,5 +138,16 @@ describe('AcademicYearStudentImportComponent', () => {
 
     expect(fixture.nativeElement.querySelector('input[type=file]')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('ne dispose pas des droits nécessaires');
+  });
+
+  it('transmet le motif d’approbation du report d’un compte habilité', () => {
+    const access = TestBed.inject(WorkspaceAccessService);
+    (access.authorities as unknown as { set(value: string[]): void }).set([...rights, 'can_payment_schedule_override']);
+    api.submit.and.returnValue(of(accepted));
+    const fixture = mount();
+    choose(fixture, csv());
+    fixture.componentInstance['deferralReason'].set(' Accord ');
+    fixture.componentInstance['submit']();
+    expect(api.submit).toHaveBeenCalledOnceWith('school', 'year', jasmine.any(File), 'Accord');
   });
 });

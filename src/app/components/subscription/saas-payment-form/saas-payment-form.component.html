@@ -1,0 +1,14 @@
+<form class="form-grid" (ngSubmit)="save()" [attr.aria-busy]="saving()">
+  <p class="text-sm text-ink-3 md:col-span-2">Facture <span class="font-mono">{{ invoice().number }}</span> · reste à payer {{ balance() }}</p>
+  <label class="form-field"><span class="form-label is-required">Montant reçu ({{ unit() }})</span><input class="form-control" type="number" inputmode="decimal" name="amount" min="0.01" step="any" autofocus required [(ngModel)]="amount" [disabled]="saving()"></label>
+  <label class="form-field"><span class="form-label is-required">Moyen de paiement</span>
+    <select class="form-control" name="method" required [(ngModel)]="method" [disabled]="saving()"><option value="" disabled>Choisir</option>@for (item of methods; track item[0]) { <option [value]="item[0]">{{ item[1] }}</option> }</select>
+  </label>
+  <label class="form-field"><span class="form-label is-required">Date du paiement</span><input class="form-control" type="date" name="paidOn" required [max]="today" [(ngModel)]="paidOn" [disabled]="saving()"></label>
+  <label class="form-field"><span class="form-label">Référence</span><input class="form-control" name="reference" maxlength="100" [(ngModel)]="reference" [disabled]="saving()"><span class="form-hint">Numéro de virement ou de transaction.</span></label>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+  <div class="form-actions">
+    <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
+    <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer le paiement' }}</button>
+  </div>
+</form>

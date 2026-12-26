@@ -481,4 +481,26 @@ describe('TuitionFeeWizardComponent', () => {
     component['submit']();
     expect(http.expectOne(item => item.method === 'POST' && item.url.endsWith('/tuition-fees')).request.body.description).toBe('Tenue');
   });
+
+  for (const allowed of [true, false]) {
+    it(`${allowed ? 'demande' : 'explique sans le demander'} le motif d’approbation d’un report refusé`, () => {
+      const { fixture, http, component, text, fill } = create(['can_tuition_create', 'can_tuition_fee_type_read', ...(allowed ? ['can_payment_schedule_override'] : [])]);
+      fill();
+      component['step'].set(3);
+      component['submit']();
+      const url = (request: { method: string; url: string }) => request.method === 'POST' && request.url.endsWith('/tuition-fees');
+      const first = http.expectOne(url);
+      expect(first.request.body.deferralApprovalReason).toBeUndefined();
+      first.flush({ detail: 'This deferral requires approval by an authorized user and a reason' }, { status: 400, statusText: 'Bad Request' });
+      fixture.detectChanges();
+      expect(!!fixture.nativeElement.querySelector('textarea[name="deferralApprovalReason"]')).toBe(allowed);
+      expect(text()).toContain(allowed ? 'Motif d’approbation du report' : 'Votre compte ne permet pas de l’accorder');
+      component['submit']();
+      http.expectNone(url);
+      if (!allowed) return;
+      component['deferralReason'].set(' Accord ');
+      component['submit']();
+      expect(http.expectOne(url).request.body.deferralApprovalReason).toBe('Accord');
+    });
+  }
 });

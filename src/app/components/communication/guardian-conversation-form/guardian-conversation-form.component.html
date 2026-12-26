@@ -1,0 +1,16 @@
+<form class="form-grid" (ngSubmit)="save()" [attr.aria-busy]="saving()">
+  <label class="form-field form-field-wide"><span class="form-label is-required">Enfant concerné</span>
+    <select class="form-control" name="childId" required [ngModel]="childId()" (ngModelChange)="childId.set($event)" [disabled]="saving()">
+      <option value="" disabled>Choisir un enfant</option>
+      @for (child of children(); track child.id) { <option [value]="child.id">{{ child.firstName }} {{ child.lastName }}</option> }
+    </select>
+    <span class="form-hint">Le message est envoyé à l’école de cet enfant.</span>
+  </label>
+  <label class="form-field form-field-wide"><span class="form-label is-required">Objet</span><input class="form-control" name="subject" maxlength="160" required [(ngModel)]="subject" [disabled]="saving()"></label>
+  <label class="form-field form-field-wide"><span class="form-label is-required">Message</span><textarea class="form-control min-h-32" name="body" maxlength="4000" required [(ngModel)]="body" [disabled]="saving()"></textarea></label>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+  <div class="form-actions">
+    <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
+    <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Envoi…' : 'Envoyer' }}</button>
+  </div>
+</form>

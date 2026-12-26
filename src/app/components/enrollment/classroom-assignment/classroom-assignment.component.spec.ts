@@ -7,6 +7,7 @@ import { environment } from '../../../../environments/environment';
 import type { ClassroomAssignmentCandidate } from '../../../models/classroom-assignment/classroom-assignment.model';
 import { providePermissionFixture } from '../../../testing/permission-fixture';
 import { ClassroomAssignmentComponent } from './classroom-assignment.component';
+import { ToastService } from '../../../service/toast-service/toast.service';
 
 describe('ClassroomAssignmentComponent', () => {
   const year = `${environment.apiUrl}/establishments/school/school-years/year`;
@@ -51,7 +52,7 @@ describe('ClassroomAssignmentComponent', () => {
     http.expectOne(`${classUrl}/classrooms`).flush([room('room-a', 'Sixième A', 22, 8)]);
     const request = candidatesRequest();
     expect(request.request.params.get('withoutClassroomOnly')).toBe('true');
-    expect(request.request.params.get('size')).toBe('20');
+    expect(request.request.params.get('size')).toBe('10');
     request.flush(page([candidate('1')]));
     fixture.detectChanges();
 
@@ -95,7 +96,7 @@ describe('ClassroomAssignmentComponent', () => {
     candidatesRequest().flush(page([]));
     fixture.detectChanges();
 
-    expect(text()).toContain('1 élève rattaché à Sixième A. Sixième A · 23/30 · 7 places libres.');
+    expect(TestBed.inject(ToastService).notifications().at(-1)?.message).toContain('1 élève rattaché à Sixième A. Sixième A · 23/30 · 7 places libres.');
     expect(value<ReadonlyMap<string, unknown>>('selected').size).toBe(0);
   });
 

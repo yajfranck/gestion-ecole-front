@@ -1,9 +1,13 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { subscriptionError } from '../shared/subscription-error';
 import { API_PERMISSIONS } from './api-permissions';
 import { WorkspaceAccessService } from './workspace-access.service';
+
+/** Lecture exploratoire : son refus est traité par l'appelant, sans bandeau « Accès refusé ». */
+export const SILENT_FORBIDDEN = new HttpContextToken<boolean>(() => false);
 
 const rules = API_PERMISSIONS.map(([method, path, permission]) => ({
   method, path, permission,
@@ -16,7 +20,13 @@ export function requestPermissions(method: string, path: string, body: unknown):
   const rule = rules.find((item) => item.method === method && item.pattern.test(path));
   if (!rule) return null; // Routes publiques ou nouvelles : le backend décide toujours.
   const permissions: string[] = [rule.permission];
-  const request = body && typeof body === 'object' ? body as Record<string, unknown> : {};
+  const request = body instanceof FormData ? Object.fromEntries(body.entries())
+    : body && typeof body === 'object' ? body as Record<string, unknown> : {};
+  // Approuver un report de paiement exige le droit de dérogation (frais, application aux inscrits, import CSV).
+  if (request['deferralApprovalReason'] != null && ['can_tuition_create', 'can_tuition_apply', 'can_student_import'].includes(rule.permission)) {
+    permissions.push('can_payment_schedule_override');
+  }
+  if (rule.permission === 'can_student_update' && request['healthNotes'] != null) permissions.push('can_student_health_read');
   if (rule.permission === 'can_tuition_create' && request['paymentTerms'] != null) {
     permissions.push('can_payment_plan_create');
   }
@@ -48,9 +58,12 @@ export function requestPermissions(method: string, path: string, body: unknown):
 
 export function requestRequiresPlatformScope(method: string, path: string): boolean {
   return path === '/dashboard'
+    || /^\/admin\/(?:subscriptions|invoices|payments)(?:\/|$)/.test(path)
+    || /^\/admin\/establishments\/[^/]+\/subscriptions\/?$/.test(path)
     || path === '/user'
     || path === '/role'
-    || path.startsWith('/role/');
+    || path.startsWith('/role/')
+    || (method === 'POST' && /^\/establishments\/[^/]+\/reactivation\/?$/.test(path));
 }
 
 export const permissionInterceptor: HttpInterceptorFn = (request, next) => {
@@ -70,7 +83,9 @@ export const permissionInterceptor: HttpInterceptorFn = (request, next) => {
     return throwError(() => new HttpErrorResponse({ status: 403, statusText: 'Forbidden', url: request.url, error: { message } }));
   }
   return next(request).pipe(catchError((error: unknown) => {
-    if (error instanceof HttpErrorResponse && error.status === 403) {
+    if (request.context.get(SILENT_FORBIDDEN)) return throwError(() => error);
+    // Refus d'abonnement : le bandeau de l'école et la vue appelante l'expliquent déjà.
+    if (!subscriptionError(error) && error instanceof HttpErrorResponse && error.status === 403) {
       access.notice.set('Accès refusé. Vos droits, votre périmètre ou la licence ne permettent pas cette opération.');
     }
     return throwError(() => error);

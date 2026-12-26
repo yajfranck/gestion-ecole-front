@@ -9,16 +9,16 @@ import { FileDownloadService } from '../../../service/file-download-service/file
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 describe('StudentReportComponent',()=>{
   it('applies filters, pages through results and exports the applied query',async()=>{
-    const api=jasmine.createSpyObj<StudentReportService>('StudentReportService',['find','export']);api.find.and.returnValue(of({content:[],page:0,size:25,totalElements:40,totalStudents:30,totals:[]}));api.export.and.returnValue(of(new Blob(['rapport'])));
+    const api=jasmine.createSpyObj<StudentReportService>('StudentReportService',['find','export']);api.find.and.returnValue(of({content:[],page:0,size:10,totalElements:40,totalStudents:30,totals:[]}));api.export.and.returnValue(of(new Blob(['rapport'])));
     const download=jasmine.createSpyObj<FileDownloadService>('FileDownloadService',['save']);
     TestBed.configureTestingModule({providers:[provideZonelessChangeDetection(),{provide:StudentReportService,useValue:api},{provide:ClassroomService,useValue:{}},{provide:FileDownloadService,useValue:download},{provide:WorkspaceAccessService,useValue:{hasPermission:()=>false}}]});
     const fixture=TestBed.createComponent(StudentReportComponent);fixture.componentRef.setInput('establishmentId','school');fixture.componentRef.setInput('academicYearId','year');fixture.detectChanges();await fixture.whenStable();
     expect(fixture.nativeElement.textContent).toContain('30 élève(s)');fixture.componentInstance['filters']={paymentReason:'Chèque',paymentMethodCode:'OTHER'};fixture.componentInstance['apply']();fixture.componentInstance['page'](1);
-    expect(api.find.calls.mostRecent().args).toEqual(['school','year',{paymentReason:'Chèque',paymentMethodCode:'OTHER',page:1,size:25}]);
+    expect(api.find.calls.mostRecent().args).toEqual(['school','year',{paymentReason:'Chèque',paymentMethodCode:'OTHER',page:1,size:10}]);
     fixture.componentInstance['export']();expect(api.export.calls.mostRecent().args[2].paymentReason).toBe('Chèque');expect(download.save).toHaveBeenCalled();
   });
   it('groupe les filtres en trois blocs et neutralise la salle sans classe choisie',async()=>{
-    const api=jasmine.createSpyObj<StudentReportService>('StudentReportService',['find','export']);api.find.and.returnValue(of({content:[],page:0,size:25,totalElements:0,totalStudents:0,totals:[]}));
+    const api=jasmine.createSpyObj<StudentReportService>('StudentReportService',['find','export']);api.find.and.returnValue(of({content:[],page:0,size:10,totalElements:0,totalStudents:0,totals:[]}));
     TestBed.configureTestingModule({providers:[provideZonelessChangeDetection(),{provide:StudentReportService,useValue:api},{provide:ClassroomService,useValue:{}},{provide:FileDownloadService,useValue:{save:()=>undefined}},{provide:WorkspaceAccessService,useValue:{hasPermission:()=>false}}]});
     const fixture=TestBed.createComponent(StudentReportComponent);fixture.componentRef.setInput('establishmentId','school');fixture.componentRef.setInput('academicYearId','year');fixture.detectChanges();await fixture.whenStable();
     const root=fixture.nativeElement as HTMLElement;
@@ -29,13 +29,13 @@ describe('StudentReportComponent',()=>{
   });
   it('exporte en PDF et affiche le détail d’un refus reçu en Blob',async()=>{
     const api=jasmine.createSpyObj<StudentReportService>('StudentReportService',['find','export','exportPdf']);
-    api.find.and.returnValue(of({content:[],page:0,size:25,totalElements:0,totalStudents:0,totals:[]}));
+    api.find.and.returnValue(of({content:[],page:0,size:10,totalElements:0,totalStudents:0,totals:[]}));
     api.exportPdf.and.returnValue(of(new Blob(['%PDF'])));
     const download=jasmine.createSpyObj<FileDownloadService>('FileDownloadService',['save']);
     TestBed.configureTestingModule({providers:[provideZonelessChangeDetection(),{provide:StudentReportService,useValue:api},{provide:ClassroomService,useValue:{}},{provide:FileDownloadService,useValue:download},{provide:WorkspaceAccessService,useValue:{hasPermission:()=>false}}]});
     const fixture=TestBed.createComponent(StudentReportComponent);fixture.componentRef.setInput('establishmentId','school');fixture.componentRef.setInput('academicYearId','year');fixture.detectChanges();await fixture.whenStable();
     fixture.componentInstance['export']('pdf');
-    expect(api.exportPdf).toHaveBeenCalledWith('school','year',{page:0,size:25});
+    expect(api.exportPdf).toHaveBeenCalledWith('school','year',{page:0,size:10});
     // Content-Disposition n'est pas lisible entre origines : le nom vient du client.
     expect(download.save).toHaveBeenCalledWith(jasmine.any(Blob),'rapport-eleves.pdf');
 

@@ -1,14 +1,11 @@
 <section class="page">
   <header class="page-header">
     <div>
-      <h2 class="section-title">Postes de l’établissement</h2>
+      <h2 class="page-heading">Postes de l’établissement</h2>
       <p class="section-hint">Les rôles du poste sont hérités par les membres qui l’occupent.</p>
     </div>
   </header>
 
-  @if (actionError()) {
-    <p class="rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">{{ actionError() }}</p>
-  }
   @if (!access.hasPermission('can_position_read', establishmentId())) {
     <p class="state-empty">La consultation des postes n’est pas autorisée pour votre compte.</p>
   } @else if (isLoading()) {
@@ -16,12 +13,12 @@
   } @else if (errorMessage()) {
     <section class="section"><div class="state-error" role="alert"><p>{{ errorMessage() }}</p><button class="state-retry" type="button" (click)="load()">Réessayer</button></div></section>
   } @else {
-    <div class="table-wrap rounded-xl border border-line bg-white">
+    <div class="rounded-xl border border-line bg-white"><div class="table-wrap rounded-t-xl">
       <table class="min-w-2xl w-full text-left text-sm">
         <caption class="sr-only">Postes et rôles hérités de l’établissement</caption>
         <thead class="table-head"><tr><th class="px-4 py-3 font-semibold sm:px-5">Poste</th><th class="px-4 py-3 font-semibold sm:px-5">Rôles hérités</th><th class="px-4 py-3 font-semibold sm:px-5">État</th><th class="px-4 py-3 text-right font-semibold sm:px-5">Actions</th></tr></thead>
         <tbody class="divide-y divide-line-soft">
-          @for (position of positions(); track position.id) {
+          @for (position of pages.rows(); track position.id) {
             <tr class="align-top">
               <td class="px-4 py-3 font-semibold text-ink-2 sm:px-5">{{ position.name }}</td>
               <td class="px-4 py-3 sm:px-5">
@@ -89,7 +86,7 @@
           }
         </tbody>
       </table>
-    </div>
+    </div><app-pagination [page]="pages.info()" noun="postes" (pageChange)="pages.go($event)" /></div>
 
   }
     <app-form-modal #createPositionModal title="Créer un poste" *appPermission="'can_position_create'" (opened)="successMessage.set(null); actionError.set(null)"><ng-template><app-position-form [establishmentId]="establishmentId()" [roles]="roles()" [isLoadingRoles]="isLoadingRoles()" [roleLoadError]="roleLoadError()" (created)="onPositionCreated(); createPositionModal.complete()" (busyChange)="createPositionModal.working.set($event)" /></ng-template></app-form-modal>

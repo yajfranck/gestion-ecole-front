@@ -19,7 +19,7 @@
         <caption class="sr-only">Modèles de paiement actifs</caption>
         <thead class="table-head"><tr><th scope="col" class="px-4 py-3 font-semibold sm:pl-6">Modèle</th><th scope="col" class="px-4 py-3 font-semibold">Type de frais</th><th scope="col" class="px-4 py-3 font-semibold">Règles</th><th scope="col" class="px-4 py-3 font-semibold">S’applique à</th><th scope="col" class="px-4 py-3 text-right font-semibold sm:pr-6">Actions</th></tr></thead>
         <tbody class="divide-y divide-line-soft">
-          @for (plan of activePlans(); track plan.id) {
+          @for (plan of pages.rows(); track plan.id) {
             <tr class="hover:bg-subtle">
               <th scope="row" class="px-4 py-4 font-semibold text-ink sm:pl-6">{{ plan.name }}<span class="mt-0.5 block text-xs font-normal text-ink-4">{{ plan.defaultPlan ? 'Par défaut · ' : '' }}version {{ plan.version }}</span></th>
               <td class="px-4 py-4 text-ink-3">{{ typeName(plan.feeTypeId) }}</td>
@@ -36,6 +36,7 @@
         </tbody>
       </table>
     </div>
+    <app-pagination [page]="pages.info()" noun="modèles" (pageChange)="pages.go($event)" />
   }
 </section>
 
@@ -96,7 +97,7 @@
             <span class="form-hint">Tolérance après l’échéance avant de signaler un retard.</span>
           </label>
           @if (model.inInstallments) {
-            <div class="overflow-x-auto md:col-span-2">
+            <div class="table-wrap md:col-span-2">
               <table class="w-full min-w-[36rem] text-left text-sm">
                 <caption class="sr-only">Détail des tranches</caption>
                 <thead class="table-head"><tr><th scope="col" class="p-2">Libellé</th><th scope="col" class="p-2">{{ model.unit === 'percentage' ? 'Part (%)' : 'Montant' }}</th><th scope="col" class="p-2">{{ model.due === 'FIXED' ? 'Date' : 'Délai (jours)' }}</th><th scope="col" class="p-2">Exigée à l’inscription</th></tr></thead>

@@ -5,6 +5,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { environment } from '../../../../environments/environment';
+import { pageOf } from '../../../testing/page-fixture';
 import { AcademicYearClassesComponent } from './academic-year-classes.component';
 
 describe('AcademicYearClassesComponent', () => {
@@ -25,7 +26,8 @@ describe('AcademicYearClassesComponent', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(AcademicYearClassesComponent);
     fixture.detectChanges();
-    http.expectOne(`${base}/classes?academicYearId=year-1`).flush([]);
+    http.expectOne(request => request.url === `${base}/classes/series`).flush([]);
+    http.expectOne(request => request.url === `${base}/classes/search`).flush(pageOf([]));
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent;

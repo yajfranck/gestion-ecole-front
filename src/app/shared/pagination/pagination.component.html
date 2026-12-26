@@ -1,0 +1,38 @@
+@if (visible()) {
+  <!-- La barre s'adapte à la place disponible dans la liste, pas à la largeur de l'écran. -->
+  <div class="@container">
+    <nav class="flex flex-col gap-2 border-t border-line-soft px-4 py-3 text-sm text-ink-3 tabular-nums @[46rem]:flex-row @[46rem]:items-center @[46rem]:justify-between @[46rem]:gap-4 @[46rem]:px-6" [attr.aria-label]="'Pages : ' + noun()">
+      <p class="pager-range text-center" aria-live="polite">
+        @if (range(); as rows) {
+          <strong class="font-semibold text-ink-2">{{ rows.from }}–{{ rows.to }}</strong>
+          @if (page().totalElements !== null) { sur <strong class="font-semibold text-ink-2">{{ page().totalElements }}</strong> }
+        } @else if (page().totalElements !== null) {
+          <strong class="font-semibold text-ink-2">{{ page().totalElements }}</strong>
+        }
+        {{ noun() }}
+      </p>
+      <div class="flex items-center justify-between gap-1">
+        <button class="pager-button gap-1 px-3 font-semibold" type="button" [disabled]="disabled() || page().first" (click)="go(page().page - 1)">
+          <svg lucideChevronLeft class="size-4" aria-hidden="true"></svg>Précédent
+        </button>
+        <span class="pager-compact font-medium text-ink-2" [class]="slots().length ? '@[46rem]:hidden' : ''">Page {{ page().page + 1 }}@if (page().totalPages !== null) { sur {{ page().totalPages }}}</span>
+        @if (slots().length) {
+          <ol class="pager-numbers hidden items-center gap-1 @[46rem]:flex">
+            @for (slot of slots(); track $index) {
+              <li>
+                @if (slot === null) {
+                  <span class="inline-flex min-h-11 min-w-11 items-center justify-center" aria-hidden="true">…</span>
+                } @else {
+                  <button class="pager-button min-w-11 justify-center px-2 font-medium" type="button" [disabled]="disabled()" [attr.aria-label]="'Page ' + (slot + 1)" [attr.aria-current]="slot === page().page ? 'page' : null" (click)="go(slot)">{{ slot + 1 }}</button>
+                }
+              </li>
+            }
+          </ol>
+        }
+        <button class="pager-button gap-1 px-3 font-semibold" type="button" [disabled]="disabled() || page().last" (click)="go(page().page + 1)">
+          Suivant<svg lucideChevronRight class="size-4" aria-hidden="true"></svg>
+        </button>
+      </div>
+    </nav>
+  </div>
+}

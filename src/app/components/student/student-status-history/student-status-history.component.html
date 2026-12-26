@@ -1,0 +1,24 @@
+<section class="border-b border-line-soft px-5 py-4 sm:px-6" aria-label="Statut du dossier">
+  <h3 class="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">Statut du dossier @if (student().status; as status) { <app-student-status-badge [status]="status" /> }</h3>
+  @if (loading()) {
+    <p class="mt-2 text-sm text-ink-4" role="status">Chargement de l’historique…</p>
+  } @else if (error()) {
+    <p class="mt-2 text-sm text-danger" role="alert">{{ error() }} <button class="state-retry" type="button" (click)="load()">Réessayer</button></p>
+  } @else if (!entries().length) {
+    <p class="mt-2 text-sm text-ink-4">Aucun changement de statut enregistré.</p>
+  } @else {
+    <details class="mt-1">
+      <summary class="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-brand-500">Historique ({{ entries().length }})</summary>
+      <ol class="divide-y divide-line-soft">
+        @for (entry of entries(); track entry.id) {
+          <li class="py-3 text-sm">
+            <p class="flex flex-wrap items-center gap-2">@if (entry.fromStatus) { <app-student-status-badge [status]="entry.fromStatus" /><span aria-hidden="true">→</span><span class="sr-only">devient</span> }<app-student-status-badge [status]="entry.toStatus" /><span class="text-ink-3">le {{ entry.effectiveDate | date:'dd/MM/yyyy' }}</span></p>
+            @if (entry.reason) { <p class="mt-1 text-ink-2">{{ entry.reason }}</p> }
+            @if (entry.destinationSchool) { <p class="mt-1 text-ink-3">École de destination : {{ entry.destinationSchool }}</p> }
+            <p class="mt-1 text-xs text-ink-4">Enregistré le {{ entry.changedAt | date:'dd/MM/yyyy à HH:mm' }} par {{ entry.changedBy }}</p>
+          </li>
+        }
+      </ol>
+    </details>
+  }
+</section>

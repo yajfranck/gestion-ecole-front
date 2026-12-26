@@ -1,3 +1,5 @@
+import { paginate } from '../../../shared/pagination/paginate';
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -21,7 +23,7 @@ import { TableActionsComponent } from '../../../shared/table-actions/table-actio
 /** Paramétrage des modèles de paiement : tranches, versement partiel, remise et élèves concernés. */
 @Component({
   selector: 'app-payment-plan-manager',
-  imports: [FormsModule, FormModalComponent, PermissionDirective, StudentAutocompleteComponent, TableActionDirective, TableActionsComponent],
+  imports: [PaginationComponent, FormsModule, FormModalComponent, PermissionDirective, StudentAutocompleteComponent, TableActionDirective, TableActionsComponent],
   templateUrl: './payment-plan-manager.component.html',
   styleUrl: './payment-plan-manager.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -57,6 +59,7 @@ export class PaymentPlanManagerComponent {
   private readonly pickedStudents = signal<readonly Student[]>([]);
   protected readonly activePlans = computed(() => this.plans().filter(plan => plan.enabled)
     .sort((left, right) => this.typeName(left.feeTypeId).localeCompare(this.typeName(right.feeTypeId), 'fr') || left.name.localeCompare(right.name, 'fr')));
+  protected readonly pages = paginate(this.activePlans);
   private revision = 0;
 
   constructor() {

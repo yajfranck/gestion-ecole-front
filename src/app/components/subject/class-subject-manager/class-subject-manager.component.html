@@ -16,7 +16,7 @@
           @for (item of assignedSubjects(); track item.assignment.id; let index = $index) {
             @if (index > 0) { <div class="col-span-full h-px bg-line-soft" aria-hidden="true"></div> }
             <div class="contents" role="group" [attr.aria-label]="'Matière ' + (item.subject?.name ?? 'indisponible')">
-              <div class="form-control flex items-center gap-2 bg-subtle text-sm"><span class="min-w-0 break-words">{{ item.subject?.name ?? 'Matière indisponible' }}</span><span class="shrink-0 font-mono text-xs text-brand-500">{{ item.subject?.code }}</span></div>
+              <div class="form-control flex items-center gap-2 bg-subtle text-sm"><span class="min-w-0 break-words">{{ item.subject?.name ?? 'Matière indisponible' }}</span><span class="shrink-0 font-mono text-[0.8125rem] text-ink-3">{{ item.subject?.code }}</span></div>
               <div>@if (access.hasPermission('can_class_subject_unassign', establishmentId())) { <button class="btn btn-secondary size-11! p-0!" type="button" (click)="unassign(item.assignment)" [attr.aria-label]="'Retirer la matière ' + (item.subject?.name ?? 'indisponible')" title="Retirer la matière de la classe"><svg lucideTrash2 class="size-4" aria-hidden="true"></svg></button> }</div>
             </div>
           }
@@ -36,7 +36,7 @@
       @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
       <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <p class="text-xs text-ink-4">* Champ obligatoire</p>
-        <div class="flex gap-2"><button class="btn btn-secondary" type="button" (click)="canceled.emit()" [disabled]="busy()">Fermer</button>@if (access.hasPermission('can_class_subject_assign', establishmentId())) { <button class="btn btn-primary" type="submit" [disabled]="busy() || !rows.length">{{ busy() ? 'Enregistrement…' : 'Enregistrer' }}</button> }</div>
+        <div class="flex gap-2">@if (access.hasPermission('can_class_subject_assign', establishmentId())) { <button class="btn btn-primary" type="submit" [disabled]="busy() || !rows.length">{{ busy() ? 'Enregistrement…' : 'Enregistrer' }}</button> }</div>
       </footer>
     </form>
   }

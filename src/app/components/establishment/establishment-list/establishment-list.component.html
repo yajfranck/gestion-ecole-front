@@ -57,10 +57,6 @@
     </aside>
   }
 
-  @if (deactivateError()) {
-    <p class="rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">{{ deactivateError() }}</p>
-  }
-
   @if (!access.has('can_establishment_read')) {
     <section class="section" aria-label="Accès refusé"><p class="state-empty">La consultation de la liste des établissements n’est pas autorisée pour votre compte.</p></section>
   } @else if (isLoading()) {
@@ -123,7 +119,9 @@
                 [licenseLoading]="isLoadingLicenses()"
                 [deactivating]="deactivatingId() === establishment.id"
                 (registerLicense)="startLicenseRegistration($event.establishment, $event.trigger)"
-                (deactivate)="deactivateEstablishment($event)" />
+                [reactivating]="reactivatingId() === establishment.id"
+                (deactivate)="deactivateEstablishment($event)"
+                (reactivate)="reactivateEstablishment($event)" />
             </li>
           }
         </ul>

@@ -1,4 +1,6 @@
 import { withPermissionChecks } from '../../../testing/permission-fixture';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -13,8 +15,8 @@ describe('EstablishmentNavComponent', () => {
 
   beforeEach(() => TestBed.configureTestingModule({
     imports: [EstablishmentNavComponent],
-    providers: [provideZonelessChangeDetection(), provideRouter([{ path: '**', children: [] }]),
-      { provide: LicenseAccessService, useValue: { canUse: () => false } },
+    providers: [provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(), provideRouter([{ path: '**', children: [] }]),
+      { provide: LicenseAccessService, useValue: { canUse: () => false, loading: () => false, decision: () => 'unknown' } },
       { provide: WorkspaceAccessService, useValue: withPermissionChecks({ hasPermission: (permission: string) => ['can_employee_read', 'can_position_read', 'can_role_read', 'can_permission_read', 'can_student_read', 'can_subject_read', 'can_school_class_read', 'can_enrollment_read', 'can_timetable_read', 'can_academic_period_read', 'can_tuition_read', 'can_academic_year_read'].includes(permission) }) }]
   }));
 
@@ -125,6 +127,37 @@ describe('EstablishmentNavComponent', () => {
     context.selectAcademicYear(year('year-1'));
     const fixture = create();
     expect(labels(fixture.nativeElement).filter((label) => label === 'Présences et absences').length).toBe(1);
+    const all = labels(fixture.nativeElement);
+    expect(all).toContain('Inscriptions');
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it('masque Messages pour un compte plateforme qui n’est pas employé de l’école', () => {
+    const access = TestBed.inject(WorkspaceAccessService);
+    spyOn(access, 'hasPermission').and.returnValue(true);
+    const member = spyOn(access, 'isMember').and.returnValue(false);
+    const outsider = labels(create().nativeElement);
+    expect(outsider).toContain('Gestion des annonces');
+    expect(outsider).not.toContain('Messages');
+    member.and.returnValue(true);
+    expect(labels(create().nativeElement)).toContain('Messages');
+  });
+
+  it('n’affiche Campus que si le serveur confirme l’option pour cet établissement', () => {
+    spyOn(TestBed.inject(WorkspaceAccessService), 'hasPermission').and.returnValue(true);
+    TestBed.inject(WorkspaceContextService).selectEstablishment(school);
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = create();
+    expect(labels(fixture.nativeElement)).not.toContain('Campus');
+    http.expectOne(request => request.url.endsWith('/school-1/campuses')).flush([]);
+    fixture.detectChanges();
+    expect(labels(fixture.nativeElement)).toContain('Campus');
+    TestBed.inject(WorkspaceContextService).selectEstablishment({ ...school, id: 'school-2' });
+    fixture.componentRef.setInput('establishmentId', 'school-2');
+    fixture.detectChanges();
+    http.expectOne(request => request.url.endsWith('/school-2/campuses')).flush({}, { status: 403, statusText: 'Forbidden' });
+    fixture.detectChanges();
+    expect(labels(fixture.nativeElement)).not.toContain('Campus');
   });
 
   it('préserve le contexte et rétablit le sélecteur après annulation de navigation', async () => {

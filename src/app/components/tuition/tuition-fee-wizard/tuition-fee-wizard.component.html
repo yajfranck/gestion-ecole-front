@@ -21,7 +21,7 @@
                 @for (type of feeTypes(); track type.id) { <option [value]="type.id">{{ type.name }} · {{ type.code }}</option> }
               </select>
               @if (canCreateType()) {
-                <button class="text-sm font-semibold text-brand-500 underline" type="button" [disabled]="creatingType() || isSaving()" (click)="openTypeForm()">＋ Nouveau type de frais</button>
+                <button class="btn btn-quiet" type="button" [disabled]="creatingType() || isSaving()" (click)="openTypeForm()">＋ Nouveau type de frais</button>
               }
             </div>
             @if (!feeTypes().length && !canCreateType()) {
@@ -65,7 +65,7 @@
             <label class="form-field">
               <span class="form-label is-required">Devise</span>
               <select class="form-control" name="feeCurrency" required [ngModel]="currency()" (ngModelChange)="currency.set($event)">
-                @for (option of currencyOptions; track option.code) { <option [value]="option.code">{{ option.code }} — {{ option.label }}</option> }
+                @for (option of currencyOptions; track option.code) { <option [value]="option.code">{{ option.label }}</option> }
               </select>
             </label>
           </div>
@@ -141,13 +141,13 @@
             <dt class="text-ink-4">Créances estimées</dt><dd class="text-ink-2">{{ impactStudents() }} · total {{ formatAmount(impactTotal()) }}</dd>
           </dl>
           @if (ownTerms()) {
-          <div class="overflow-x-auto md:col-span-2">
+          <div class="table-wrap md:col-span-2">
             <table class="min-w-full text-left text-sm">
               <caption class="pb-2 text-left font-semibold text-ink-2">Calendrier des versements par élève</caption>
-              <thead class="table-head"><tr><th class="p-3">Versement</th><th class="p-3">Date</th><th class="p-3">Montant</th><th class="p-3">À l’inscription</th></tr></thead>
+              <thead class="table-head"><tr><th>Versement</th><th>Date</th><th>Montant</th><th>À l’inscription</th></tr></thead>
               <tbody class="divide-y divide-line-soft">
                 @for (item of paymentPreview().installments; track $index) {
-                  <tr><td class="p-3">{{ item.label }}</td><td class="p-3">{{ item.dueDate ? (item.dueDate | date:'dd/MM/yyyy') : 'À l’inscription' }}</td><td class="p-3">{{ formatAmount(item.amount) }}</td><td class="p-3">{{ item.requiredAtEnrollment ? 'Requis' : '—' }}</td></tr>
+                  <tr><td>{{ item.label }}</td><td>{{ item.dueDate ? (item.dueDate | date:'dd/MM/yyyy') : 'À l’inscription' }}</td><td>{{ formatAmount(item.amount) }}</td><td>{{ item.requiredAtEnrollment ? 'Requis' : '—' }}</td></tr>
                 }
               </tbody>
             </table>
@@ -166,6 +166,7 @@
             <p class="form-hint md:col-span-2">Votre compte ne dispose pas de la permission nécessaire pour créer un frais.</p>
           }
           @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+          @if (deferralAsked()) { <app-deferral-approval class="md:col-span-2" [allowed]="canApproveDeferral()" [disabled]="isSaving()" [(reason)]="deferralReason" /> }
         }
       }
       <p class="form-legend"><span class="text-danger" aria-hidden="true">*</span> Champs obligatoires</p>
@@ -176,7 +177,7 @@
       @if (step() < 3) {
         <button class="btn btn-primary" type="button" [disabled]="isSaving() || !isValid(step())" (click)="next()">Continuer</button>
       } @else {
-        <button class="btn btn-primary" type="button" [disabled]="isSaving() || !canCreateFee() || !isValid(1) || !isValid(2)" (click)="submit()">{{ isSaving() ? 'Création…' : 'Créer le frais et ses créances' }}</button>
+        <button class="btn btn-primary" type="button" [disabled]="isSaving() || !canCreateFee() || !isValid(1) || !isValid(2) || (deferralAsked() && !deferralReason().trim())" (click)="submit()">{{ isSaving() ? 'Création…' : 'Créer le frais et ses créances' }}</button>
       }
     </footer>
   </div>

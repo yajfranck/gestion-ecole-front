@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, ou
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, debounceTime, distinctUntilChanged, map, of, Subject, switchMap, tap } from 'rxjs';
 import type { Student } from '../../models/student/student.model';
+import { STUDENT_STATUS_LABELS } from '../../models/student/student-status.model';
 import { StudentService } from '../../service/student-service/student.service';
 import { apiError } from '../api-error';
 
@@ -37,6 +38,8 @@ export class StudentAutocompleteComponent {
   protected readonly error = signal<string | null>(null);
   protected readonly active = signal(-1);
   private chosen = false;
+  /** Un élève transféré ou sorti reste consultable, mais son statut est rappelé. */
+  protected departed(student: Student): string { return student.status === 'TRANSFERRED' || student.status === 'LEFT' ? STUDENT_STATUS_LABELS[student.status] : ''; }
   protected readonly tooShort = computed(() => this.text().trim().length < MIN_LENGTH);
 
   constructor() {

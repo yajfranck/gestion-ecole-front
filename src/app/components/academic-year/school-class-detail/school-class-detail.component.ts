@@ -1,3 +1,4 @@
+import { CampusAccessService } from '../../../core/campus-access.service';
 import { Component, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -19,6 +20,7 @@ import { ClassroomAssignmentComponent } from '../../enrollment/classroom-assignm
   styleUrl: './school-class-detail.component.css'
 })
 export class SchoolClassDetailComponent implements OnInit {
+  private readonly campusAccess = inject(CampusAccessService);
   protected readonly access = inject(WorkspaceAccessService);
   private readonly enrollmentService = inject(EnrollmentService);
   private readonly roomsApi = inject(ClassroomService);
@@ -33,7 +35,7 @@ export class SchoolClassDetailComponent implements OnInit {
   protected canAssign(): boolean {
     return this.access.hasPermission('can_enrollment_read', this.establishmentId()) && this.access.hasPermission('can_enrollment_update', this.establishmentId());
   }
-  protected readonly roomLabel = classroomSeatsLabel;
+  protected roomLabel(room: Classroom): string { return classroomSeatsLabel(room, this.campusAccess.available(room.establishmentId)); }
   protected readonly students = signal<ClassStudent[]>([]);
   protected readonly classrooms = signal<Classroom[]>([]);
   protected readonly isLoadingStudents = signal(true);

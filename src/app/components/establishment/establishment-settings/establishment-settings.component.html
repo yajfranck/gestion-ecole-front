@@ -8,9 +8,9 @@
         <div><dt class="meta-label">Nom</dt><dd class="mt-1 text-ink-2">{{ current.name }}</dd></div>
         <div><dt class="meta-label">Code</dt><dd class="mt-1 font-mono text-ink-2">{{ current.code }}</dd></div>
         <div><dt class="meta-label">État</dt><dd class="mt-1 text-ink-2">{{ current.enabled ? 'Actif' : 'Désactivé' }}</dd></div>
-        <div class="sm:col-span-3"><dt class="meta-label">Cycles scolaires</dt><dd class="mt-1 text-ink-2" data-testid="establishment-types">{{ current.types?.length ? formatTypes(current.types) : 'Non renseignés' }}</dd></div>
+        <div class="sm:col-span-3"><dt class="meta-label">Cycles scolaires</dt><dd class="mt-1 text-ink-2" data-testid="establishment-types">{{ current.types.length ? formatTypes(current.types) : 'Non renseignés' }}</dd></div>
       </dl>
-      @if (!current.types?.length) {
+      @if (!current.types.length) {
         <div class="mx-5 mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning sm:mx-6" role="status">
           <p>Les cycles scolaires de cet établissement ne sont pas encore renseignés.</p>
           @if (access.canUpdateEstablishment(current.id) && !editing()) {
@@ -65,16 +65,16 @@
             <tr><th class="px-5 py-3 sm:px-6">Année</th><th class="px-4 py-3">Début</th><th class="px-4 py-3">Fin</th><th class="px-5 py-3 text-right sm:px-6">Actions</th></tr>
           </thead>
           <tbody class="divide-y divide-line-soft">
-            @for (year of years(); track year.id) {
+            @for (year of yearPages.rows(); track year.id) {
               <tr>
                 <td class="px-5 py-3 font-medium text-ink sm:px-6">
                   {{ year.name }}
                   @if (workspace()?.academicYearId === year.id) {
-                    <span class="ml-2 rounded-full bg-chalk/30 px-2 py-0.5 text-[10px] font-semibold text-warning">Sélectionnée</span>
+                    <span class="ml-2 rounded-full bg-marker/60 px-2 py-0.5 text-[11px] font-semibold text-warning">Sélectionnée</span>
                   }
                 </td>
-                <td class="px-4 py-3 text-ink-3">{{ year.startsOn }}</td>
-                <td class="px-4 py-3 text-ink-3">{{ year.endsOn }}</td>
+                <td class="px-4 py-3 text-ink-3">{{ year.startsOn | date:'dd/MM/yyyy' }}</td>
+                <td class="px-4 py-3 text-ink-3">{{ year.endsOn | date:'dd/MM/yyyy' }}</td>
                 <td class="whitespace-nowrap px-5 py-3 text-right sm:px-6">
 <app-table-actions [label]="'Actions de l’année ' + year.name">
                   @if (workspace()?.academicYearId !== year.id) {
@@ -89,6 +89,7 @@
           </tbody>
         </table>
       </div>
+      <app-pagination [page]="yearPages.info()" noun="années scolaires" (pageChange)="yearPages.go($event)" />
     }
 
 
@@ -110,9 +111,6 @@
             <span class="form-hint">Doit être postérieure à la date de début.</span>
           </label>
         </div>
-        @if (createError()) {
-          <p class="form-error" role="alert">{{ createError() }}</p>
-        }
         <p class="form-legend">* Champ obligatoire</p>
         <div class="form-actions">
           <button class="btn btn-primary" type="submit" [disabled]="isCreating()">{{ isCreating() ? 'Création…' : 'Créer l’année' }}</button>

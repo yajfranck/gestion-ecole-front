@@ -25,7 +25,7 @@
         style="grid-column: 1; grid-row: 1 / -1; grid-template-rows: subgrid"
       >
         <div
-          class="flex items-center justify-center border-b border-line px-2 text-[10px] font-semiboldr text-ink-4"
+          class="flex items-center justify-center border-b border-line px-2 text-[11px] font-semiboldr text-ink-4"
         >
           Heure
         </div>
@@ -36,7 +36,7 @@
           >
             {{ slot.start }}
             @if (last) {
-              <span class="absolute inset-x-0 bottom-2 text-[10px]">{{ slot.end }}</span>
+              <span class="absolute inset-x-0 bottom-2 text-[11px]">{{ slot.end }}</span>
             }
           </div>
         }
@@ -58,7 +58,7 @@
               <h3 class="text-sm font-semibold text-ink">{{ day.label }}</h3>
               @if (day.date === today) {
                 <span
-                  class="rounded-full bg-brand-500 px-2 py-0.5 text-[10px] font-semibold text-white"
+                  class="rounded-full bg-brand-500 px-2 py-0.5 text-[11px] font-semibold text-white"
                   >Aujourd’hui</span
                 >
               }
@@ -89,7 +89,7 @@
               } @else if (day.nonWorkingDay) {
                 <p class="font-medium text-warning">{{ day.nonWorkingDay }}</p>
               } @else {
-                <p>Aucun cours<br /><span class="text-[10px]">Créneaux libres</span></p>
+                <p>Aucun cours<br /><span class="text-[11px]">Créneaux libres</span></p>
               }
             </div>
           } @else {
@@ -131,7 +131,7 @@
                     </p>
                   }
                   @if (showPeriod()) {
-                    <p class="border-t border-current/10 pt-2 text-[11px] leading-5 text-ink-4">
+                    <p class="border-t border-current/10 pt-2 text-xs leading-5 text-ink-4">
                       Du {{ entry.validFrom | date: 'dd/MM/yyyy' }} au
                       {{ entry.validUntil | date: 'dd/MM/yyyy' }}
                     </p>
@@ -173,7 +173,7 @@
               } @else {
                 @let gap = block.gap;
                 <div
-                  class="z-0 m-2 flex items-center justify-center rounded-lg border border-dashed border-line px-3 py-3 text-center text-[11px] leading-5 text-ink-4"
+                  class="z-0 m-2 flex items-center justify-center rounded-lg border border-dashed border-line px-3 py-3 text-center text-xs leading-5 text-ink-4"
                   [style.grid-row]="gap.row"
                   style="grid-column: 1 / -1"
                 >

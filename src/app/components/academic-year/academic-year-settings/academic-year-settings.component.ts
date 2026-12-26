@@ -3,15 +3,17 @@ import { FormModalComponent } from '../../../shared/form-modal/form-modal.compon
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AcademicYear } from '../../../models/academic-year/academic-year.model';
 import { AcademicYearService } from '../../../service/academic-year-service/academic-year.service';
+import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
   selector: 'app-academic-year-settings',
-  imports: [FormModalComponent, PermissionDirective, FormsModule],
+  imports: [DatePipe, FormModalComponent, PermissionDirective, FormsModule],
   templateUrl: './academic-year-settings.component.html',
   styleUrl: './academic-year-settings.component.css'
 })
@@ -37,7 +39,6 @@ export class AcademicYearSettingsComponent {
 
   constructor() {
     this.toast.connect(this.successMessage, 'success');
-    this.toast.connect(this.errorMessage, 'error');
     effect(() => {
       const year = this.year();
       this.name = year.name;
@@ -92,10 +93,11 @@ export class AcademicYearSettingsComponent {
     this.academicYearService.archiveAcademicYear(this.establishmentId(), year.id).subscribe({
       next: () => {
         this.isArchiving.set(false);
+        this.toast.success(`L’année « ${year.name} » a été archivée.`);
         this.archived.emit();
       },
       error: (error: unknown) => {
-        this.errorMessage.set(this.getErrorMessage(error, 'archive'));
+        this.toast.error(this.getErrorMessage(error, 'archive'));
         this.isArchiving.set(false);
       }
     });
@@ -104,6 +106,8 @@ export class AcademicYearSettingsComponent {
   }
 
   private getErrorMessage(error: unknown, action: 'update' | 'archive'): string {
+    const subscription = subscriptionError(error);
+    if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
       if (error.status === 400) return 'Vérifiez le nom et les dates : elles doivent encore contenir toutes les périodes actives.';
       if (error.status === 403) return 'Votre compte ne dispose pas de l’autorisation nécessaire pour cette opération.';

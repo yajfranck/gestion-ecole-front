@@ -148,6 +148,74 @@ describe('FeeCollectionComponent', () => {
     expect(root.querySelector('form[aria-busy]')).toBeNull();
   });
 
+  describe('tranches à encaisser', () => {
+    const installments = [
+      { order: 3, label: 'Tranche 3', amount: 100, dueOn: '2027-04-01', graceEndsOn: null },
+      { order: 1, label: 'Tranche 1', amount: 100, dueOn: '2026-10-01', graceEndsOn: null },
+      { order: 2, label: 'Tranche 2', amount: 100, dueOn: '2027-01-01', graceEndsOn: null }];
+    const boxes = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLInputElement>('input[name^="tranche-"]'));
+    const checked = (root: HTMLElement) => boxes(root).map(box => box.checked);
+
+    it('coche la tranche attendue, puis suit les cases dans l’ordre des échéances', () => {
+      const { component, open, fixture, root, post } = create();
+      open(form({ options: [option({ installments })] }));
+      expect(boxes(root).map(box => box.name)).toEqual(['tranche-1', 'tranche-2', 'tranche-3']);
+      expect(checked(root)).toEqual([true, false, false]);
+      boxes(root)[2].click(); fixture.detectChanges();
+      expect(checked(root)).toEqual([true, true, true]);
+      expect(component['amount']()).toBe(300);
+      boxes(root)[1].click(); fixture.detectChanges();
+      expect(checked(root)).toEqual([true, false, false]);
+      expect(component['amount']()).toBe(100);
+      boxes(root)[1].click(); fixture.detectChanges();
+      component['submit']();
+      expect(post().request.body).toEqual(jasmine.objectContaining({ amount: 200, paymentPlanId: 'plan' }));
+    });
+
+    it('signale une tranche entamée par un montant saisi à la main', () => {
+      const { component, open, fixture, root } = create();
+      open(form({ options: [option({ installments })] }));
+      component['amount'].set(150); fixture.detectChanges();
+      expect(checked(root)).toEqual([true, false, false]);
+      expect(root.textContent).toContain('Réglée en partie');
+    });
+
+    it('déduit la remise choisie des dernières tranches', () => {
+      const { component, open, fixture, root } = create();
+      open(form({ options: [option({ installments, discountProposal: { label: 'Fratrie', amount: 150, validUntil: null, derogationRequired: false } })] }));
+      component['toggleDiscount'](true); fixture.detectChanges();
+      expect(component['tranches']().map(item => item.due)).toEqual([100, 50, 0]);
+      expect(boxes(root)[2].disabled).toBeTrue();
+      boxes(root)[1].click(); fixture.detectChanges();
+      expect(component['amount']()).toBe(150);
+    });
+
+    it('montre la dernière tranche restante d’un frais déjà entamé', () => {
+      const { open, root } = create();
+      open(form({ options: [option({ chargeId: 'charge', paid: 200, balance: 100, installments: [installments[0]] })] }));
+      expect(boxes(root).length).toBe(1);
+    });
+  });
+
+  it('laisse choisir le modèle d’une créance ouverte sans versement', () => {
+    const { component, open, fixture, root, http, post } = create();
+    const allowedPlans = [{ id: 'full', name: 'En une fois', defaultPlan: true }, { id: 'plan', name: 'Trois tranches', defaultPlan: false }];
+    open(form({ options: [option({ chargeId: 'charge', allowedPlans, selectedPlanId: 'full', expectedAmount: 300 })] }));
+    expect(root.querySelector('select[name="collectionPlan"]')).not.toBeNull();
+    component['selectPlan']('plan');
+    const request = http.expectOne(item => item.url.endsWith('/form'));
+    expect(request.request.params.get('paymentPlanId')).toBe('plan');
+    request.flush(form({ options: [option({ chargeId: 'charge', allowedPlans })] })); fixture.detectChanges();
+    component['submit']();
+    expect(post().request.body).toEqual(jasmine.objectContaining({ paymentPlanId: 'plan', amount: 100 }));
+  });
+
+  it('explique l’absence de modèle', () => {
+    const { open, root } = create();
+    open(form({ options: [option({ allowedPlans: [], selectedPlanId: null })] }));
+    expect(root.textContent).toContain('il se règle en une fois');
+  });
+
   it('efface le dossier en cours au changement d’année', () => {
     const { component, open, fixture } = create();
     open(form());
@@ -216,7 +284,7 @@ describe('FeeCollectionComponent', () => {
         { order: 2, label: 'Tranche 2', amount: 200, dueOn: '2027-01-01', graceEndsOn: null }] })] }));
       expect(ctx.root.textContent).not.toContain('Frais déjà soldés');
       expect(ctx.root.textContent).toContain('Modèle de paiement : Trois tranches.');
-      expect(ctx.root.textContent).toContain('Tranches restantes');
+      expect(ctx.root.textContent).toContain('Tranches à encaisser');
       expect(ctx.root.querySelector('input[name="collectionAmount"]')).not.toBeNull();
     });
 
@@ -241,5 +309,15 @@ describe('FeeCollectionComponent', () => {
     http.expectOne(r => r.url.endsWith('/fee-collections/form')).flush(form({ nextStep: 'IDENTIFY_STUDENT', studentId: null, options: [] }));
     fixture.componentRef.setInput('academicYearId', 'year-2'); fixture.detectChanges();
     expect(types).toEqual(['type', '']);
+  });
+
+  it('demande le motif, qui vaut approbation, lorsque le report du solde est soumis à approbation', () => {
+    const { component, open, fixture, root, post } = create([...CASHIER, 'can_payment_schedule_override']);
+    open(form()); component['amount'].set(100); fixture.detectChanges();
+    component['submit']();
+    post().flush({ detail: 'This deferral requires approval by an authorized user and a reason' }, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+    expect(root.querySelector('textarea[name="derogationReason"]')).not.toBeNull();
+    expect(root.textContent).toContain('vaut aussi approbation du report');
   });
 });

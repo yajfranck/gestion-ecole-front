@@ -82,6 +82,11 @@ export class WorkspaceAccessService {
     return this.hasPermission('can_establishment_update', establishmentId);
   }
 
+  /** Membre de l'école : la portée plateforme seule n'ouvre pas la correspondance avec les familles. */
+  isMember(establishmentId: string): boolean {
+    return !this.platformScope() || establishmentId in (this.establishmentPermissions() ?? {});
+  }
+
   hasPermission(permission: string, establishmentId?: string): boolean {
     if (!permission.startsWith('can_')) return false;
     if (establishmentId === undefined) return this.has(permission);

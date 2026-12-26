@@ -1,12 +1,17 @@
+import { paginate } from '../../../shared/pagination/paginate';
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { PaymentReceiptDownloadComponent } from '../../tuition/payment-receipt-download/payment-receipt-download.component';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
+import { formatMoney } from '../../../shared/tuition';
 import { DatePipe } from '@angular/common';
 import { EnrollmentDraft } from '../../../models/enrollment/enrollment-draft.model';
 import { EnrollmentTableRow } from '../../../models/enrollment/enrollment-table-row.model';
 import { EnrollmentDraftService } from '../../../service/enrollment-draft-service/enrollment-draft.service';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import { DialogComponent } from '../../../shared/dialog/dialog.component';
+import { EnrollmentCertificateComponent } from '../enrollment-certificate/enrollment-certificate.component';
+import { WorkspaceContextService } from '../../../shared/workspace-context.service';
 import { EnrollmentJourneyComponent } from '../enrollment-journey/enrollment-journey.component';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { FormModalComponent } from '../../../shared/form-modal/form-modal.component';
@@ -17,7 +22,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { combineLatest, forkJoin, of, Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Enrollment, EnrollmentCreation } from '../../../models/enrollment/enrollment.model';
+import { Enrollment, EnrollmentCreation, EnrollmentPaymentStatus, isActiveEnrollment } from '../../../models/enrollment/enrollment.model';
 import { SchoolClass } from '../../../models/school-class/school-class.model';
 import { Student } from '../../../models/student/student.model';
 import { AcademicYearService } from '../../../service/academic-year-service/academic-year.service';
@@ -26,29 +31,54 @@ import { StudentService } from '../../../service/student-service/student.service
 import { ClassroomService } from '../../../service/classroom-service/classroom.service';
 import { classroomFull, classroomSeatsLabel } from '../../../shared/classroom-seats';
 import { Classroom } from '../../../models/classroom/classroom.model';
+import { CampusAccessService } from '../../../core/campus-access.service';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
+import { FEATURE_PERMISSIONS } from '../../../core/feature-permissions';
+import { subscriptionError } from '../../../shared/subscription-error';
+
+const PAYMENT_STATUS_LABELS: Readonly<Record<EnrollmentPaymentStatus, string>> = {
+  NO_FEES: 'Aucun frais à régler', PAID: 'Frais réglés', PARTIALLY_PAID: 'Frais réglés en partie', UNPAID: 'Frais non réglés'
+};
+
+/** L'état vient des soldes actuels ; sans droit de les lire, seule la décision prise à l'inscription est connue. */
+function paymentProgress(enrollment: Enrollment): string {
+  const status = enrollment.paymentStatus;
+  if (!status) return enrollment.advanceAccepted ? 'Inscription confirmée · avance acceptée' : 'Inscription confirmée';
+  const settled = status === 'PAID' || status === 'NO_FEES';
+  return PAYMENT_STATUS_LABELS[status] + (enrollment.advanceAccepted && !settled ? ' · avance acceptée' : '');
+}
 
 @Component({
   selector: 'app-enrollment-workspace',
-  imports: [PaymentReceiptDownloadComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, RouterLink, EnrollmentJourneyComponent, DialogComponent, DatePipe],
+  imports: [PaginationComponent, PaymentReceiptDownloadComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, RouterLink, EnrollmentJourneyComponent, DialogComponent, DatePipe, EnrollmentCertificateComponent],
   templateUrl: './enrollment-workspace.component.html',
   styleUrl: './enrollment-workspace.component.css'
 })
 export class EnrollmentWorkspaceComponent {
+  private readonly campusAccess = inject(CampusAccessService);
   private readonly toast = inject(ToastService);
   private readonly drafts = inject(EnrollmentDraftService);
+  private readonly workspaceContext = inject(WorkspaceContextService);
+  protected readonly certificateRow = signal<EnrollmentTableRow | null>(null);
+  protected certificateTrigger: HTMLElement | null = null;
+  protected readonly yearName = computed(() => {
+    const context = this.workspaceContext.current();
+    return context?.academicYearId === this.academicYearId() ? context.academicYearName ?? '' : '';
+  });
   private readonly confirmation = inject(ConfirmationDialogService);
+  protected readonly formatMoney = formatMoney;
   protected readonly journeyOpen = signal(false);
   protected readonly activeDraft = signal<EnrollmentDraft | null>(null);
   protected readonly journey = viewChild<EnrollmentJourneyComponent>('journeyEditor');
   protected journeyTrigger: HTMLElement | null = null;
-  protected readonly pendingDrafts = computed(() => this.drafts.list(this.establishmentId(), this.academicYearId()).filter(draft => !draft.studentId || !this.enrollments().some(enrollment => enrollment.studentId === draft.studentId)));
+  protected readonly pendingDrafts = computed(() => this.drafts.list(this.establishmentId(), this.academicYearId()).filter(draft => !draft.studentId || !this.hasEnrollment(draft.studentId)));
   protected readonly canStart = computed(() => this.access.hasPermission('can_student_read', this.establishmentId()) && this.access.hasAnyPermission(['can_student_create', 'can_enrollment_create', 'can_guardian_link'], this.establishmentId()));
   private readonly destroyRef = inject(DestroyRef);
   private loadRevision = 0;
   private loadSubscription?: Subscription;
   private readonly classroomService = inject(ClassroomService);
   protected readonly access = inject(WorkspaceAccessService);
+  protected readonly financePermission = FEATURE_PERMISSIONS.finance;
   protected readonly roomsByClass = signal<Record<string, Classroom[]>>({});
   protected readonly roomsError = signal<string | null>(null);
   protected readonly changingId = signal<string | null>(null);
@@ -85,13 +115,14 @@ export class EnrollmentWorkspaceComponent {
           schoolClassId: enrollment.schoolClassId, className: this.classNameFor(enrollment.schoolClassId), roomName: this.roomNameFor(enrollment),
           progress: cancelled
             ? `Inscription annulée${enrollment.cancellationReason ? ` · ${enrollment.cancellationReason}` : ''}`
-            : enrollment.paymentDecisionBy ? (enrollment.advanceAccepted ? 'Avance acceptée' : 'Règlement intégral ou sans frais') : 'Inscription antérieure · décision non renseignée',
+            : paymentProgress(enrollment),
           updatedAt: (cancelled ? enrollment.cancelledAt || enrollment.createdAt : enrollment.createdAt) || null
         };
       }));
     }
     return rows.sort((left, right) => (Date.parse(right.updatedAt ?? '') || 0) - (Date.parse(left.updatedAt ?? '') || 0));
   });
+  protected readonly enrollmentPages = paginate(this.enrollmentRows);
   protected readonly isLoading = signal(true);
   protected readonly loadError = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
@@ -105,7 +136,6 @@ export class EnrollmentWorkspaceComponent {
 
   constructor() {
     this.toast.connect(this.successMessage, 'success');
-    this.toast.connect(this.actionError, 'error');
     effect(() => {
       const params = this.params();
       if (!params) return;
@@ -191,7 +221,7 @@ export class EnrollmentWorkspaceComponent {
     return room.id !== enrollment.classroomId && classroomFull(room);
   }
 
-  protected roomLabel(room: Classroom): string { return classroomSeatsLabel(room); }
+  protected roomLabel(room: Classroom): string { return classroomSeatsLabel(room, this.campusAccess.available(room.establishmentId)); }
 
   protected startChangingRoom(enrollment: Enrollment): void {
     if (!this.access.hasPermission('can_enrollment_update', this.establishmentId()) || enrollment.status === 'CANCELLED') return;
@@ -214,13 +244,13 @@ export class EnrollmentWorkspaceComponent {
     }
     this.moving.set(true); this.actionError.set(null);
     this.enrollmentService.changeClassroom(this.establishmentId(), this.academicYearId(), enrollment.id, this.targetRoomId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (updated) => { this.enrollments.update((items) => items.map((item) => item.id === updated.id ? updated : item)); this.changingId.set(null); this.moving.set(false); this.loadRoomsForEnrollments([updated]); },
+      next: (updated) => { this.enrollments.update((items) => items.map((item) => item.id === updated.id ? updated : item)); this.changingId.set(null); this.moving.set(false); this.toast.success(`${this.studentNameFor(updated.studentId)} est maintenant dans la salle « ${targetRoom.name} ».`); this.loadRoomsForEnrollments([updated]); },
       error: (error: unknown) => { this.actionError.set(error instanceof HttpErrorResponse && error.status === 409 ? 'La salle a peut-être atteint sa capacité ou un conflit empêche le changement. Actualisez les inscriptions avant de réessayer.' : this.errorMessage(error)); this.moving.set(false); }
     });
   }
 
   protected hasEnrollment(studentId: string): boolean {
-    return this.enrollments().some((enrollment) => enrollment.studentId === studentId);
+    return this.enrollments().some((enrollment) => enrollment.studentId === studentId && isActiveEnrollment(enrollment));
   }
 
   // Ne préremplit que des élèves/classes connus ; l'élève ne doit pas être déjà inscrit.
@@ -253,11 +283,23 @@ export class EnrollmentWorkspaceComponent {
   }
 
   private errorMessage(error: unknown): string {
+    const subscription = subscriptionError(error);
+    if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
       if (error.status === 403) return 'Votre compte ne dispose pas de l’autorisation nécessaire pour cette opération.';
       if (error.status === 404) return 'Cet élève ou cette classe est absent ou inaccessible.';
       if (error.status === 409) return 'Cet élève est déjà inscrit pour cette année scolaire.';
     }
     return 'Impossible de charger ou d’enregistrer ces informations. Vérifiez le serveur puis réessayez.';
+  }
+
+  protected openCertificate(row: EnrollmentTableRow, event: Event): void {
+    if (!row.studentId) return;
+    this.certificateTrigger = event.currentTarget as HTMLElement;
+    this.certificateRow.set(row);
+  }
+
+  protected studentNumber(id: string | null | undefined): string {
+    return this.students().find(student => student.id === id)?.studentNumber ?? '';
   }
 }

@@ -12,4 +12,11 @@ describe('DialogComponent', () => {
     fixture.componentRef.setInput('busy', true); fixture.detectChanges(); dialog.dispatchEvent(new Event('cancel', { cancelable: true })); expect(dismissed).toBe(1);
     fixture.destroy(); expect(dialog.open).toBeFalse();
   });
+  it('se ferme par une icône nommée, bloquée pendant une opération', () => {
+    const fixture = TestBed.createComponent(DialogComponent); fixture.componentRef.setInput('title', 'Ajouter un élève'); fixture.detectChanges();
+    const close = fixture.nativeElement.querySelector('button[aria-label="Fermer la fenêtre"]') as HTMLButtonElement; let dismissed = 0; fixture.componentInstance.dismiss.subscribe(() => dismissed++);
+    expect(close.textContent?.trim()).toBe(''); expect(close.querySelector('svg')).not.toBeNull();
+    close.click(); expect(dismissed).toBe(1);
+    fixture.componentRef.setInput('busy', true); fixture.detectChanges(); expect(close.disabled).toBeTrue();
+  });
 });

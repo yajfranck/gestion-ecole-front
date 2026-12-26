@@ -10,7 +10,7 @@
         @for (student of results(); track student.id; let index = $index) {
           <li class="cursor-pointer px-3 py-2 hover:bg-subtle" role="option" [id]="id + '-' + index" [class.bg-subtle]="active() === index" [attr.aria-selected]="active() === index"
             (mousedown)="$event.preventDefault()" (click)="choose(student)">
-            {{ student.firstName }} {{ student.lastName }} <span class="font-mono text-xs text-ink-4">{{ student.studentNumber }}</span>
+            {{ student.firstName }} {{ student.lastName }} <span class="font-mono text-xs text-ink-4">{{ student.studentNumber }}</span>@if (departed(student); as status) { <span class="text-xs text-warning"> · {{ status }}</span> }
           </li>
         }
       </ul>

@@ -1,4 +1,5 @@
-export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'NON_RENSEIGNE';
+export type RecordedAttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE';
+export type AttendanceStatus = RecordedAttendanceStatus | 'NON_RENSEIGNE';
 
 export interface AttendanceEntry {
   studentId: string;
@@ -22,26 +23,29 @@ export interface AttendanceSheet {
   date: string;
   presentCount: number;
   absentCount: number;
+  /** Un retard n'est compté ni présent ni absent. */
+  lateCount: number;
   unreportedCount: number;
   entries: AttendanceEntry[];
 }
 
 export interface AttendanceInput {
   studentId: string;
-  status: 'PRESENT' | 'ABSENT';
+  status: RecordedAttendanceStatus;
   absenceJustified: boolean;
   comment: string | null;
   expectedUpdatedAt?: string;
 }
 
-export interface AttendanceHistory {
-  establishmentId: string;
-  academicYearId: string;
-  studentId: string;
-  from: string;
-  to: string;
-  records: (Omit<AttendanceEntry, 'studentId' | 'studentNumber' | 'firstName' | 'lastName' | 'status'> & {
-    date: string;
-    status: 'PRESENT' | 'ABSENT';
-  })[];
-}
+/** Pointage d'une journée dans l'historique d'un élève. */
+export type AttendanceHistoryEntry = Omit<AttendanceEntry, 'studentId' | 'studentNumber' | 'firstName' | 'lastName' | 'status'> & {
+  date: string;
+  status: RecordedAttendanceStatus;
+};
+
+export const ATTENDANCE_STATUS_LABELS: Readonly<Record<AttendanceStatus, string>> = {
+  PRESENT: 'Présent',
+  ABSENT: 'Absent',
+  LATE: 'En retard',
+  NON_RENSEIGNE: 'Non renseigné'
+};

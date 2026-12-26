@@ -2,32 +2,38 @@ import { OtherPaymentDescriptionComponent } from '../other-payment-description/o
 import { paymentDescriptionError } from '../../../shared/payment-description';
 import { PaymentOrderStatusComponent } from '../payment-order-status/payment-order-status.component';
 import { PaymentReceiptDownloadComponent } from '../payment-receipt-download/payment-receipt-download.component';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
+import { CurrencyLabelPipe, MoneyPipe } from '../../../shared/money/money.pipe';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import type { Observable } from 'rxjs';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import type { TuitionPaymentMethod } from '../../../models/tuition/tuition.model';
-import { INSTALLMENT_STATUS_LABELS, type FinancialEvent, type PaymentBatch, type ScheduleAdjustment, type StudentFinancialSummary } from '../../../models/payment-schedule/payment-schedule.model';
+import { ReversalBadgeComponent } from '../../../shared/reversal-badge/reversal-badge.component';
+import { FINANCIAL_EVENT_LABELS, INSTALLMENT_STATUS_LABELS, type FinancialEvent, type PaymentBatch, type ScheduleAdjustment, type StudentFinancialSummary } from '../../../models/payment-schedule/payment-schedule.model';
 import { PaymentScheduleService } from '../../../service/payment-schedule-service/payment-schedule.service';
+import { ToastService } from '../../../service/toast-service/toast.service';
 import { PaymentOperation } from '../../../shared/payment-operation';
 import { apiError } from '../../../shared/api-error';
 
-@Component({ selector: 'app-student-financial-summary', imports: [OtherPaymentDescriptionComponent, PaymentOrderStatusComponent, PaymentReceiptDownloadComponent, FormsModule, CurrencyPipe, DatePipe], changeDetection: ChangeDetectionStrategy.OnPush,
+@Component({ selector: 'app-student-financial-summary', imports: [ReversalBadgeComponent, OtherPaymentDescriptionComponent, PaymentOrderStatusComponent, PaymentReceiptDownloadComponent, FormsModule, CurrencyLabelPipe, MoneyPipe, DatePipe], changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './student-financial-summary.component.html', styleUrl: './student-financial-summary.component.css' })
 export class StudentFinancialSummaryComponent {
   readonly establishmentId = input.required<string>(); readonly academicYearId = input.required<string>(); readonly studentId = input.required<string>();
   readonly paymentMethods = input<readonly TuitionPaymentMethod[]>([]); readonly changed = output<void>();
   protected readonly access = inject(WorkspaceAccessService); private readonly api = inject(PaymentScheduleService); private readonly destroyRef = inject(DestroyRef);
   protected readonly data = signal<StudentFinancialSummary | null>(null); protected readonly loading = signal(false); protected readonly saving = signal(false);
-  protected readonly error = signal<string | null>(null); protected readonly success = signal<string | null>(null); protected readonly history = signal<FinancialEvent[]>([]);
+  protected readonly error = signal<string | null>(null); private readonly toast = inject(ToastService); protected readonly history = signal<FinancialEvent[]>([]);
   protected readonly chargeId = signal(''); protected readonly currency = signal(''); protected readonly paymentId = signal('');
   protected readonly schedule = computed(() => this.data()?.schedules.find(item => item.schedule.chargeId === this.chargeId()) ?? this.data()?.schedules[0] ?? null);
   protected readonly payment = computed(() => this.data()?.payments.find(item => item.id === this.paymentId()) ?? null);
   protected readonly unpaid = computed(() => this.data()?.schedules.filter(schedule => schedule.currency === this.currency()).flatMap(schedule => schedule.installments.filter(item => item.remaining > 0 && item.installment.lifecycle === 'ACTIVE').map(item => ({...item,feeName:schedule.name,eligibility:schedule.paymentEligibility}))) ?? []);
   protected readonly currencyBlocked = computed(() => this.unpaid().length > 0 && this.unpaid().every(item => item.eligibility?.blocked));
   protected readonly statusLabels = INSTALLMENT_STATUS_LABELS;
+  protected readonly eventLabels = FINANCIAL_EVENT_LABELS;
+  /** Motifs écrits par le serveur en l'absence de saisie : le libellé de la décision suffit. */
+  protected readonly automaticReasons = ['Payment schedule generated', 'Reopened by a new enrollment'];
   protected amount: number | null = null; protected method = ''; protected reference = ''; protected description = ''; protected useCredit = false; protected acceptOverpayment = false; protected manual = false;
   protected allocationAmounts: Record<string, number | null> = {};
   protected adjustmentKind: ScheduleAdjustment['kind'] = 'DEFER'; protected installmentId = ''; protected dueOn = ''; protected grace = 0;
@@ -39,7 +45,7 @@ export class StudentFinancialSummaryComponent {
   constructor() { effect(() => { const scope=[this.establishmentId(),this.academicYearId(),this.studentId()] as const; untracked(() => this.load(...scope)); }); }
   protected load(school=this.establishmentId(),year=this.academicYearId(),student=this.studentId()): void {
     const scope=JSON.stringify([school,year,student]);
-    if(scope!==this.loadedScope){this.loadedScope=scope;this.data.set(null);this.chargeId.set('');this.currency.set('');this.history.set([]);this.amount=null;this.paymentId.set('');this.allocationAmounts={};this.success.set(null);}
+    if(scope!==this.loadedScope){this.loadedScope=scope;this.data.set(null);this.chargeId.set('');this.currency.set('');this.history.set([]);this.amount=null;this.paymentId.set('');this.allocationAmounts={};}
     const revision=++this.revision;this.loading.set(true);this.error.set(null);
     this.api.summary(school,year,student).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next:data=>{if(revision!==this.revision)return;this.data.set(data);this.loading.set(false);if(!this.currency())this.currency.set(data.totals[0]?.currency ?? '');if(!this.method)this.method=this.paymentMethods()[0]?.code ?? '';},
@@ -48,8 +54,8 @@ export class StudentFinancialSummaryComponent {
   }
   private run<T>(request: Observable<T>, operation: PaymentOperation, message: string, afterSuccess: () => void = () => {}): void {
     const scope=this.loadedScope;
-    this.saving.set(true);this.error.set(null);this.success.set(null);
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({next:()=>{operation.complete();this.saving.set(false);if(scope!==this.loadedScope){this.changed.emit();return;}afterSuccess();this.success.set(message);this.history.set([]);this.load();this.changed.emit();},
+    this.saving.set(true);this.error.set(null);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({next:()=>{operation.complete();this.saving.set(false);if(scope!==this.loadedScope){this.changed.emit();return;}afterSuccess();this.toast.success(message);this.history.set([]);this.load();this.changed.emit();},
       error:error=>{this.saving.set(false);this.error.set(apiError(error));}});
   }
   protected pay(): void {
@@ -89,6 +95,12 @@ export class StudentFinancialSummaryComponent {
     const enrollment=this.schedule()?.schedule.enrollmentId;if(!enrollment || !this.cancellationReason.trim() || this.saving())return;
     const key=this.cancellationOperation.forRequest({scope:this.loadedScope,enrollment,reason:this.cancellationReason.trim()});
     this.run(this.api.cancelEnrollment(this.establishmentId(),this.academicYearId(),enrollment,this.cancellationReason.trim(),key),this.cancellationOperation,'Inscription annulée ; les paiements restent conservés.');
+  }
+  protected reversedAmount(paymentId: string): number {
+    return (this.data()?.reversals ?? []).filter(item => item.paymentId === paymentId).reduce((sum, item) => sum + item.amount, 0);
+  }
+  protected reversalCurrency(paymentId: string): string {
+    return this.data()?.payments.find(item => item.id === paymentId)?.currency ?? this.currency();
   }
   protected showHistory(): void {
     const charge=this.schedule()?.schedule.chargeId;if(!charge)return;

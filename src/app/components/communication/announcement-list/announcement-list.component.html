@@ -1,0 +1,59 @@
+<section class="page">
+  <header class="page-header">
+    <div><h1 class="page-heading">Annonces</h1><p class="page-subtitle">Informez le personnel et les familles dans l’application. Aucun SMS ni e-mail n’est envoyé.</p></div>
+    @if (can('create')) { <button class="btn btn-primary" type="button" aria-haspopup="dialog" [disabled]="busy()" (click)="edit(null)">Nouvelle annonce</button> }
+  </header>
+  <section class="section" [attr.aria-busy]="loading()">
+    <div class="section-header">
+      <label class="form-field w-full sm:w-60"><span class="form-label">État</span>
+        <select class="form-control" name="status" [ngModel]="status()" (ngModelChange)="filter($event)" [disabled]="loading()">
+          <option value="">Tous</option>
+          @for (item of statuses; track item[0]) { <option [value]="item[0]">{{ item[1] }}</option> }
+        </select>
+      </label>
+      <button class="btn btn-secondary" type="button" [disabled]="loading()" (click)="load(page()?.page)">Actualiser</button>
+    </div>
+    @if (error()) { <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="load(page()?.page)">Réessayer</button></div> }
+    @if (loading() && !page()) { <p class="state-loading" role="status">Chargement des annonces…</p> }
+    @if (page(); as result) {
+      @if (result.content.length) {
+        <div class="table-wrap"><table class="w-full min-w-3xl text-left text-sm">
+          <thead><tr><th>Titre</th><th>Destinataires</th><th>État</th><th>Publiée le</th><th>Visible jusqu’au</th><th>Lectures</th><th class="text-right">Actions</th></tr></thead>
+          <tbody class="divide-y divide-line-soft">
+            @for (item of result.content; track item.id) {
+              <tr>
+                <td class="max-w-xs break-words font-medium">{{ item.title }}</td>
+                <td>{{ audience(item) }}</td>
+                <td><span class="status-badge" [class]="expired(item) ? 'status-neutral' : tones[item.status]">{{ expired(item) ? 'Expirée' : statusLabels[item.status] }}</span></td>
+                <td>{{ item.publishedAt ? (item.publishedAt | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+                <td>{{ item.expiresAt ? (item.expiresAt | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+                <td>{{ item.status === 'DRAFT' ? '—' : item.readCount + ' / ' + item.recipientCount }}</td>
+                <td class="text-right"><app-table-actions [label]="'Actions de l’annonce ' + item.title">
+                  <button appTableAction="view" (click)="viewed.set(item)">Consulter</button>
+                  @if (item.status === 'DRAFT' && can('update')) { <button appTableAction="edit" [disabled]="busy()" (click)="edit(item)">Modifier</button> }
+                  @if (item.status === 'DRAFT' && can('publish')) { <button appTableAction="check" [disabled]="busy()" (click)="publish(item)">Publier</button> }
+                  @if (item.status !== 'ARCHIVED' && can('archive')) { <button appTableAction="archive" actionDanger [disabled]="busy()" (click)="archive(item)">Archiver</button> }
+                </app-table-actions></td>
+              </tr>
+            }
+          </tbody>
+        </table></div>
+      } @else { <p class="state-empty">{{ status() ? 'Aucune annonce dans cet état.' : 'Aucune annonce pour le moment.' }}</p> }
+      <app-pagination [page]="result" noun="annonces" [disabled]="loading()" (pageChange)="load($event)" />
+    }
+  </section>
+</section>
+
+@if (editing(); as editor) {
+  <app-dialog [title]="editor.item ? 'Modifier le brouillon' : 'Nouvelle annonce'" size="wide" [busy]="busy()" (dismiss)="editing.set(null)">
+    <app-announcement-form [establishmentId]="establishmentId()" [announcement]="editor.item" (busyChange)="busy.set($event)" (saved)="onSaved(!editor.item)" (cancelled)="editing.set(null)" />
+  </app-dialog>
+}
+@if (viewed(); as item) {
+  <app-dialog [title]="item.title" size="wide" (dismiss)="viewed.set(null)">
+    <div class="section-body">
+      <p class="text-sm text-ink-4">{{ audience(item) }} · {{ statusLabels[item.status] }}@if (item.status !== 'DRAFT') { · {{ item.readCount }} lecture(s) sur {{ item.recipientCount }} destinataire(s) }</p>
+      <p class="mt-4 whitespace-pre-wrap break-words text-sm leading-7">{{ item.body }}</p>
+    </div>
+  </app-dialog>
+}

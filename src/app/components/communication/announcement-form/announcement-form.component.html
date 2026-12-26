@@ -1,0 +1,38 @@
+<form class="form-grid" (ngSubmit)="save()" [attr.aria-busy]="saving()">
+  <label class="form-field form-field-wide"><span class="form-label is-required">Titre</span><input class="form-control" name="title" autofocus maxlength="160" required [(ngModel)]="title" [disabled]="saving()"></label>
+  <label class="form-field form-field-wide"><span class="form-label is-required">Texte</span><textarea class="form-control min-h-40" name="body" maxlength="5000" required [(ngModel)]="body" [disabled]="saving()"></textarea></label>
+  <label class="form-field">
+    <span class="form-label is-required">Destinataires</span>
+    <select class="form-control" name="target" [ngModel]="target()" (ngModelChange)="selectTarget($event)" [disabled]="saving()">
+      <option value="ALL">Toute l’école</option>
+      <option value="STAFF">Personnel</option>
+      <option value="GUARDIANS">Tuteurs</option>
+      @if (canTargetClasses()) { <option value="CLASSES">Tuteurs de certaines classes</option> }
+    </select>
+  </label>
+  <label class="form-field"><span class="form-label">Fin d’affichage</span><input class="form-control" type="datetime-local" name="expiresAt" [(ngModel)]="expiresAt" [disabled]="saving()"><span class="form-hint">{{ timeZoneHint }} Facultatif. Sans date, l’annonce reste visible jusqu’à son archivage.</span></label>
+  @if (target() === 'CLASSES') {
+    <label class="form-field"><span class="form-label is-required">Année scolaire</span>
+      <select class="form-control" name="yearId" [ngModel]="yearId()" (ngModelChange)="selectYear($event)" [disabled]="saving()">
+        @for (year of academicYears(); track year.id) { <option [value]="year.id">{{ year.name }}</option> }
+      </select>
+    </label>
+    <fieldset class="form-field-wide m-0 min-w-0 border-0 p-0" [disabled]="saving()">
+      <legend class="form-label is-required">Classes</legend>
+      @if (classesLoading()) { <p class="form-hint" role="status">Chargement des classes…</p> }
+      @else if (classesError()) { <div class="state-error px-0" role="alert"><p>{{ classesError() }}</p><button class="state-retry" type="button" (click)="loadClasses()">Réessayer</button></div> }
+      @else {
+        <div class="mt-1 grid max-h-60 overflow-y-auto sm:grid-cols-2">
+          @for (item of classes(); track item.id) {
+            <label class="flex min-h-11 items-center gap-3 text-sm text-ink-2"><input type="checkbox" [name]="'class-' + item.id" [checked]="classIds().has(item.id)" (change)="toggleClass(item.id, $any($event.target).checked)">{{ item.name }}</label>
+          } @empty { <p class="form-hint">Aucune classe pour cette année.</p> }
+        </div>
+      }
+    </fieldset>
+  }
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+  <div class="form-actions">
+    <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
+    <button class="btn btn-primary" type="submit" [disabled]="saving() || classesLoading()">{{ saving() ? 'Enregistrement…' : 'Enregistrer le brouillon' }}</button>
+  </div>
+</form>

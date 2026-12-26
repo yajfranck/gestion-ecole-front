@@ -7,7 +7,7 @@ description: Créer ou améliorer une vue responsive, formulaire, tableau ou mod
 
 Vue : $ARGUMENTS
 1. Examiner `src/styles.css`, le layout et une page voisine avant de dessiner.
-2. Identifier les composants de `shared` réutilisables. Garder DM Sans et les couleurs existantes, notamment le vert #47745d.
+2. Identifier les composants de `shared` réutilisables. Garder le système « Cahier » de `src/styles.css` : Hanken Grotesk, Bricolage Grotesque pour les titres et les jetons de couleur, sans couleur en dur.
 3. Prévoir mobile et desktop, tableaux longs, états vide/chargement/erreur, permissions et actions désactivées pendant enregistrement.
 4. Utiliser Tailwind et les classes communes ; factoriser si plusieurs vues partagent le même comportement.
 5. Vérifier labels, navigation clavier, focus des dialogues et contrastes. Tester les comportements, puis vérifier visuellement si un navigateur est disponible.

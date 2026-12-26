@@ -1,0 +1,87 @@
+<section class="page">
+  <header class="page-header">
+    <div><h1 class="page-heading">Séances à distance</h1><p class="page-subtitle">Cours en visioconférence sur l’outil choisi par l’école. Les heures sont celles de votre appareil.</p></div>
+    @if (year() && canEdit('create')) { <button class="btn btn-primary" type="button" aria-haspopup="dialog" [disabled]="busy()" (click)="edit(null)">Nouvelle séance</button> }
+  </header>
+  @if (year() && !can('read')) { <p class="section state-empty" role="alert">Les séances à distance ne sont pas incluses dans la licence de l’établissement.</p> }
+  @else {
+  <section class="section" [attr.aria-busy]="loading()">
+    <div class="tab-bar px-3" role="group" aria-label="Période">
+      <button class="tab" type="button" [attr.aria-pressed]="!past()" (click)="select(false)">Aujourd’hui et à venir</button>
+      <button class="tab" type="button" [attr.aria-pressed]="past()" (click)="select(true)">Passées</button>
+    </div>
+    <div class="section-header">
+      @if (classes().length) {
+        <label class="form-field w-full sm:w-60"><span class="form-label">Classe</span>
+          <select class="form-control" name="classFilter" [ngModel]="classId()" (ngModelChange)="selectClass($event)" [disabled]="loading()">
+            <option value="">Toutes les classes</option>
+            @for (item of classes(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+          </select>
+        </label>
+      }
+      <button class="btn btn-secondary" type="button" [disabled]="loading()" (click)="load(page()?.page)">Actualiser</button>
+    </div>
+    @if (error()) { <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="load(page()?.page)">Réessayer</button></div> }
+    @if (loading() && !page()) { <p class="state-loading" role="status">Chargement des séances…</p> }
+    @if (page(); as result) {
+      <ul class="divide-y divide-line-soft">
+        @for (item of result.content; track item.id) {
+          <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
+            <div class="min-w-0 flex-1 basis-64">
+              <p class="text-sm font-semibold break-words">{{ item.title }}</p>
+              <p class="mt-0.5 text-sm text-ink-2">{{ item.startsAt | date:'EEEE d MMMM, HH:mm' }} · {{ item.durationMinutes }} min</p>
+              <p class="mt-0.5 text-xs text-ink-4">{{ item.schoolClassName }} · {{ item.subjectName }} · {{ item.teacherName }}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="status-badge" [class]="tone(item)">{{ item.status === 'CANCELLED' ? 'Annulée' : phases[item.phase] }}</span>
+              @if (joinUrl(item); as url) { <a class="btn btn-primary" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Rejoindre ' + item.title + ' (nouvel onglet)'">Rejoindre</a> }
+              @if (secureUrl(item.replayUrl); as url) { <a class="btn btn-secondary" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Revoir ' + item.title + ' (nouvel onglet)'">Revoir</a> }
+              <app-table-actions [label]="'Actions de la séance ' + item.title">
+                <button appTableAction="view" (click)="viewed.set(item)">Détails</button>
+                @if (item.status === 'SCHEDULED') {
+                  @if (item.phase !== 'PAST' && canEdit('update')) { <button appTableAction="edit" [disabled]="busy()" (click)="edit(item)">Modifier</button> }
+                  @if (item.phase !== 'UPCOMING') { <button appTableAction="check" (click)="attendance.set(item)">Participation</button> }
+                  @if (item.phase === 'PAST' && can('update')) { <button appTableAction="resume" [disabled]="busy()" (click)="openReplay(item)">{{ item.replayUrl ? 'Changer l’enregistrement' : 'Ajouter l’enregistrement' }}</button> }
+                  @if (item.phase !== 'PAST' && can('cancel')) { <button appTableAction="stop" actionDanger [disabled]="busy()" (click)="cancel(item)">Annuler la séance</button> }
+                }
+              </app-table-actions>
+            </div>
+          </li>
+        } @empty { <li class="state-empty">{{ past() ? 'Aucune séance passée.' : 'Aucune séance à venir.' }}</li> }
+      </ul>
+      <app-pagination [page]="result" noun="séances" [disabled]="loading()" (pageChange)="load($event)" />
+    }
+  </section>
+  }
+</section>
+
+@if (editing(); as editor) {
+  @if (year(); as current) {
+    <app-dialog [title]="editor.item ? 'Modifier la séance' : 'Nouvelle séance à distance'" size="wide" [busy]="busy()" (dismiss)="editing.set(null)">
+      <app-remote-session-form [year]="current" [classes]="classes()" [session]="editor.item" [initialClassId]="classId()" (busyChange)="busy.set($event)" (saved)="onSaved(!editor.item)" (cancelled)="editing.set(null)" />
+    </app-dialog>
+  }
+}
+@if (attendance(); as item) {
+  <app-dialog [title]="'Participation · ' + item.title" size="wide" [busy]="busy()" (dismiss)="attendance.set(null)">
+    <app-remote-session-participation [session]="item" (busyChange)="busy.set($event)" (saved)="onParticipationSaved()" />
+  </app-dialog>
+}
+@if (viewed(); as item) {
+  <app-dialog [title]="item.title" (dismiss)="viewed.set(null)">
+    <div class="section-body flex flex-col gap-3 text-sm">
+      <p>{{ item.startsAt | date:'EEEE d MMMM y, HH:mm' }} · {{ item.durationMinutes }} minutes</p>
+      <p class="text-ink-3">{{ item.schoolClassName }} · {{ item.subjectName }} · {{ item.teacherName }}</p>
+      <p class="whitespace-pre-wrap break-words leading-6">{{ item.instructions || 'Aucune instruction.' }}</p>
+    </div>
+  </app-dialog>
+}
+@if (replay(); as item) {
+  <app-dialog title="Enregistrement de la séance" [busy]="busy()" (dismiss)="replay.set(null)">
+    <form class="form-grid" (ngSubmit)="saveReplay()">
+      <label class="form-field form-field-wide"><span class="form-label" [class.is-required]="!item.replayUrl">Lien de l’enregistrement</span><input class="form-control" type="url" name="replayUrl" autofocus maxlength="2000" placeholder="https://" [required]="!item.replayUrl" [(ngModel)]="replayUrl" [disabled]="busy()"><span class="form-hint">Les tuteurs de la classe {{ item.schoolClassName }} pourront l’ouvrir.@if (item.replayUrl) { Videz le champ pour le retirer. }</span></label>
+      @if (replayError()) { <p class="form-error" role="alert">{{ replayError() }}</p> }
+      <div class="form-actions"><button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="replay.set(null)">Annuler</button><button class="btn btn-primary" type="submit" [disabled]="busy()">{{ busy() ? 'Enregistrement…' : 'Enregistrer' }}</button></div>
+    </form>
+  </app-dialog>
+}

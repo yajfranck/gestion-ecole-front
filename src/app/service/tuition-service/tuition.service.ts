@@ -1,4 +1,5 @@
-import { HttpClient } from '@angular/common/http';
+import { DEFAULT_PAGE_SIZE } from '../../models/page/page.model';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -7,6 +8,10 @@ import {
   CreateTuitionFeeTypeRequest,
   CreateTuitionFeeRequest,
   FeeCreationResponse,
+  OutstandingChargesPage,
+  OutstandingChargesQuery,
+  PaymentHistoryPage,
+  PaymentHistoryQuery,
   PaymentMethodInput,
   PaymentReceipt,
   RenamePaymentMethodRequest,
@@ -81,6 +86,13 @@ export class TuitionService {
     );
   }
 
+  /** Exige, ou non, ce type de frais soldé pour délivrer le certificat de scolarité. */
+  requireFeeTypeForCertificate(establishmentId: string, feeTypeId: string, required: boolean): Observable<TuitionFeeType> {
+    return this.http.put<TuitionFeeType>(
+      `${this.apiUrl}/establishments/${establishmentId}/tuition-fee-types/${feeTypeId}/certificate-requirement`, { required }
+    );
+  }
+
   deactivateTuitionFeeType(establishmentId: string, feeTypeId: string): Observable<void> {
     return this.http.delete<void>(
       `${this.apiUrl}/establishments/${establishmentId}/tuition-fee-types/${feeTypeId}`
@@ -104,16 +116,38 @@ export class TuitionService {
     );
   }
 
-  applyTuitionFee(establishmentId: string, academicYearId: string, feeId: string): Observable<ApplyTuitionFeeResponse> {
+  applyTuitionFee(establishmentId: string, academicYearId: string, feeId: string, deferralApprovalReason = ''): Observable<ApplyTuitionFeeResponse> {
     return this.http.post<ApplyTuitionFeeResponse>(
       `${this.apiUrl}/establishments/${establishmentId}/school-years/${academicYearId}/tuition-fees/${feeId}/apply`,
-      {}
+      deferralApprovalReason ? { deferralApprovalReason } : {}
     );
   }
 
-  getOutstandingCharges(establishmentId: string, academicYearId: string): Observable<StudentFeeCharge[]> {
-    return this.http.get<StudentFeeCharge[]>(
-      `${this.apiUrl}/establishments/${establishmentId}/school-years/${academicYearId}/tuition-fees/outstanding`
+  /** Créances impayées, filtrées, triées et paginées par le serveur (100 lignes au plus). */
+  getOutstandingCharges(establishmentId: string, academicYearId: string, query: OutstandingChargesQuery = {}): Observable<OutstandingChargesPage> {
+    let params = new HttpParams().set('page', query.page ?? 0).set('size', query.size ?? DEFAULT_PAGE_SIZE);
+    const search = query.search?.trim().slice(0, 100);
+    if (search) params = params.set('search', search);
+    if (query.dueStatus) params = params.set('dueStatus', query.dueStatus);
+    if (query.schoolClassId) params = params.set('schoolClassId', query.schoolClassId);
+    if (query.feeTypeId) params = params.set('feeTypeId', query.feeTypeId);
+    return this.http.get<OutstandingChargesPage>(
+      `${this.apiUrl}/establishments/${establishmentId}/school-years/${academicYearId}/tuition-fees/outstanding`,
+      { params }
+    );
+  }
+
+  /** Paiements de l'année, du plus récent au plus ancien, filtrés et paginés par le serveur. */
+  getPayments(establishmentId: string, academicYearId: string, query: PaymentHistoryQuery = {}, page = 0): Observable<PaymentHistoryPage> {
+    let params = new HttpParams().set('page', page).set('size', DEFAULT_PAGE_SIZE);
+    const search = query.search?.trim().slice(0, 100);
+    if (search) params = params.set('search', search);
+    for (const key of ['schoolClassId', 'feeTypeId', 'from', 'to'] as const) {
+      const value = query[key];
+      if (value) params = params.set(key, value);
+    }
+    return this.http.get<PaymentHistoryPage>(
+      `${this.apiUrl}/establishments/${establishmentId}/school-years/${academicYearId}/payments`, { params }
     );
   }
 

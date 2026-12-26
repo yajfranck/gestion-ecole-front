@@ -1,7 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Location } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map } from 'rxjs';
+import { establishmentSection } from '../../../core/feature-permissions';
 import { AcademicYear } from '../../../models/academic-year/academic-year.model';
 import { Establishment } from '../../../models/establishment/establishment.model';
 import { AcademicYearService } from '../../../service/academic-year-service/academic-year.service';
@@ -21,7 +23,6 @@ export class EstablishmentWorkspaceComponent implements OnInit {
   private readonly academicYearService = inject(AcademicYearService);
   private readonly workspaceContext = inject(WorkspaceContextService);
   private readonly access = inject(WorkspaceAccessService);
-  private readonly location = inject(Location);
 
   protected readonly establishmentId = signal('');
   protected readonly establishment = signal<Establishment | null>(null);
@@ -29,9 +30,16 @@ export class EstablishmentWorkspaceComponent implements OnInit {
     const context = this.workspaceContext.current();
     return context?.establishmentId === this.establishmentId() ? context.establishmentName : this.establishment()?.name;
   });
+  private readonly router = inject(Router);
+  private readonly url = toSignal(this.router.events.pipe(filter((event) => event instanceof NavigationEnd), map(() => this.router.url)), { initialValue: this.router.url });
+  /** Rubrique affichée, nommée comme dans la navigation. */
+  protected readonly section = computed(() => establishmentSection(this.url()));
+  protected readonly yearName = computed(() => {
+    const context = this.workspaceContext.current();
+    return context?.establishmentId === this.establishmentId() ? context.academicYearName : null;
+  });
   protected readonly isLoading = signal(true);
   protected readonly errorMessage = signal<string | null>(null);
-  protected readonly licenseRegistered = signal(false);
 
   ngOnInit(): void {
     this.route.paramMap.subscribe((params) => {
@@ -47,7 +55,6 @@ export class EstablishmentWorkspaceComponent implements OnInit {
       }
 
       this.establishmentId.set(id);
-      this.licenseRegistered.set((this.location.getState() as { licenseRegistered?: string } | null)?.licenseRegistered === id);
       this.load();
     });
   }

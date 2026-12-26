@@ -3,11 +3,35 @@ export const CURRENCY_OPTIONS = [
   { code: 'XOF', label: 'Franc CFA d’Afrique de l’Ouest' }
 ] as const;
 
+const CFA_CURRENCIES: readonly string[] = CURRENCY_OPTIONS.map(option => option.code);
+
+/**
+ * Seul affichage d'un montant : « 50 000 FCFA » pour XAF et XOF. Les décimales ne paraissent
+ * que si le montant en porte. L'API continue de recevoir le code ISO.
+ */
 export function formatMoney(amount: number, currency: string): string {
+  const digits = { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 };
+  if (CFA_CURRENCIES.includes(currency)) return `${new Intl.NumberFormat('fr-FR', digits).format(amount)}\u00a0FCFA`;
   try {
-    return new Intl.NumberFormat('fr-FR', { style: 'currency', currency }).format(amount);
+    return new Intl.NumberFormat('fr-FR', { style: 'currency', currency, ...digits }).format(amount);
   } catch {
-    return `${amount} ${currency}`;
+    return `${new Intl.NumberFormat('fr-FR', digits).format(amount)}\u00a0${currency}`;
+  }
+}
+
+/** Unité affichée à côté d'un champ de saisie : « FCFA » pour les deux francs CFA. */
+export function currencyUnit(currency: string): string {
+  return CFA_CURRENCIES.includes(currency) ? 'FCFA' : currency;
+}
+
+/** Nom complet, pour distinguer les deux francs CFA dans une liste de choix ou un regroupement par devise. */
+export function currencyName(currency: string): string {
+  const cfa = CURRENCY_OPTIONS.find(option => option.code === currency)?.label;
+  if (cfa) return cfa;
+  try {
+    return new Intl.DisplayNames('fr', { type: 'currency' }).of(currency) ?? currency;
+  } catch {
+    return currency;
   }
 }
 

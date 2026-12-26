@@ -1,0 +1,35 @@
+@if (loading()) { <p class="state-loading" role="status">Chargement des écoles et des offres…</p> }
+@else if (loadError()) { <div class="state-error" role="alert"><p>{{ loadError() }}</p><button class="state-retry" type="button" (click)="load()">Réessayer</button></div> }
+@else {
+<form class="form-grid" (ngSubmit)="save()" [attr.aria-busy]="saving()">
+  <label class="form-field"><span class="form-label is-required">École</span>
+    <select class="form-control" name="establishmentId" required [(ngModel)]="establishmentId" [disabled]="saving()"><option value="" disabled>Choisir une école</option>@for (item of establishments(); track item.id) { <option [value]="item.id">{{ item.name }} · {{ item.code }}</option> }</select>
+  </label>
+  <label class="form-field"><span class="form-label is-required">Offre</span>
+    <select class="form-control" name="offerId" required [(ngModel)]="offerId" [disabled]="saving() || !offers().length"><option value="" disabled>Choisir une offre</option>@for (item of offers(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }</select>
+    @if (!offers().length) { <span class="form-field-error">Aucune offre active. Créez-en une depuis la licence d’un établissement.</span> }
+  </label>
+  <label class="form-field"><span class="form-label is-required">Prix par période ({{ unit() }})</span><input class="form-control" type="number" inputmode="decimal" name="price" min="0.01" step="any" required [(ngModel)]="price" [disabled]="saving()"></label>
+  <label class="form-field"><span class="form-label is-required">Devise</span>
+    <select class="form-control" name="currency" required [ngModel]="currency()" (ngModelChange)="currency.set($event)" [disabled]="saving()">@for (item of currencies; track item.code) { <option [value]="item.code">{{ item.label }}</option> }</select>
+  </label>
+  <label class="form-field"><span class="form-label is-required">Facturation</span>
+    <select class="form-control" name="billingPeriod" required [(ngModel)]="billingPeriod" [disabled]="saving()">@for (item of periods; track item[0]) { <option [value]="item[0]">{{ item[1] }}</option> }</select>
+  </label>
+  <label class="form-field"><span class="form-label is-required">Début</span><input class="form-control" type="date" name="startsOn" required [(ngModel)]="startsOn" [disabled]="saving()"></label>
+  <label class="form-field"><span class="form-label">Fin de l’essai</span><input class="form-control" type="date" name="trialEndsOn" [min]="startsOn" [(ngModel)]="trialEndsOn" [disabled]="saving()"><span class="form-hint">Sans essai, l’accès s’ouvre après le premier paiement.</span></label>
+  <label class="form-field"><span class="form-label is-required">Délai de paiement (jours)</span><input class="form-control" type="number" inputmode="numeric" name="paymentTermDays" min="0" max="365" step="1" required [(ngModel)]="paymentTermDays" [disabled]="saving()"></label>
+  <label class="form-field"><span class="form-label is-required">Délai de grâce (jours)</span><input class="form-control" type="number" inputmode="numeric" name="graceDays" min="0" max="365" step="1" required [(ngModel)]="graceDays" [disabled]="saving()"><span class="form-hint">Après l’échéance impayée, avant le passage en lecture seule.</span></label>
+  <fieldset class="m-0 grid min-w-0 gap-4 border-0 p-0 sm:grid-cols-3 md:col-span-2" [disabled]="saving()">
+    <legend class="form-group-title mb-2">Limites <span class="form-hint font-normal">Laissez vide pour illimité.</span></legend>
+    <label class="form-field"><span class="form-label">Élèves inscrits</span><input class="form-control" type="number" inputmode="numeric" name="maxActiveStudents" min="1" step="1" [(ngModel)]="maxActiveStudents"></label>
+    <label class="form-field"><span class="form-label">Employés</span><input class="form-control" type="number" inputmode="numeric" name="maxStaff" min="1" step="1" [(ngModel)]="maxStaff"></label>
+    <label class="form-field"><span class="form-label">Campus</span><input class="form-control" type="number" inputmode="numeric" name="maxCampuses" min="1" step="1" [(ngModel)]="maxCampuses"></label>
+  </fieldset>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+  <div class="form-actions">
+    <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
+    <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Création…' : 'Créer l’abonnement' }}</button>
+  </div>
+</form>
+}

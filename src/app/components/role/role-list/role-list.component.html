@@ -1,7 +1,7 @@
 <section class="page">
   <header class="page-header">
     <div>
-      <h2 class="section-title">Catalogue des rôles</h2>
+      <h2 class="page-heading">Catalogue des rôles</h2>
       <p class="section-hint">Les rôles regroupent les autorisations attribuées par le serveur.</p>
     </div>
     <button *appPermission="{all: [global ? 'can_platform_role_create' : 'can_role_create', 'can_permission_read']}; global: global; platform: global" class="btn btn-primary" type="button" (click)="startCreating()"><svg lucidePlus [size]="16" aria-hidden="true"></svg>Créer un rôle</button>
@@ -17,12 +17,12 @@
   } @else if (errorMessage()) {
     <section class="section"><div class="state-error" role="alert"><p>{{ errorMessage() }}</p><button class="state-retry" type="button" (click)="load()">Réessayer</button></div></section>
   } @else {
-    <div class="table-wrap rounded-xl border border-line bg-white">
+    <div class="rounded-xl border border-line bg-white"><div class="table-wrap rounded-t-xl">
       <table class="min-w-[42rem] w-full text-left text-sm">
         <caption class="sr-only">Rôles et permissions associées</caption>
         <thead class="table-head"><tr><th class="px-4 py-3 font-semibold sm:px-5">Rôle</th><th class="px-4 py-3 font-semibold sm:px-5">Permissions</th><th class="px-4 py-3 font-semibold sm:px-5">État</th><th class="px-4 py-3 text-right font-semibold sm:px-5">Actions</th></tr></thead>
         <tbody class="divide-y divide-line-soft">
-          @for (role of roles(); track role.code) {
+          @for (role of pages.rows(); track role.code) {
             <tr class="align-top">
               <td class="min-w-52 px-4 py-3 sm:px-5">
                 <p class="font-semibold text-ink-2">{{ role.name }}</p>
@@ -66,7 +66,7 @@
           }
         </tbody>
       </table>
-    </div>
+    </div><app-pagination [page]="pages.info()" noun="rôles" (pageChange)="pages.go($event)" /></div>
     <p class="text-xs leading-5 text-ink-4">L’API contrôle les rôles autorisés pour chaque compte et chaque opération.</p>
   }
 </section>

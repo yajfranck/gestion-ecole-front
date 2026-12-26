@@ -1,3 +1,5 @@
+import { paginate } from '../../../shared/pagination/paginate';
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { ToastService } from '../../../service/toast-service/toast.service';
@@ -15,10 +17,11 @@ import { EmployeePosition } from '../../../models/position/position.model';
 import { PositionService } from '../../../service/position-service/position.service';
 import { RoleService } from '../../../service/role-service/role.service';
 import { PositionFormComponent } from '../position-form/position-form.component';
+import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
   selector: 'app-positions',
-  imports: [TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, PositionFormComponent],
+  imports: [PaginationComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, PositionFormComponent],
   templateUrl: './position-list.component.html',
   styleUrl: './position-list.component.css'
 })
@@ -27,7 +30,6 @@ export class PositionsComponent implements OnInit {
 
   constructor() {
     this.toast.connect(this.successMessage, 'success');
-    this.toast.connect(this.actionError, 'error');
   }
 
   private readonly confirmation = inject(ConfirmationDialogService);
@@ -38,6 +40,7 @@ export class PositionsComponent implements OnInit {
 
   protected readonly establishmentId = signal('');
   protected readonly positions = signal<EmployeePosition[]>([]);
+  protected readonly pages = paginate(this.positions);
   protected readonly roles = signal<EstablishmentRole[]>([]);
   protected readonly isLoading = signal(true);
   protected readonly isLoadingRoles = signal(true);
@@ -158,7 +161,7 @@ export class PositionsComponent implements OnInit {
         this.load();
       },
       error: (error: unknown) => {
-        this.actionError.set(this.errorFor(error));
+        this.toast.error(this.errorFor(error));
         this.isDeactivating.set(false);
       }
     });
@@ -199,6 +202,8 @@ export class PositionsComponent implements OnInit {
   }
 
   private errorFor(error: unknown): string {
+    const subscription = subscriptionError(error);
+    if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
       if (error.status === 403) return 'Votre compte ne dispose pas de l’autorisation nécessaire.';
       if (error.status === 404) return 'Le poste est introuvable ou inaccessible.';

@@ -61,7 +61,7 @@ export const STUDENT_IMPORT_ERRORS: Readonly<Record<StudentImportErrorCode, stri
   DUPLICATE_IN_FILE: 'Élève présent deux fois dans le fichier',
   STUDENT_ALREADY_EXISTS: 'Élève déjà enregistré dans l’établissement',
   GUARDIAN_CONFLICT: 'E-mail du tuteur en conflit avec un autre tuteur ou compte',
-  PAYMENT_PLAN_CONFLICT: 'Modalité de paiement à choisir ou à approuver manuellement'
+  PAYMENT_PLAN_CONFLICT: 'Modalité de paiement à choisir, ou report à approuver : renseignez le motif d’approbation avant de relancer l’import'
 };
 
 /** Colonnes attendues, dans l'ordre du modèle proposé au téléchargement. */

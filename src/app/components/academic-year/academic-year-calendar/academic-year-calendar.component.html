@@ -1,6 +1,19 @@
 @if (year(); as current) {
   <div class="page">
     <app-academic-year-settings [establishmentId]="current.establishmentId" [year]="current" (updated)="onYearUpdated($event)" (archived)="onYearArchived()" />
+    @if (access.hasPermission('can_school_year_rollover', current.establishmentId)) {
+      <section class="section" aria-labelledby="rollover-title">
+        <div class="section-header border-b-0">
+          <div><h2 id="rollover-title" class="section-title">Reprise de l’année précédente</h2><p class="section-hint">Copiez les salles, les matières et les frais de l’année précédente, après vérification de l’aperçu.</p></div>
+          <button class="btn btn-secondary" type="button" aria-haspopup="dialog" (click)="openRollover($event)">Préparer la reprise</button>
+        </div>
+      </section>
+      @if (rolloverOpen()) {
+        <app-dialog title="Reprendre l’année précédente" size="wide" [busy]="rolloverBusy()" [returnFocusTo]="rolloverTrigger" (dismiss)="rolloverOpen.set(false)">
+          <app-school-year-rollover [establishmentId]="current.establishmentId" [academicYearId]="current.id" (busyChange)="rolloverBusy.set($event)" (closed)="rolloverOpen.set(false)" />
+        </app-dialog>
+      }
+    }
     <app-academic-period-list [establishmentId]="current.establishmentId" [academicYearId]="current.id" [yearStartsOn]="current.startsOn" [yearEndsOn]="current.endsOn" />
   </div>
 }

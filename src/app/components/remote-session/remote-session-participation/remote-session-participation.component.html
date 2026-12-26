@@ -1,0 +1,26 @@
+@if (loading()) { <p class="state-loading" role="status">Chargement des élèves…</p> }
+@if (error()) { <div class="state-error" role="alert"><p>{{ error() }}</p>@if (!rows()) { <button class="state-retry" type="button" (click)="load()">Réessayer</button> }</div> }
+@if (rows(); as items) {
+  @if (!items.length) { <p class="state-empty">Aucun élève inscrit dans cette classe.</p> }
+  @else {
+    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm sm:px-6">
+      <span aria-live="polite">{{ marked() }} élève(s) pointé(s) sur {{ items.length }}</span>
+      @if (editable()) { <button class="btn btn-secondary" type="button" [disabled]="saving() || marked() === items.length" (click)="markAllPresent()">Marquer les autres présents</button> }
+    </div>
+    <ul class="divide-y divide-line-soft border-t border-line-soft">
+      @for (row of items; track row.studentId) {
+        <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-2.5 sm:px-6">
+          <span class="min-w-0 text-sm break-words">{{ row.studentName }} <span class="font-mono text-xs text-ink-4">{{ row.studentNumber }}</span></span>
+          @if (editable()) {
+            <span class="flex gap-2" role="group" [attr.aria-label]="'Participation de ' + row.studentName">
+              @for (choice of choices; track choice) { <button class="btn btn-secondary" type="button" [attr.aria-pressed]="row.status === choice" [disabled]="saving()" (click)="mark(row.studentId, choice)">{{ labels[choice] }}</button> }
+            </span>
+          } @else { <span class="status-badge" [class]="row.status === 'PRESENT' ? 'status-success' : row.status === 'ABSENT' ? 'status-danger' : 'status-neutral'">{{ row.status ? labels[row.status] : 'Non renseigné' }}</span> }
+        </li>
+      }
+    </ul>
+  }
+}
+@if (editable() && rows()?.length) {
+  <div class="form-footer"><button class="btn btn-primary" type="button" [disabled]="saving() || !marked()" (click)="save()">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button></div>
+}

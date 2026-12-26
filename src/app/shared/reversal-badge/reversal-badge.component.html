@@ -1,0 +1,4 @@
+@if (reversed()) {
+  @if (full()) { <span class="status-badge status-danger">Annulé ou remboursé</span> }
+  @else { <span class="status-badge status-warning">Remboursé : {{ text() }}</span> }
+}

@@ -9,5 +9,5 @@ import { Component, input } from '@angular/core';
 })
 export class FormRowsComponent {
   readonly headings = input.required<readonly string[]>();
-  readonly layout = input<'single' | 'triple'>('single');
+  readonly layout = input<'single' | 'triple' | 'quadruple'>('single');
 }

@@ -1,7 +1,7 @@
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { ToastService } from '../../../service/toast-service/toast.service';
-import { NgTemplateOutlet } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormModalComponent } from '../../../shared/form-modal/form-modal.component';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -19,10 +19,11 @@ import { ClassroomService } from '../../../service/classroom-service/classroom.s
 import { Classroom } from '../../../models/classroom/classroom.model';
 import { PendingChangesService } from '../../../shared/pending-changes.service';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
+import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
   selector: 'app-attendance-sheet',
-  imports: [TableActionDirective, TableActionsComponent, NgTemplateOutlet, FormModalComponent, PermissionDirective, FormsModule, RouterLink],
+  imports: [TableActionDirective, TableActionsComponent, NgTemplateOutlet, DatePipe, FormModalComponent, PermissionDirective, FormsModule, RouterLink],
   templateUrl: './attendance-sheet.component.html',
   styleUrl: './attendance-sheet.component.css'
 })
@@ -31,7 +32,6 @@ export class AttendanceSheetComponent implements OnInit, OnDestroy {
 
   constructor() {
     this.toast.connect(this.success, 'success');
-    this.toast.connect(this.error, 'error');
   }
 
   private readonly route = inject(ActivatedRoute);
@@ -60,6 +60,7 @@ export class AttendanceSheetComponent implements OnInit, OnDestroy {
   protected readonly canEdit = computed(() => this.canWrite() && !!this.classroomId());
   protected readonly present = computed(() => this.rows().filter((row) => row.status === 'PRESENT').length);
   protected readonly absent = computed(() => this.rows().filter((row) => row.status === 'ABSENT').length);
+  protected readonly late = computed(() => this.rows().filter((row) => row.status === 'LATE').length);
   protected readonly unreported = computed(() => this.rows().filter((row) => row.status === 'NON_RENSEIGNE').length);
   private baseline: AttendanceEntry[] = [];
   private request?: Subscription;
@@ -214,7 +215,7 @@ export class AttendanceSheetComponent implements OnInit, OnDestroy {
   }
 
   protected status(studentId: string, value: string): void {
-    if (['PRESENT', 'ABSENT', 'NON_RENSEIGNE'].includes(value)) this.update(studentId, { status: value as AttendanceStatus });
+    if (['PRESENT', 'ABSENT', 'LATE', 'NON_RENSEIGNE'].includes(value)) this.update(studentId, { status: value as AttendanceStatus });
   }
 
   protected wasUnreported(studentId: string): boolean {
@@ -294,10 +295,10 @@ export class AttendanceSheetComponent implements OnInit, OnDestroy {
   private fail(error: unknown): void {
     this.loading.set(false);
     const status = error instanceof HttpErrorResponse ? error.status : 0;
-    this.error.set(status === 409 ? 'Cet appel a été modifié ailleurs. Votre saisie est conservée. Rechargez les données avant de corriger à nouveau.'
+    this.error.set(subscriptionError(error) ?? (status === 409 ? 'Cet appel a été modifié ailleurs. Votre saisie est conservée. Rechargez les données avant de corriger à nouveau.'
       : status === 403 ? 'Accès refusé pour cet établissement ou cette opération.'
       : status === 400 ? 'Données invalides : vérifiez la date, les pointages et les commentaires.'
       : status === 404 ? 'Année, classe ou inscription absente, archivée ou hors périmètre.'
-      : 'Impossible de charger ou d’enregistrer l’appel. Réessayez.');
+      : 'Impossible de charger ou d’enregistrer l’appel. Réessayez.'));
   }
 }
