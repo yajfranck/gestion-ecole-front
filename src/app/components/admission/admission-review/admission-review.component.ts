@@ -10,6 +10,7 @@ import { GUARDIAN_RELATIONSHIPS } from '../../../models/guardian/guardian.model'
 import { AdmissionService } from '../../../service/admission-service/admission.service';
 import { FileDownloadService } from '../../../service/file-download-service/file-download.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
+import { WorkspaceContextService } from '../../../shared/workspace-context.service';
 import { admissionError } from '../../../shared/admission-error';
 
 /** Lecture d'un dossier par l'école et décision. */
@@ -22,6 +23,7 @@ import { admissionError } from '../../../shared/admission-error';
 export class AdmissionReviewComponent implements OnInit {
   private readonly api = inject(AdmissionService);
   private readonly access = inject(WorkspaceAccessService);
+  private readonly workspace = inject(WorkspaceContextService);
   private readonly files = inject(FileDownloadService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
@@ -39,6 +41,12 @@ export class AdmissionReviewComponent implements OnInit {
   protected readonly canReview = computed(() => this.access.hasPermission('can_admission_review', this.establishmentId()));
   protected readonly canAccept = computed(() => this.canReview() && this.access.hasPermission('can_student_create', this.establishmentId()));
   protected readonly canReadStudent = computed(() => this.access.hasPermission('can_student_read', this.establishmentId()));
+  /** L'inscription exige un tuteur rattaché : elle suit l'acceptation de l'invitation. */
+  protected readonly enrollmentLink = computed(() => {
+    const [request, context, school] = [this.detail()?.request, this.workspace.current(), this.establishmentId()];
+    return request?.status === 'JOINED' && request.studentId && context?.establishmentId === school && context.academicYearId
+      && this.access.hasPermission('can_enrollment_create', school) ? ['/establishments', school, 'school-years', context.academicYearId, 'enrollments'] : null;
+  });
   protected readonly missing = computed(() => {
     const detail = this.detail();
     return detail?.file.documentTypes.filter(type => type.required && !detail.documents.some(item => item.documentTypeId === type.id)).map(type => type.label) ?? [];

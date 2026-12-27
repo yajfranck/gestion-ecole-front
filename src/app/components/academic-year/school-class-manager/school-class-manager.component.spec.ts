@@ -71,12 +71,12 @@ describe('SchoolClassManagerComponent', () => {
     const students = [...menu.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === 'Voir les élèves')!;
     students.click(); fixture.detectChanges();
     http.expectOne(`${base}/school-years/year-1/classes/class/classrooms`).flush([]);
-    http.expectOne(`${base}/school-years/year-1/classes/class/students`).flush([]); fixture.detectChanges();
-    expect(menu.matches(':popover-open')).toBeFalse(); expect(students.getAttribute('aria-expanded')).toBe('true');
-    const panel = root.querySelector<HTMLElement>('#class-management-class')!;
-    expect(students.getAttribute('aria-controls')).toBe(panel.id); expect(panel.querySelector('app-school-class-detail')).not.toBeNull();
-    trigger.click(); fixture.detectChanges(); students.click(); fixture.detectChanges();
-    expect(root.querySelector('#class-management-class')).toBeNull(); expect(students.getAttribute('aria-expanded')).toBe('false'); http.verify();
+    http.expectOne(request => request.url === `${base}/school-years/year-1/classes/class/students/search`).flush(pageOf([])); fixture.detectChanges();
+    expect(menu.matches(':popover-open')).toBeFalse();
+    const dialog = root.querySelector('dialog')!;
+    expect(dialog.textContent).toContain('Élèves · Sixième A'); expect(dialog.querySelector('app-school-class-detail')).not.toBeNull();
+    dialog.querySelector<HTMLButtonElement>('button[aria-label="Fermer la fenêtre"]')!.click(); fixture.detectChanges();
+    expect(root.querySelector('app-school-class-detail')).toBeNull(); http.verify();
   });
 
   it('masque les commandes non autorisées dans le menu secondaire', () => {
@@ -119,8 +119,21 @@ describe('SchoolClassManagerComponent', () => {
     http.expectOne(`${base}/classes/c-9`).flush({ id: 'c-9', establishmentId: 'school-1', code: '6E', name: 'Sixième', enabled: true });
     fixture.detectChanges();
     expect(flushClasses(http, []).get('search')).toBe('Sixième');
-    expect(fixture.componentInstance['expandedId']()).toBe('c-9');
+    expect(fixture.componentInstance['management']()).toBeNull();
     http.verify();
+  });
+
+  it('ouvre les élèves de la classe demandée par le lien', () => {
+    TestBed.overrideProvider(WorkspaceAccessService, { useValue: { hasPermission: (permission: string) => ['can_school_class_read', 'can_enrollment_read'].includes(permission) } });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SchoolClassManagerComponent);
+    fixture.componentRef.setInput('establishmentId', 'school-1');
+    fixture.componentRef.setInput('academicYearId', 'year-1');
+    fixture.componentRef.setInput('initialClassId', 'c-9');
+    fixture.detectChanges();
+    http.expectOne(`${base}/classes/c-9`).flush({ id: 'c-9', establishmentId: 'school-1', code: '6E', name: 'Sixième', enabled: true });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('dialog').textContent).toContain('Élèves · Sixième');
   });
 
   it('ne réutilise pas une permission accordée dans un autre établissement', () => {

@@ -17,7 +17,7 @@ import { ClassroomAssignmentService } from '../../../service/classroom-assignmen
 import { ClassroomService } from '../../../service/classroom-service/classroom.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { apiError } from '../../../shared/api-error';
-import { classroomSeatsLabel } from '../../../shared/classroom-seats';
+import { classroomFull, classroomSeatsLabel } from '../../../shared/classroom-seats';
 
 const MAX_BATCH = 100;
 
@@ -80,6 +80,18 @@ export class ClassroomAssignmentComponent {
   protected readonly canSubmit = computed(() => this.canUpdate() && !!this.room() && !this.submitting()
     && this.toSend().length > 0 && this.toSend().length <= MAX_BATCH && !this.overCapacity());
 
+  protected readonly submitLabel = computed(() => {
+    const [count, room] = [this.toSend().length, this.room()];
+    return count && room ? `Rattacher ${count} élève${count > 1 ? 's' : ''} à ${room.name}` : 'Rattacher à la salle';
+  });
+  /** Dit ce qu'il reste à faire quand le bouton est inactif. */
+  protected readonly nextStep = computed(() => {
+    const count = this.toSend().length;
+    if (!this.room()) return 'Choisissez une salle.';
+    return count ? `${count} élève${count > 1 ? 's' : ''} à rattacher` : 'Cochez au moins un élève.';
+  });
+  protected readonly isFull = classroomFull;
+
   private roomsRevision = 0;
   private candidatesRevision = 0;
   private roomsRequest?: Subscription;
@@ -97,6 +109,8 @@ export class ClassroomAssignmentComponent {
   }
 
   protected roomLabel(room: Classroom): string { return classroomSeatsLabel(room, this.campusAccess.available(room.establishmentId)); }
+
+  protected showsCampus(room: Classroom): boolean { return this.campusAccess.available(room.establishmentId); }
 
   protected selectable(candidate: ClassroomAssignmentCandidate): boolean {
     return this.canUpdate() && candidate.eligible && !this.alreadyInRoom(candidate);
@@ -135,7 +149,6 @@ export class ClassroomAssignmentComponent {
   protected selectRoom(id: string): void {
     this.roomId.set(id);
     this.refusal.set(null);
-
   }
 
   protected toggle(candidate: ClassroomAssignmentCandidate, checked: boolean): void {
@@ -206,6 +219,8 @@ export class ClassroomAssignmentComponent {
           // La sélection est conservée ; les élèves relus remplacent leur ancien état pour la revalidation.
           const fresh = new Map(result.content.map(candidate => [candidate.studentId, candidate]));
           this.selected.update(current => new Map([...current].map(([id, candidate]) => [id, fresh.get(id) ?? candidate])));
+          // Élève choisi depuis la liste : il est déjà coché, il ne reste que la salle.
+          if (ids.length === 1 && result.content.length === 1 && this.selectable(result.content[0])) this.selected.set(new Map([[ids[0], result.content[0]]]));
           this.loading.set(false);
         },
         error: (error: unknown) => { if (revision === this.candidatesRevision) { this.loadError.set(apiError(error)); this.loading.set(false); } }

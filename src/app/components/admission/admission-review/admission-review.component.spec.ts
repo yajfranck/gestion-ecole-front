@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 import { AdmissionService } from '../../../service/admission-service/admission.service';
 import { admissionDetailFixture } from '../../../testing/admission-fixture';
 import { providePermissionFixture } from '../../../testing/permission-fixture';
+import { WorkspaceContextService } from '../../../shared/workspace-context.service';
 import { AdmissionReviewComponent } from './admission-review.component';
 
 describe('AdmissionReviewComponent', () => {
@@ -29,6 +30,17 @@ describe('AdmissionReviewComponent', () => {
     expect(api.accept).toHaveBeenCalledOnceWith('school', 'r1');
     expect(root.textContent).toContain('Parent invité');
     expect(root.querySelector('a')?.getAttribute('href')).toBe('/establishments/school/students?studentId=st');
+  });
+
+  it('propose l’inscription dans la classe demandée une fois le parent rattaché', async () => {
+    const { fixture, root } = await create(['can_admission_review', 'can_enrollment_create']);
+    TestBed.inject(WorkspaceContextService).current.set({ establishmentId: 'school', establishmentName: 'École', academicYearId: 'year', academicYearName: '2026-2027' });
+    fixture.componentInstance['detail'].set(admissionDetailFixture({ status: 'INVITED', studentId: 'st' }));
+    await fixture.whenStable();
+    expect(root.querySelector('a')).toBeNull();
+    fixture.componentInstance['detail'].set(admissionDetailFixture({ status: 'JOINED', studentId: 'st' }));
+    await fixture.whenStable();
+    expect(root.querySelector('a')?.getAttribute('href')).toBe('/establishments/school/school-years/year/enrollments?studentId=st&classId=ce1');
   });
 
   it('exige un motif de refus', async () => {

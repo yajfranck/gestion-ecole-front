@@ -47,13 +47,13 @@
       @if (withdrawable()) {
         <div class="form-actions">
           <button class="btn btn-danger" type="button" [disabled]="busy()" (click)="withdraw()">Retirer la demande</button>
-          @if (editable()) { <button class="btn btn-primary" type="button" [disabled]="busy() || missing() > 0" aria-describedby="missing-pieces" (click)="submit()">Envoyer à l’école</button> }
+          @if (editable()) { <button class="btn btn-primary" type="button" [disabled]="busy() || missing() > 0 || classMissing()" aria-describedby="missing-pieces" (click)="submit()">Envoyer à l’école</button> }
         </div>
-        <p class="px-5 pb-4 text-sm text-ink-3 sm:px-6" id="missing-pieces" aria-live="polite">@if (missing()) { {{ missing() }} pièce{{ missing() > 1 ? 's obligatoires manquent' : ' obligatoire manque' }} avant l’envoi. }</p>
+        <p class="px-5 pb-4 text-sm text-ink-3 sm:px-6" id="missing-pieces" aria-live="polite">@if (classMissing()) { Choisissez une classe de l’école avec « Modifier » avant l’envoi. } @if (missing()) { {{ missing() }} pièce{{ missing() > 1 ? 's obligatoires manquent' : ' obligatoire manque' }} avant l’envoi. }</p>
       }
     </section>
   }
 </section>
 @if (editing() && detail(); as item) {
-  <app-dialog title="Modifier les informations" size="wide" [busy]="busy()" (dismiss)="editing.set(false)"><app-admission-form [establishmentId]="detail()!.request.establishmentId" [request]="detail()!.request" (busyChange)="busy.set($event)" (saved)="edited($event)" (cancelled)="editing.set(false)" /></app-dialog>
+  <app-dialog title="Modifier les informations" size="wide" [busy]="busy()" (dismiss)="editing.set(false)"><app-admission-form [establishmentId]="detail()!.request.establishmentId" [classes]="detail()!.classes" [request]="detail()!.request" (busyChange)="busy.set($event)" (saved)="edited($event)" (cancelled)="editing.set(false)" /></app-dialog>
 }

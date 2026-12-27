@@ -1,21 +1,25 @@
-import { CampusAccessService } from '../../../core/campus-access.service';
-import { Component, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, linkedSignal, OnInit, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { CampusAccessService } from '../../../core/campus-access.service';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
-import { Classroom } from '../../../models/classroom/classroom.model';
 import type { ClassroomAssignmentResult } from '../../../models/classroom-assignment/classroom-assignment.model';
-import { ClassStudent } from '../../../models/enrollment/enrollment.model';
+import { Classroom } from '../../../models/classroom/classroom.model';
 import { ClassroomService } from '../../../service/classroom-service/classroom.service';
 import { EnrollmentService } from '../../../service/enrollment-service/enrollment.service';
 import { apiError } from '../../../shared/api-error';
 import { classroomSeatsLabel } from '../../../shared/classroom-seats';
+import { PaginationComponent } from '../../../shared/pagination/pagination.component';
+import { serverPages } from '../../../shared/pagination/server-pages';
 import { ClassroomAssignmentComponent } from '../../enrollment/classroom-assignment/classroom-assignment.component';
 
+export type ClassStudentsView = 'list' | 'assign';
+
+/** Élèves inscrits dans une classe et rattachement aux salles, affichés dans une fenêtre. */
 @Component({
   selector: 'app-school-class-detail',
-  imports: [FormsModule, RouterLink, ClassroomAssignmentComponent],
+  imports: [FormsModule, RouterLink, PaginationComponent, ClassroomAssignmentComponent],
   templateUrl: './school-class-detail.component.html',
   styleUrl: './school-class-detail.component.css'
 })
@@ -30,34 +34,43 @@ export class SchoolClassDetailComponent implements OnInit {
   readonly schoolClassId = input.required<string>();
   /** `unassignedStudentCount` de /classes ; absent si la liste des classes ne le fournit pas. */
   readonly unassignedStudentCount = input<number | null | undefined>(null);
+  readonly initialView = input<ClassStudentsView>('list');
   readonly assigned = output<ClassroomAssignmentResult>();
-  protected readonly assignmentOpen = signal(false);
-  protected canAssign(): boolean {
-    return this.access.hasPermission('can_enrollment_read', this.establishmentId()) && this.access.hasPermission('can_enrollment_update', this.establishmentId());
-  }
-  protected roomLabel(room: Classroom): string { return classroomSeatsLabel(room, this.campusAccess.available(room.establishmentId)); }
-  protected readonly students = signal<ClassStudent[]>([]);
+  protected readonly view = linkedSignal(() => this.initialView());
+  /** Élève choisi depuis la liste ; vide pour rattacher tous les élèves sans salle. */
+  protected readonly chosenStudentIds = signal<readonly string[]>([]);
+  protected readonly search = signal('');
+  /** Vide : toutes les salles ; `none` : élèves sans salle ; sinon identifiant de la salle. */
+  protected readonly room = signal('');
   protected readonly classrooms = signal<Classroom[]>([]);
-  protected readonly isLoadingStudents = signal(true);
-  protected readonly studentError = signal<string | null>(null);
   protected readonly roomsError = signal<string | null>(null);
-  protected classroomId = '';
-  private studentsRevision = 0;
+  protected readonly canAssign = computed(() => this.access.hasPermission('can_enrollment_read', this.establishmentId()) && this.access.hasPermission('can_enrollment_update', this.establishmentId()));
+  protected readonly canEnroll = computed(() => this.access.hasPermission('can_enrollment_create', this.establishmentId()));
+  protected readonly canReadStudent = computed(() => this.access.hasPermission('can_student_read', this.establishmentId()));
+  protected readonly enrollmentLink = computed(() => ['/establishments', this.establishmentId(), 'school-years', this.academicYearId(), 'enrollments']);
+  protected readonly pages = serverPages({
+    scope: () => this.access.hasPermission('can_enrollment_read', this.establishmentId()) ? `${this.establishmentId()}/${this.academicYearId()}/${this.schoolClassId()}` : null,
+    filters: () => ({ search: this.search().trim(), room: this.room() }),
+    load: (filters, page) => this.enrollmentService.searchClassStudents(this.establishmentId(), this.academicYearId(), this.schoolClassId(), filters.search, page, filters.room)
+  });
+  protected readonly studentError = computed(() => this.pages.error() ? apiError(this.pages.error()) : null);
   private roomsRevision = 0;
 
-  ngOnInit(): void { this.loadRooms(); this.loadStudents(); }
+  ngOnInit(): void { this.loadRooms(); }
+
+  protected roomLabel(room: Classroom): string { return classroomSeatsLabel(room, this.campusAccess.available(room.establishmentId)); }
+
+  protected assign(studentId?: string): void {
+    this.chosenStudentIds.set(studentId ? [studentId] : []);
+    this.view.set('assign');
+  }
 
   /** Les places et la liste changent après un rattachement : relire salles et élèves. */
   protected onAssigned(result: ClassroomAssignmentResult): void {
-    this.loadRooms(); this.loadStudents();
+    this.loadRooms();
+    this.pages.reload();
+    if (this.chosenStudentIds().length) this.view.set('list');
     this.assigned.emit(result);
-  }
-
-  setClassrooms(rooms: Classroom[]): void {
-    this.roomsRevision++;
-    this.classrooms.set(rooms.filter(room => room.enabled && room.establishmentId === this.establishmentId() && room.academicYearId === this.academicYearId() && room.schoolClassId === this.schoolClassId()));
-    this.roomsError.set(null);
-    if (this.classroomId && !this.classrooms().some(room => room.id === this.classroomId)) { this.classroomId = ''; this.loadStudents(); }
   }
 
   protected loadRooms(): void {
@@ -65,18 +78,11 @@ export class SchoolClassDetailComponent implements OnInit {
     const revision = ++this.roomsRevision;
     this.roomsError.set(null);
     this.roomsApi.list(this.establishmentId(), this.academicYearId(), this.schoolClassId()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: rooms => { if (revision === this.roomsRevision) this.setClassrooms(rooms); },
+      next: rooms => {
+        if (revision !== this.roomsRevision) return;
+        this.classrooms.set(rooms.filter(room => room.enabled && room.establishmentId === this.establishmentId() && room.academicYearId === this.academicYearId() && room.schoolClassId === this.schoolClassId()));
+      },
       error: (error: unknown) => { if (revision === this.roomsRevision) this.roomsError.set(apiError(error)); }
-    });
-  }
-
-  protected loadStudents(): void {
-    if (!this.access.hasPermission('can_enrollment_read', this.establishmentId())) { this.isLoadingStudents.set(false); return; }
-    const revision = ++this.studentsRevision;
-    this.isLoadingStudents.set(true); this.studentError.set(null);
-    this.enrollmentService.getClassStudents(this.establishmentId(), this.academicYearId(), this.schoolClassId(), this.classroomId || undefined).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: students => { if (revision === this.studentsRevision) { this.students.set(students); this.isLoadingStudents.set(false); } },
-      error: (error: unknown) => { if (revision === this.studentsRevision) { this.studentError.set(apiError(error)); this.isLoadingStudents.set(false); } }
     });
   }
 }

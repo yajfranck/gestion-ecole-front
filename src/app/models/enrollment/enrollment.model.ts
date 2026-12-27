@@ -61,6 +61,12 @@ export interface EnrollmentCreation extends Enrollment {
   payments: EnrollmentPayment[];
 }
 
+/** Élève d'une classe avec sa salle ; `null` tant qu'il n'y est pas rattaché. */
+export interface ClassRosterStudent extends ClassStudent {
+  classroomId: string | null;
+  classroomName: string | null;
+}
+
 export interface ClassStudent {
   id: string;
   studentNumber: string;

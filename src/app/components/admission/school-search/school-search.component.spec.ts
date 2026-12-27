@@ -13,7 +13,7 @@ describe('SchoolSearchComponent', () => {
     const school = { id: 'school', name: 'École Exemple', city: 'Douala', types: ['LYCEE'] };
     const api = jasmine.createSpyObj('AdmissionService', ['schools', 'school', 'create']);
     api.schools.and.returnValue(of(pageOf([school])));
-    api.school.and.returnValue(of({ school, file: admissionDetailFixture().file }));
+    api.school.and.returnValue(of({ school, file: admissionDetailFixture().file, classes: admissionDetailFixture().classes }));
     TestBed.configureTestingModule({ imports: [SchoolSearchComponent], providers: [provideZonelessChangeDetection(), provideRouter([]), providePermissionFixture(['can_guardian_admission_read', 'can_guardian_admission_write']), { provide: AdmissionService, useValue: api }] });
     const fixture = TestBed.createComponent(SchoolSearchComponent);
     await fixture.whenStable();

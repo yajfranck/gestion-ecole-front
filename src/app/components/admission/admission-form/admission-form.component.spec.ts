@@ -4,16 +4,18 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { AdmissionService } from '../../../service/admission-service/admission.service';
 import { admissionDetailFixture, admissionFixture } from '../../../testing/admission-fixture';
+import { Admission } from '../../../models/admission/admission.model';
 import { AdmissionFormComponent } from './admission-form.component';
 
 describe('AdmissionFormComponent', () => {
   const api = jasmine.createSpyObj('AdmissionService', ['create', 'update']);
-  async function create(existing = false) {
+  async function create(existing = false, changes: Partial<Admission> = {}) {
     api.create.calls.reset(); api.update.calls.reset();
     TestBed.configureTestingModule({ imports: [AdmissionFormComponent], providers: [provideZonelessChangeDetection(), { provide: AdmissionService, useValue: api }] });
     const fixture = TestBed.createComponent(AdmissionFormComponent);
     fixture.componentRef.setInput('establishmentId', 'school');
-    if (existing) fixture.componentRef.setInput('request', admissionFixture());
+    fixture.componentRef.setInput('classes', admissionDetailFixture().classes);
+    if (existing) fixture.componentRef.setInput('request', admissionFixture(changes));
     await fixture.whenStable();
     return fixture;
   }
@@ -29,9 +31,18 @@ describe('AdmissionFormComponent', () => {
   it('modifie la demande fournie', async () => {
     api.update.and.returnValue(of(admissionDetailFixture()));
     const fixture = await create(true);
-    fixture.componentInstance['draft'].requestedLevel = ' CE2 ';
+    fixture.componentInstance['draft'].requestedClassId = 'ce2';
     fixture.componentInstance['save']();
-    expect(api.update).toHaveBeenCalledOnceWith('r1', { childFirstName: 'Zoé', childLastName: 'Exemple', childDateOfBirth: '2018-04-02', requestedLevel: 'CE2', relationship: 'MOTHER', phone: '600000000', message: null });
+    expect(api.update).toHaveBeenCalledOnceWith('r1', { childFirstName: 'Zoé', childLastName: 'Exemple', childDateOfBirth: '2018-04-02', requestedClassId: 'ce2', relationship: 'MOTHER', phone: '600000000', message: null });
+  });
+
+  it('propose les classes de l’école et redemande un choix absent de la liste', async () => {
+    const fixture = await create(true, { requestedClassId: null, requestedLevel: 'Petite section' });
+    const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>('select[name="requestedClassId"]')!;
+    expect([...select.options].map(option => option.textContent?.trim())).toEqual(['Choisir une classe', 'CE1', 'CE2 · Bilingue']);
+    expect(fixture.nativeElement.textContent).toContain('Petite section');
+    fixture.componentInstance['save']();
+    expect(api.update).not.toHaveBeenCalled();
   });
 
   it('explique une demande en double', async () => {

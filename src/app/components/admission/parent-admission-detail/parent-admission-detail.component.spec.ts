@@ -31,6 +31,12 @@ describe('ParentAdmissionDetailComponent', () => {
     expect(root.textContent).toContain('1 pièce obligatoire manque');
   });
 
+  it('demande une classe de l’école avant l’envoi', async () => {
+    const { button, root } = await create(admissionDetailFixture({ requestedClassId: null }, true));
+    expect(button('Envoyer à l’école')?.disabled).toBeTrue();
+    expect(root.textContent).toContain('Choisissez une classe de l’école');
+  });
+
   it('envoie le dossier complet', async () => {
     api.submit.and.returnValue(of(admissionDetailFixture({ status: 'SUBMITTED' }, true)));
     const { button } = await create(admissionDetailFixture({}, true));

@@ -12,7 +12,7 @@ import { SchoolClass } from '../../../models/school-class/school-class.model';
 import { AcademicYearService } from '../../../service/academic-year-service/academic-year.service';
 import { DialogComponent } from '../../../shared/dialog/dialog.component';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
-import { SchoolClassDetailComponent } from '../school-class-detail/school-class-detail.component';
+import { ClassStudentsView, SchoolClassDetailComponent } from '../school-class-detail/school-class-detail.component';
 import { SchoolClassFormComponent } from '../school-class-form/school-class-form.component';
 import { SchoolClassGridComponent } from '../school-class-grid/school-class-grid.component';
 import { ClassSubjectManagerComponent } from '../../subject/class-subject-manager/class-subject-manager.component';
@@ -22,6 +22,8 @@ import { schoolClassCapacity } from '../../../shared/school-class-capacity';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { subscriptionError } from '../../../shared/subscription-error';
+
+type ClassPanel = 'subjects' | 'rooms' | 'students';
 
 @Component({
   selector: 'app-school-class-manager',
@@ -49,7 +51,6 @@ export class SchoolClassManagerComponent implements OnInit {
   protected readonly isSaving = signal(false);
   protected readonly archivingId = signal<string | null>(null);
   protected readonly editingId = signal<string | null>(null);
-  protected readonly expandedId = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);
   protected readonly createOpen = signal(false);
@@ -75,17 +76,24 @@ export class SchoolClassManagerComponent implements OnInit {
   protected name = '';
   protected series = '';
   protected readonly isCreating = signal(false);
-  protected readonly management = signal<{ kind: 'subjects' | 'rooms'; schoolClass: SchoolClass; trigger: HTMLElement | null } | null>(null);
+  protected readonly management = signal<{ kind: ClassPanel; schoolClass: SchoolClass; view: ClassStudentsView; trigger: HTMLElement | null } | null>(null);
+  protected readonly panelTitles: Readonly<Record<ClassPanel, string>> = { subjects: 'Matières', rooms: 'Salles', students: 'Élèves' };
+  protected readonly canReadStudents = computed(() => this.access.hasPermission('can_enrollment_read', this.establishmentId()));
+  protected readonly canAssign = computed(() => this.canReadStudents() && this.access.hasPermission('can_enrollment_update', this.establishmentId()));
   private readonly subjectManager = viewChild(ClassSubjectManagerComponent);
   private readonly roomManager = viewChild(ClassroomManagerComponent);
-  private readonly classDetail = viewChild(SchoolClassDetailComponent);
   protected readonly managementBusy = computed(() => !!(this.subjectManager()?.busy() || this.roomManager()?.saving()));
 
-  protected openManagement(schoolClass: SchoolClass, kind: 'subjects' | 'rooms', event: Event): void {
-    if (this.managementBusy() || !this.can('read') || (kind === 'subjects' && !this.access.hasPermission('can_class_subject_read', this.establishmentId()))) return;
+  protected openManagement(schoolClass: SchoolClass, kind: ClassPanel, event: Event, view: ClassStudentsView = 'list'): void {
+    if (this.managementBusy() || !this.can('read') || (kind === 'students' && !this.canReadStudents()) || (kind === 'subjects' && !this.access.hasPermission('can_class_subject_read', this.establishmentId()))) return;
     const target = event.currentTarget as HTMLElement | null;
     const trigger = target?.closest('app-table-actions')?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]') ?? target;
-    this.management.set({ kind, schoolClass, trigger });
+    this.management.set({ kind, schoolClass, view, trigger });
+  }
+
+  /** Relu dans la liste : le nombre change après un rattachement. */
+  protected unassignedCount(schoolClass: SchoolClass): number | null | undefined {
+    return (this.classes().find(item => item.id === schoolClass.id) ?? schoolClass).unassignedStudentCount;
   }
 
   protected closeManagement(): void { if (!this.managementBusy()) this.management.set(null); }
@@ -97,7 +105,6 @@ export class SchoolClassManagerComponent implements OnInit {
       classroomCount: active.length,
       totalCapacity: active.reduce((total, room) => total + room.maxStudents, 0)
     } : schoolClass) }));
-    if (this.classDetail()?.schoolClassId() === schoolClassId) this.classDetail()?.setClassrooms(rooms);
   }
 
   protected refreshCapacity(): void {
@@ -144,7 +151,7 @@ export class SchoolClassManagerComponent implements OnInit {
     this.academicYearService.getClass(this.establishmentId(), initial).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: schoolClass => {
         this.searchTerm.set(schoolClass.name);
-        this.expandedId.set(schoolClass.id);
+        if (this.canReadStudents()) this.management.set({ kind: 'students', schoolClass, view: 'list', trigger: null });
         this.ready.set(true);
       },
       // Classe absente ou archivée : la liste complète reste utile.
@@ -171,10 +178,6 @@ export class SchoolClassManagerComponent implements OnInit {
       : `${classes.length} classes ont été créées. Ajoutez leurs salles depuis le bouton Salles.`);
     this.load();
     this.loadSeries();
-  }
-
-  protected toggleDetail(schoolClass: SchoolClass): void {
-    this.expandedId.set(this.expandedId() === schoolClass.id ? null : schoolClass.id);
   }
 
   protected startEditing(schoolClass: SchoolClass): void {
@@ -227,7 +230,6 @@ export class SchoolClassManagerComponent implements OnInit {
     this.academicYearService.archiveClass(this.establishmentId(), schoolClass.id).subscribe({
       next: () => {
         this.archivingId.set(null);
-        if (this.expandedId() === schoolClass.id) this.expandedId.set(null);
         this.successMessage.set(`La classe « ${schoolClass.name} » a été archivée.`);
         this.load();
         this.loadSeries();

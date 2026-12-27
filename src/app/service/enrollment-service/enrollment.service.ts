@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { DEFAULT_PAGE_SIZE, Page } from '../../models/page/page.model';
 import { environment } from '../../../environments/environment';
-import { ClassStudent, CreateEnrollmentRequest, Enrollment, EnrollmentCreation } from '../../models/enrollment/enrollment.model';
+import { ClassRosterStudent, ClassStudent, CreateEnrollmentRequest, Enrollment, EnrollmentCreation } from '../../models/enrollment/enrollment.model';
 
 @Injectable({ providedIn: 'root' })
 export class EnrollmentService {
@@ -23,11 +23,11 @@ export class EnrollmentService {
     );
   }
 
-  /** Élèves d'une classe, recherchés par nom ou matricule et paginés par le serveur. */
-  searchClassStudents(establishmentId: string, academicYearId: string, schoolClassId: string, search: string, page = 0): Observable<Page<ClassStudent>> {
-    return this.http.get<Page<ClassStudent>>(
+  /** Élèves d'une classe, recherchés par nom ou matricule et paginés par le serveur. `room` : identifiant d'une salle, ou `none` pour les élèves sans salle. */
+  searchClassStudents(establishmentId: string, academicYearId: string, schoolClassId: string, search: string, page = 0, room = ''): Observable<Page<ClassRosterStudent>> {
+    return this.http.get<Page<ClassRosterStudent>>(
       `${this.apiUrl}/establishments/${establishmentId}/school-years/${academicYearId}/classes/${schoolClassId}/students/search`,
-      { params: { page, size: DEFAULT_PAGE_SIZE, ...(search.trim() ? { search: search.trim() } : {}) } }
+      { params: { page, size: DEFAULT_PAGE_SIZE, ...(search.trim() ? { search: search.trim() } : {}), ...(room === 'none' ? { withoutClassroom: true } : room ? { classroomId: room } : {}) } }
     );
   }
 

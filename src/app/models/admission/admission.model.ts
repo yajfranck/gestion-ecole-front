@@ -25,22 +25,34 @@ export interface AdmissionFile {
   documentTypes: AdmissionDocumentType[];
 }
 
+/** Classe active que l'école propose aux parents. */
+export interface AdmissionClass {
+  id: string;
+  name: string;
+  series: string | null;
+}
+
 export interface AdmissionSchoolDetail {
   school: AdmissionSchool;
   file: AdmissionFile;
+  classes: AdmissionClass[];
 }
 
 export interface AdmissionDetails {
   childFirstName: string;
   childLastName: string;
   childDateOfBirth: string;
-  requestedLevel: string;
+  requestedClassId: string;
   relationship: GuardianRelationship;
   phone: string;
   message: string | null;
 }
 
-export interface Admission extends AdmissionDetails {
+export interface Admission extends Omit<AdmissionDetails, 'requestedClassId'> {
+  /** Absent des demandes saisies avant le choix dans la liste de l'école. */
+  requestedClassId: string | null;
+  /** Libellé de la classe au moment du choix. */
+  requestedLevel: string;
   id: string;
   establishmentId: string;
   establishmentName: string;
@@ -67,6 +79,7 @@ export interface AdmissionDocument {
 export interface AdmissionDetail {
   request: Admission;
   file: AdmissionFile;
+  classes: AdmissionClass[];
   documents: AdmissionDocument[];
 }
 

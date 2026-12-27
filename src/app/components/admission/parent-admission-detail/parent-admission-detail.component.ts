@@ -48,6 +48,10 @@ export class ParentAdmissionDetailComponent {
       ...others.map(item => ({ type: { id: item.id, label: item.label, instructions: null, required: false } as AdmissionDocumentType, current: false, documents: [item] }))];
   });
   protected readonly missing = computed(() => this.editable() ? this.pieces().filter(piece => piece.type.required && !piece.documents.length).length : 0);
+  protected readonly classMissing = computed(() => {
+    const detail = this.detail();
+    return !!detail && this.editable() && !detail.classes.some(item => item.id === detail.request.requestedClassId);
+  });
   private request?: Subscription;
 
   constructor() {
@@ -84,7 +88,7 @@ export class ParentAdmissionDetailComponent {
   }
 
   protected submit(): void {
-    if (!this.missing()) this.run(this.api.submit(this.id()), 'Dossier envoyé à l’école.');
+    if (!this.missing() && !this.classMissing()) this.run(this.api.submit(this.id()), 'Dossier envoyé à l’école.');
   }
 
   protected withdraw(): void {

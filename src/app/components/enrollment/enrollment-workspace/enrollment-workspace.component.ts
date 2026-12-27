@@ -259,6 +259,7 @@ export class EnrollmentWorkspaceComponent {
     const classId = this.requestedClassId;
     this.requestedStudentId = '';
     this.requestedClassId = '';
+    if (id && this.hasEnrollment(id)) { this.toast.info(`${this.studentNameFor(id)} est déjà inscrit pour cette année.`); return; }
     if (classId && this.classes().some((item) => item.id === classId)) {
       this.schoolClassId = classId;
     }

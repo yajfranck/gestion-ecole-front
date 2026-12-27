@@ -10,6 +10,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
   DOCUMENTS_MISSING: 'Ajoutez toutes les pièces obligatoires avant l’envoi.',
   INVALID_DOCUMENT: 'Fichier refusé : envoyez un PDF ou une image PNG, JPEG ou WebP valide.',
   DOCUMENT_TYPE_UNKNOWN: 'L’école a modifié son dossier. Rechargez la page.',
+  CLASS_UNAVAILABLE: 'Cette classe n’est plus proposée par l’école. Choisissez-en une autre.',
+  CLASS_REQUIRED: 'Créez au moins une classe avant d’ouvrir les demandes.',
   FILE_REQUIRED: 'Ajoutez au moins une pièce avant d’ouvrir les demandes.'
 };
 

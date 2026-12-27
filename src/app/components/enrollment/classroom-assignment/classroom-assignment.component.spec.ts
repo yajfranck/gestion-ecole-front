@@ -76,8 +76,8 @@ describe('ClassroomAssignmentComponent', () => {
     expect(boxes.map(box => box.disabled)).toEqual([false, true, true, true, true]);
     const reasons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('[id^="reason-"]')].map(item => item.textContent?.replace(/[\s\u00a0]+/g, ' ').trim());
     expect(reasons.length).toBe(4);
-    expect(reasons[0]).toContain('Non rattachable');
-    expect(reasons[0]).toContain('Motif : déjà dans Sixième A');
+    expect(reasons[0]).toBe('Déjà dans Sixième A');
+    expect(reasons[1]).toContain('Non rattachable');
     expect(reasons[1]).toContain('Motif : 🔒 frais bloquants impayés');
     expect(reasons[2]).toContain('Motif : inscrit en Cinquième');
     expect(reasons[3]).toContain('Motif : non inscrit cette année dans cette classe');
