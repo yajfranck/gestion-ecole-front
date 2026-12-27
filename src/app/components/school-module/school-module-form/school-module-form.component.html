@@ -1,0 +1,26 @@
+<form class="form-grid" (ngSubmit)="save()" [attr.aria-busy]="saving()">
+  <p class="form-field-wide text-sm leading-6 text-ink-2">Un module désactivé disparaît des menus et devient inaccessible pour tous les comptes de l’école. Ses données sont conservées et reviennent à la réactivation.</p>
+  <fieldset class="form-field-wide m-0 min-w-0 border-0 p-0" [disabled]="saving()">
+    <legend class="form-label">{{ schools().length > 1 ? 'Modules actifs pour les ' + schools().length + ' écoles sélectionnées' : 'Modules actifs' }}</legend>
+    <div class="mt-1 grid gap-x-6 sm:grid-cols-2">
+      @for (row of rows(); track row.code) {
+        <div class="flex items-start gap-3 border-b border-line-soft py-3">
+          <input class="mt-1 shrink-0" type="checkbox" [id]="'module-' + row.code" [checked]="row.checked" [indeterminate]="row.mixed" [attr.aria-describedby]="'module-hint-' + row.code" (change)="toggle(row.code, $any($event.target).checked)">
+          <div class="min-w-0">
+            <label class="block text-sm font-medium text-ink" [for]="'module-' + row.code">{{ row.label }}</label>
+            <div class="text-sm text-ink-3" [id]="'module-hint-' + row.code">
+              <p>{{ row.hint }}</p>
+              @if (row.mixed) { <p class="text-ink-2">Actif dans {{ row.enabled }} école{{ row.enabled > 1 ? 's' : '' }} sur {{ row.total }}. Sans changement si vous n’y touchez pas.</p> }
+              @if (row.unlicensed && row.checked) { <p class="text-warning">{{ row.total > 1 ? 'Non inclus dans l’offre active de ' + row.unlicensed + ' école' + (row.unlicensed > 1 ? 's' : '') : 'Non inclus dans l’offre active de l’école' }} : il restera inaccessible sans changement de licence.</p> }
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  </fieldset>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+  <div class="form-actions">
+    <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
+    <button class="btn btn-primary" type="submit" [disabled]="saving() || !changes().length">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button>
+  </div>
+</form>

@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { AuthService } from './auth.service';
 import { tokenAuthorities, tokenClaims } from './auth-claims';
 import { AuthorizationSnapshot } from '../models/authorization/authorization.model';
+import { permissionModule, SchoolModule } from '../models/school-module/school-module.model';
 
 export type PermissionRequirement = string | readonly string[] | {
   any?: readonly PermissionRequirement[];
@@ -87,10 +88,18 @@ export class WorkspaceAccessService {
     return !this.platformScope() || establishmentId in (this.establishmentPermissions() ?? {});
   }
 
+  /** Module laissé actif par la plateforme ; la licence reste contrôlée à part. */
+  moduleEnabled(establishmentId: string, module: SchoolModule): boolean {
+    return !this.authorization().disabledModules?.[establishmentId]?.includes(module);
+  }
+
   hasPermission(permission: string, establishmentId?: string): boolean {
     if (!permission.startsWith('can_')) return false;
     if (establishmentId === undefined) return this.has(permission);
     if (!establishmentId) return false;
+    // Vaut aussi pour la plateforme, dont les droits généraux ignorent les modules coupés dans une école.
+    const module = permissionModule(permission);
+    if (module && !this.moduleEnabled(establishmentId, module)) return false;
     const scopedPermissions = this.establishmentPermissions();
     if (!scopedPermissions) return this.has(permission);
     const permissions = scopedPermissions[establishmentId];

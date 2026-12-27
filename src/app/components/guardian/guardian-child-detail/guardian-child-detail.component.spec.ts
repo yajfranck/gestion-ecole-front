@@ -4,7 +4,9 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { GuardianChildDetailComponent } from './guardian-child-detail.component';
+import { providePermissionFixture } from '../../../testing/permission-fixture';
 import { pageOf } from '../../../testing/page-fixture';
+import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { GuardianService } from '../../../service/guardian-service/guardian.service';
 import { GuardianPortalService } from '../../../service/guardian-service/guardian-portal.service';
 import { GuardianChildSummary } from '../../../models/guardian/guardian-portal.model';
@@ -38,7 +40,7 @@ describe('GuardianChildDetailComponent', () => {
     portal.fees.and.returnValue(of([]));
     portal.attendance.and.returnValue(of(pageOf([])));
     portal.payments.and.returnValue(of(pageOf([])));
-    TestBed.configureTestingModule({ imports: [GuardianChildDetailComponent], providers: [provideZonelessChangeDetection(), provideRouter([]),
+    TestBed.configureTestingModule({ imports: [GuardianChildDetailComponent], providers: [provideZonelessChangeDetection(), provideRouter([]), providePermissionFixture(['can_guardian_read_children']),
       { provide: ActivatedRoute, useValue: { paramMap: params, queryParamMap: query } },
       { provide: GuardianService, useValue: children }, { provide: GuardianPortalService, useValue: portal },
       { provide: AcademicYearService, useValue: calendar }] });
@@ -58,6 +60,13 @@ describe('GuardianChildDetailComponent', () => {
     expect(fixture.componentInstance['summary']()?.balances[0].balance).toBe(70);
     expect(portal.fees).not.toHaveBeenCalled();
     expect(portal.attendance).not.toHaveBeenCalled();
+  });
+
+  it('masque les rubriques des modules coupés pour l’école de l’enfant', async () => {
+    spyOn(TestBed.inject(WorkspaceAccessService), 'moduleEnabled').and.callFake((id, module) => id !== 'school' || module === 'ATTENDANCE');
+    const root = (await create()).nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Présences et absences');
+    for (const hidden of ['Frais et paiements', 'Total facturé', 'Cours et devoirs', 'Séances à distance']) expect(root.textContent).not.toContain(hidden);
   });
 
   it('ne consulte jamais un enfant non retourné par Mes enfants', async () => {

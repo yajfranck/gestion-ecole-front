@@ -63,6 +63,7 @@
         <p class="nav-label">Plateforme</p>
         <a *appPermission="features.platformRoles; global: true; platform: true" class="nav-link" routerLink="/platform/roles" routerLinkActive="is-active">Rôles plateforme</a>
         <a *appPermission="features.platformSubscriptions; global: true; platform: true" class="nav-link" routerLink="/platform/subscriptions" routerLinkActive="is-active" ariaCurrentWhenActive="page">Abonnements des écoles</a>
+        <a *appPermission="features.platformModules; global: true; platform: true" class="nav-link" routerLink="/platform/modules" routerLinkActive="is-active" ariaCurrentWhenActive="page">Modules des écoles</a>
         <a *appPermission="'can_permission_read'; global: true; platform: true" class="nav-link" routerLink="/platform/permissions" routerLinkActive="is-active">Catalogue des permissions</a>
         <a *appPermission="features.platformAuditLog; global: true; platform: true" class="nav-link" routerLink="/platform/audit-log" routerLinkActive="is-active" ariaCurrentWhenActive="page">Journal de la plateforme</a>
       </section>
@@ -70,6 +71,8 @@
         <p class="nav-label">Compte</p>
         <a *appPermission="'can_employee_read_self'; global: true" class="nav-link" routerLink="/account/profile" routerLinkActive="is-active" ariaCurrentWhenActive="page">Mon profil</a>
         <a *appPermission="'can_guardian_read_children'; global: true" class="nav-link" routerLink="/parent/children" routerLinkActive="is-active" ariaCurrentWhenActive="page">Mes enfants</a>
+        <a *appPermission="'can_guardian_admission_read'; global: true" class="nav-link" routerLink="/parent/schools" routerLinkActive="is-active" ariaCurrentWhenActive="page">Trouver une école</a>
+        <a *appPermission="'can_guardian_admission_read'; global: true" class="nav-link" routerLink="/parent/admissions" routerLinkActive="is-active" ariaCurrentWhenActive="page">Mes demandes</a>
         @if (parentMessages()) { <a class="nav-link" routerLink="/parent/messages" routerLinkActive="is-active" ariaCurrentWhenActive="page">Messages de l’école</a> }
         <a *appPermission="features.password; global: true" class="nav-link" routerLink="/account/password" routerLinkActive="is-active" ariaCurrentWhenActive="page">Mot de passe</a>
       </section>

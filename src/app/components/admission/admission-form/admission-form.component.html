@@ -1,0 +1,14 @@
+<form class="form-grid" (ngSubmit)="save()" [attr.aria-busy]="saving()">
+  <label class="form-field"><span class="form-label">Prénom de l’enfant</span><input class="form-control" name="childFirstName" maxlength="100" autocomplete="off" required [disabled]="saving()" [(ngModel)]="draft.childFirstName"></label>
+  <label class="form-field"><span class="form-label">Nom de l’enfant</span><input class="form-control" name="childLastName" maxlength="100" autocomplete="off" required [disabled]="saving()" [(ngModel)]="draft.childLastName"></label>
+  <label class="form-field"><span class="form-label">Date de naissance</span><input class="form-control" type="date" name="childDateOfBirth" [max]="today" required [disabled]="saving()" [(ngModel)]="draft.childDateOfBirth"></label>
+  <label class="form-field"><span class="form-label">Classe souhaitée</span><input class="form-control" name="requestedLevel" maxlength="100" placeholder="Ex. CE1, 6e, Form 1" autocomplete="off" required [disabled]="saving()" [(ngModel)]="draft.requestedLevel"></label>
+  <label class="form-field"><span class="form-label">Votre lien avec l’enfant</span><select class="form-control" name="relationship" required [disabled]="saving()" [(ngModel)]="draft.relationship"><option value="" disabled>Choisir</option>@for (item of relationships; track item[0]) { <option [value]="item[0]">{{ item[1] }}</option> }</select></label>
+  <label class="form-field"><span class="form-label">Votre téléphone</span><input class="form-control" type="tel" name="phone" maxlength="40" autocomplete="tel" required [disabled]="saving()" [(ngModel)]="draft.phone"></label>
+  <label class="form-field form-field-wide"><span class="form-label">Message à l’école (facultatif)</span><textarea class="form-control min-h-24" name="message" maxlength="2000" [disabled]="saving()" [(ngModel)]="draft.message"></textarea></label>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+  <div class="form-actions">
+    <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
+    <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ submitLabel() }}</button>
+  </div>
+</form>

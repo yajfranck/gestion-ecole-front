@@ -149,6 +149,8 @@ export class EnrollmentFormComponent implements OnDestroy {
   protected hasEnrollment(id: string): boolean { return this.enrollments().some((item) => item.studentId === id && isActiveEnrollment(item)); }
   /** Sans ce droit, aucun frais n'est affiché : ne jamais en conclure qu'il n'y en a pas. */
   protected readonly feesHidden = computed(() => !this.access.hasPermission('can_tuition_read', this.establishmentId()));
+  /** Finances coupées par la plateforme : l'inscription se fait sans frais, il n'y a rien à faire finaliser. */
+  protected readonly financeDisabled = computed(() => !this.access.moduleEnabled(this.establishmentId(), 'TUITION'));
   protected canPay(): boolean { return this.access.hasPermission('can_payment_record', this.establishmentId()); }
 
   protected selectionChanged(classChanged = false): void {

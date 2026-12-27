@@ -28,6 +28,7 @@ export const FEATURE_PERMISSIONS = {
   studentImport: { all: ['can_student_import', 'can_student_create', 'can_enrollment_create', 'can_guardian_link'] },
   timetable: { all: ['can_timetable_read', 'can_school_class_read'] },
   license: 'can_license_read',
+  admissions: 'can_admission_read',
   campuses: 'can_campus_read',
   auditLog: 'can_audit_event_read',
   platformAuditLog: 'can_platform_audit_event_read',
@@ -38,6 +39,7 @@ export const FEATURE_PERMISSIONS = {
   // Abonnement au logiciel, distinct des frais scolaires (`finance`).
   subscription: 'can_subscription_read',
   platformSubscriptions: 'can_subscription_read_all',
+  platformModules: 'can_establishment_module_read',
   password: 'can_user_change_password'
 } as const satisfies Record<string, PermissionRequirement>;
 
@@ -60,6 +62,7 @@ export const ESTABLISHMENT_NAVIGATION = [
   ] },
   { label: 'Référentiels et dossiers', items: [
     { label: 'Élèves', permission: FEATURE_PERMISSIONS.students, path: ['students'] },
+    { label: 'Admissions', permission: FEATURE_PERMISSIONS.admissions, path: ['admissions'] },
     { label: 'Matières', permission: FEATURE_PERMISSIONS.subjects, path: ['referentials'] }
   ] },
   { label: 'Communication', items: [

@@ -1,0 +1,27 @@
+<section class="section">
+  <div class="section-header"><h2 class="section-title">Dossier d’un nouvel élève</h2></div>
+  @if (!loaded()) {
+    @if (error()) { <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="load()">Réessayer</button></div> } @else { <p class="state-loading" role="status">Chargement du dossier…</p> }
+  } @else {
+    <form class="section-body" (ngSubmit)="save()" [attr.aria-busy]="saving()">
+      <fieldset class="m-0 min-w-0 space-y-6 border-0 p-0" [disabled]="saving() || !canUpdate()">
+        <label class="flex min-h-11 items-start gap-3 text-sm"><input class="mt-1 shrink-0" type="checkbox" name="admissionsOpen" [(ngModel)]="open"><span><span class="block font-medium text-ink">Recevoir des demandes</span><span class="text-ink-3">L’école apparaît dans la recherche des parents.</span></span></label>
+        <label class="form-field"><span class="form-label">Consignes générales (facultatif)</span><textarea class="form-control min-h-24" name="admissionInstructions" maxlength="2000" [(ngModel)]="instructions"></textarea></label>
+        <div>
+          <h3 class="form-label">Pièces à fournir</h3>
+          @for (row of rows(); track row.key; let index = $index) {
+            <div class="mt-3 grid gap-3 rounded-lg border border-line-soft p-4 sm:grid-cols-2" role="group" [attr.aria-label]="'Pièce ' + (index + 1)">
+              <label class="form-field"><span class="form-label">Nom de la pièce</span><input class="form-control" [name]="'label-' + row.key" maxlength="150" placeholder="Ex. Acte de naissance" required [(ngModel)]="row.label"></label>
+              <label class="form-field"><span class="form-label">Précision (facultatif)</span><input class="form-control" [name]="'hint-' + row.key" maxlength="500" [(ngModel)]="row.instructions"></label>
+              <label class="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" [name]="'required-' + row.key" [(ngModel)]="row.required">Obligatoire</label>
+              @if (canUpdate()) { <button class="btn btn-quiet justify-self-end" type="button" [attr.aria-label]="'Retirer la pièce ' + (row.label || index + 1)" (click)="remove(row.key)">Retirer</button> }
+            </div>
+          } @empty { <p class="mt-2 text-sm text-ink-3">Aucune pièce configurée.</p> }
+          @if (canUpdate() && rows().length < maxPieces) { <button class="btn btn-secondary mt-3" type="button" (click)="add()">Ajouter une pièce</button> }
+        </div>
+      </fieldset>
+      @if (error()) { <p class="form-error mt-4" role="alert">{{ error() }}</p> }
+      @if (canUpdate()) { <div class="form-actions mt-5"><button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer le dossier' }}</button></div> }
+    </form>
+  }
+</section>

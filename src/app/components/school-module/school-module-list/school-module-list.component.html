@@ -1,0 +1,48 @@
+<section class="page">
+  <header class="page-header">
+    <div><h1 class="page-heading">Modules des écoles</h1><p class="page-subtitle">Activez ou désactivez les modules d’une ou plusieurs écoles. Un module doit aussi être inclus dans l’offre de licence.</p></div>
+  </header>
+  <section class="section" [attr.aria-busy]="pages.loading()">
+    <div class="section-header">
+      <label class="form-field w-full sm:w-80"><span class="form-label">Rechercher une école</span>
+        <input class="form-control" type="search" name="moduleSearch" maxlength="100" autocomplete="off" placeholder="Nom ou code" [ngModel]="search()" (ngModelChange)="search.set($event)">
+      </label>
+      @if (canUpdate()) {
+        <div class="flex flex-wrap items-center gap-3">
+          <p class="text-sm text-ink-3" aria-live="polite">{{ selection().size }} école{{ selection().size > 1 ? 's' : '' }} sélectionnée{{ selection().size > 1 ? 's' : '' }}</p>
+          @if (selection().size) { <button class="btn btn-quiet" type="button" (click)="clearSelection()">Tout désélectionner</button> }
+          <button class="btn btn-primary" type="button" aria-haspopup="dialog" [disabled]="!selection().size || tooMany()" (click)="editSelection()">Gérer la sélection</button>
+        </div>
+      }
+    </div>
+    @if (tooMany()) { <p class="state-error" role="alert">Sélectionnez {{ max }} écoles au maximum par modification.</p> }
+    @if (error()) { <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="pages.reload()">Réessayer</button></div> }
+    @if (pages.loading() && !pages.page()) { <p class="state-loading" role="status">Chargement des écoles…</p> }
+    @if (pages.page(); as result) {
+      @if (result.content.length) {
+        <div class="table-wrap"><table class="w-full min-w-2xl text-left text-sm">
+          <thead><tr>
+            @if (canUpdate()) { <th class="w-12"><input type="checkbox" aria-label="Sélectionner les écoles de cette page" [checked]="selectedOnPage() === result.content.length" [indeterminate]="selectedOnPage() > 0 && selectedOnPage() < result.content.length" (change)="select(result.content, $any($event.target).checked)"></th> }
+            <th>École</th><th>Modules désactivés</th>@if (canUpdate()) { <th class="text-right">Actions</th> }
+          </tr></thead>
+          <tbody class="divide-y divide-line-soft">
+            @for (school of result.content; track school.establishmentId) {
+              <tr [class.bg-brand-50]="selection().has(school.establishmentId)">
+                @if (canUpdate()) { <td><input type="checkbox" [attr.aria-label]="'Sélectionner ' + school.establishmentName" [checked]="selection().has(school.establishmentId)" (change)="select([school], $any($event.target).checked)"></td> }
+                <td class="max-w-xs break-words font-medium">{{ school.establishmentName }}<span class="block text-xs font-normal text-ink-4">{{ school.establishmentCode }}</span></td>
+                <td><div class="flex flex-wrap gap-1.5">@for (label of disabledLabels(school); track label) { <span class="status-badge status-neutral">{{ label }}</span> } @empty { <span class="status-badge status-success">Aucun</span> }</div></td>
+                @if (canUpdate()) { <td class="cell-actions text-right"><button class="btn btn-secondary" type="button" aria-haspopup="dialog" [attr.aria-label]="'Gérer les modules de ' + school.establishmentName" (click)="editing.set([school])">Gérer</button></td> }
+              </tr>
+            }
+          </tbody>
+        </table></div>
+      } @else { <p class="state-empty">{{ search().trim() ? 'Aucune école ne correspond à cette recherche.' : 'Aucune école ouverte.' }}</p> }
+      <app-pagination [page]="result" noun="écoles" [disabled]="pages.loading()" (pageChange)="pages.go($event)" />
+    }
+  </section>
+</section>
+@if (editing(); as schools) {
+  <app-dialog [title]="schools.length > 1 ? 'Modules de ' + schools.length + ' écoles' : 'Modules de ' + schools[0].establishmentName" size="wide" [busy]="busy()" (dismiss)="editing.set(null)">
+    <app-school-module-form [schools]="schools" (busyChange)="busy.set($event)" (saved)="onSaved()" (cancelled)="editing.set(null)" />
+  </app-dialog>
+}

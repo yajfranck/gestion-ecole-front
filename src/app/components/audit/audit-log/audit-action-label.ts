@@ -8,6 +8,12 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   USER_CHANGE_PASSWORD: 'Changement de mot de passe',
   ESTABLISHMENT_ONBOARD: 'Création d’un établissement',
   ESTABLISHMENT_UPDATE: 'Modification de l’établissement',
+  REGISTER_PARENT: 'Demande de création d’un compte parent',
+  CONFIRM_PARENT_REGISTRATION: 'Activation d’un compte parent',
+  ADMISSION_REVIEW: 'Décision sur une demande d’admission',
+  ADMISSION_SETTINGS_UPDATE: 'Modification du dossier d’admission',
+  GUARDIAN_ADMISSION_WRITE: 'Action d’un parent sur sa demande d’admission',
+  ESTABLISHMENT_MODULE_UPDATE: 'Activation ou désactivation de modules',
   ESTABLISHMENT_DELETE: 'Fermeture ou réouverture d’un établissement',
   CAMPUS_CREATE: 'Création d’un campus',
   CAMPUS_UPDATE: 'Modification d’un campus',
@@ -117,7 +123,7 @@ export function auditActionLabel(action: string): string {
 
 /** Opérations sans établissement : elles ne figurent que dans le journal de la plateforme. */
 const PLATFORM_ONLY = new Set(['LOGIN_SUCCEEDED', 'LOGIN_FAILED', 'LOGIN_BLOCKED', 'LOGOUT', 'ACCEPT_INVITATION', 'USER_CHANGE_PASSWORD',
-  'PLATFORM_ROLE_CREATE', 'PLATFORM_ROLE_UPDATE', 'LICENSE_OFFER_CREATE', 'ESTABLISHMENT_ONBOARD']);
+  'PLATFORM_ROLE_CREATE', 'PLATFORM_ROLE_UPDATE', 'LICENSE_OFFER_CREATE', 'ESTABLISHMENT_ONBOARD', 'ESTABLISHMENT_MODULE_UPDATE']);
 
 /** Choix du filtre, par ordre alphabétique du libellé. */
 export const AUDIT_ACTION_OPTIONS = Object.entries(AUDIT_ACTION_LABELS)

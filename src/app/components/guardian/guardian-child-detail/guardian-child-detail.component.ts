@@ -18,6 +18,8 @@ import { GuardianChild } from '../../../models/guardian/guardian.model';
 import { GuardianAttendanceEntry, GuardianChildSummary, GuardianPayment, GuardianTuitionFee } from '../../../models/guardian/guardian-portal.model';
 import { Page } from '../../../models/page/page.model';
 import { ATTENDANCE_STATUS_LABELS } from '../../../models/attendance/attendance.model';
+import { WorkspaceAccessService } from '../../../core/workspace-access.service';
+import { SchoolModule } from '../../../models/school-module/school-module.model';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
 import { apiError } from '../../../shared/api-error';
 import { validDateRange } from '../../../shared/date-range';
@@ -36,6 +38,7 @@ export class GuardianChildDetailComponent {
   private readonly academicYearService = inject(AcademicYearService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly context = inject(WorkspaceContextService);
+  private readonly access = inject(WorkspaceAccessService);
   private readonly params = toSignal(combineLatest([this.route.paramMap, this.route.queryParamMap]));
   private readonly reloadVersion = signal(0);
   protected readonly years = signal<AcademicYear[]>([]);
@@ -129,6 +132,11 @@ export class GuardianChildDetailComponent {
       });
       onCleanup(() => subscription.unsubscribe());
     });
+  }
+
+  /** Rubrique laissée active par la plateforme pour l'école de l'enfant. */
+  protected shows(module: SchoolModule): boolean {
+    return this.access.moduleEnabled(this.child()?.establishmentId ?? '', module);
   }
 
   protected selectYear(): void {

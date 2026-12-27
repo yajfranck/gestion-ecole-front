@@ -1,0 +1,35 @@
+<section class="page">
+  <header class="page-header"><div><h1 class="page-heading">Admissions</h1><p class="page-subtitle">Demandes envoyées par les parents et dossier à fournir.</p></div></header>
+  <nav class="tab-bar" aria-label="Rubriques des admissions">
+    <button class="tab" type="button" [attr.aria-pressed]="view() === 'requests'" (click)="view.set('requests')">Demandes</button>
+    <button class="tab" type="button" [attr.aria-pressed]="view() === 'file'" (click)="view.set('file')">Dossier demandé</button>
+  </nav>
+  @if (view() === 'file') { <app-admission-settings [establishmentId]="school()" /> }
+  @else {
+    <section class="section" [attr.aria-busy]="pages.loading()">
+      <div class="section-header justify-start">
+        <label class="form-field w-full sm:w-60"><span class="form-label">État</span><select class="form-control" name="admissionStatus" [ngModel]="status()" (ngModelChange)="status.set($event)"><option value="">Tous</option>@for (item of statuses; track item) { <option [value]="item">{{ labels[item].school }}</option> }</select></label>
+        <label class="form-field w-full sm:w-80"><span class="form-label">Enfant ou parent</span><input class="form-control" type="search" name="admissionSearch" maxlength="100" autocomplete="off" placeholder="Nom ou e-mail" [ngModel]="search()" (ngModelChange)="search.set($event)"></label>
+      </div>
+      @if (error()) { <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="pages.reload()">Réessayer</button></div> }
+      @if (pages.loading() && !pages.page()) { <p class="state-loading" role="status">Chargement des demandes…</p> }
+      @if (pages.page(); as result) {
+        @if (result.content.length) {
+          <div class="table-wrap"><table class="w-full min-w-3xl text-left text-sm">
+            <thead><tr><th>Enfant</th><th>Classe souhaitée</th><th>Parent</th><th>Envoyée le</th><th>État</th><th class="text-right">Actions</th></tr></thead>
+            <tbody class="divide-y divide-line-soft">
+              @for (item of result.content; track item.id) {
+                <tr><td class="max-w-xs break-words font-medium">{{ item.childFirstName }} {{ item.childLastName }}</td><td class="max-w-40 break-words">{{ item.requestedLevel }}</td><td class="max-w-xs break-words">{{ item.guardianName }}</td><td>{{ item.submittedAt | date:'dd/MM/yyyy' }}</td><td><span class="status-badge" [class]="labels[item.status].tone">{{ labels[item.status].school }}</span></td>
+                  <td class="cell-actions text-right"><button class="btn btn-secondary" type="button" aria-haspopup="dialog" [attr.aria-label]="'Ouvrir le dossier de ' + item.childFirstName + ' ' + item.childLastName" (click)="opened.set(item.id)">Ouvrir</button></td></tr>
+              }
+            </tbody>
+          </table></div>
+        } @else { <p class="state-empty">{{ status() || search().trim() ? 'Aucune demande ne correspond à ces critères.' : 'Aucune demande reçue. Vérifiez que les demandes sont ouvertes dans « Dossier demandé ».' }}</p> }
+        <app-pagination [page]="result" noun="demandes" [disabled]="pages.loading()" (pageChange)="pages.go($event)" />
+      }
+    </section>
+  }
+</section>
+@if (opened(); as id) {
+  <app-dialog title="Dossier d’admission" size="wide" [busy]="busy()" (dismiss)="opened.set(null)"><app-admission-review [establishmentId]="school()" [requestId]="id" (busyChange)="busy.set($event)" (changed)="pages.reload()" /></app-dialog>
+}

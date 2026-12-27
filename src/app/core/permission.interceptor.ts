@@ -52,13 +52,15 @@ export function requestPermissions(method: string, path: string, body: unknown):
     const roles = request[method === 'POST' ? 'directRoleCodes' : 'roleCodes'];
     if (Array.isArray(roles) && roles.includes('ESTABLISHMENT_ADMIN')) permissions.push('can_employee_assign_administrator');
   }
+  // Accepter une demande d'admission crée la fiche de l'élève.
+  if (rule.permission === 'can_admission_review' && path.endsWith('/accept')) permissions.push('can_student_create');
   if (rule.permission === 'can_timetable_copy' && request['replaceExisting'] === true) permissions.push('can_timetable_delete');
   return permissions;
 }
 
 export function requestRequiresPlatformScope(method: string, path: string): boolean {
   return path === '/dashboard'
-    || /^\/admin\/(?:subscriptions|invoices|payments)(?:\/|$)/.test(path)
+    || /^\/admin\/(?:subscriptions|invoices|payments|establishment-modules)(?:\/|$)/.test(path)
     || /^\/admin\/establishments\/[^/]+\/subscriptions\/?$/.test(path)
     || path === '/user'
     || path === '/role'

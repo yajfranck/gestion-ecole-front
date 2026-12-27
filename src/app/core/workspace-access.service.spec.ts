@@ -45,6 +45,15 @@ describe('WorkspaceAccessService', () => {
     session.set({ accessToken: `h.${btoa(JSON.stringify({ authorities: ['can_dashboard_read'], platformScope: false, platformPermissions: ['can_dashboard_read'] }))}.s` } as AuthTokens);
     expect(service.hasPlatformPermission('can_dashboard_read')).toBeFalse();
   });
+  it('retire les droits d’un module coupé dans la seule école concernée, plateforme comprise', () => {
+    session.set({ accessToken: '', authorization: { permissions: ['can_timetable_read', 'can_student_read'], platformScope: true,
+      platformPermissions: ['can_timetable_read', 'can_student_read'], establishmentPermissions: {}, disabledModules: { school: ['TIMETABLE'] } } } as unknown as AuthTokens);
+    const service = TestBed.inject(WorkspaceAccessService);
+    expect(service.moduleEnabled('school', 'TIMETABLE')).toBeFalse();
+    expect(service.hasPermission('can_timetable_read', 'school')).toBeFalse();
+    expect(service.hasPermission('can_student_read', 'school')).toBeTrue();
+    expect(service.hasPermission('can_timetable_read', 'other')).toBeTrue();
+  });
   it('retire immédiatement les droits lors d’un renouvellement, changement de compte ou logout', () => {
     const service = authorize(['can_student_read']);
     expect(service.has('can_student_read')).toBeTrue();

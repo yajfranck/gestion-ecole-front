@@ -1,0 +1,39 @@
+<section class="page">
+  <header class="page-header"><div><h1 class="page-heading">Trouver une école</h1><p class="page-subtitle">Écoles qui reçoivent actuellement des demandes d’admission.</p></div></header>
+  <section class="section" [attr.aria-busy]="pages.loading()">
+    <div class="section-header justify-start">
+      <label class="form-field w-full sm:w-60"><span class="form-label">Type d’établissement</span>
+        <select class="form-control" name="schoolType" [ngModel]="type()" (ngModelChange)="type.set($event)">
+          <option value="">Tous les types</option>
+          @for (group of groups; track group.subsystem) { <optgroup [label]="group.label">@for (option of group.options; track option.value) { <option [value]="option.value">{{ option.label }}</option> }</optgroup> }
+        </select>
+      </label>
+      <label class="form-field w-full sm:w-80"><span class="form-label">Nom ou ville</span><input class="form-control" type="search" name="schoolSearch" maxlength="100" autocomplete="off" [ngModel]="search()" (ngModelChange)="search.set($event)"></label>
+    </div>
+    @if (error()) { <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="pages.reload()">Réessayer</button></div> }
+    @if (pages.loading() && !pages.page()) { <p class="state-loading" role="status">Recherche des écoles…</p> }
+    @if (pages.page(); as result) {
+      <ul class="divide-y divide-line-soft">
+        @for (school of result.content; track school.id) {
+          <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
+            <div class="min-w-0"><h2 class="break-words text-base font-semibold text-ink">{{ school.name }}</h2><p class="mt-1 text-sm text-ink-3">{{ typeLabels(school.types) || 'Type non précisé' }}@if (school.city) { · {{ school.city }} }</p></div>
+            <button class="btn btn-secondary" type="button" aria-haspopup="dialog" [attr.aria-label]="'Voir le dossier de ' + school.name" [disabled]="opening() !== null" (click)="open(school)">{{ opening() === school.id ? 'Ouverture…' : 'Voir le dossier' }}</button>
+          </li>
+        } @empty { <li class="state-empty">{{ search().trim() || type() ? 'Aucune école ne correspond à votre recherche.' : 'Aucune école ne reçoit de demandes pour le moment.' }}</li> }
+      </ul>
+      <app-pagination [page]="result" noun="écoles" [disabled]="pages.loading()" (pageChange)="pages.go($event)" />
+    }
+  </section>
+</section>
+@if (selected(); as detail) {
+  <app-dialog [title]="'Demande à ' + detail.school.name" size="wide" [busy]="busy()" (dismiss)="selected.set(null)">
+    <div class="section-body border-b border-line-soft">
+      @if (detail.file.instructions) { <p class="mb-4 whitespace-pre-wrap break-words text-sm leading-6 text-ink-2">{{ detail.file.instructions }}</p> }
+      <h3 class="section-title">Pièces à préparer</h3>
+      <ul class="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-ink-2">
+        @for (type of detail.file.documentTypes; track type.id) { <li>{{ type.label }} <span class="text-ink-4">({{ type.required ? 'obligatoire' : 'facultatif' }})</span>@if (type.instructions) { <span class="block text-ink-3">{{ type.instructions }}</span> }</li> }
+      </ul>
+    </div>
+    @if (canRequest()) { <app-admission-form [establishmentId]="detail.school.id" (busyChange)="busy.set($event)" (saved)="created($event)" (cancelled)="selected.set(null)" /> }
+  </app-dialog>
+}

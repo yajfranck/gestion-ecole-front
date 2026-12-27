@@ -11,7 +11,7 @@
   } @else if (errorMessage()) {
     <section class="section"><div class="state-error" role="alert"><p>{{ errorMessage() }}</p><button class="state-retry" type="button" (click)="load()">Réessayer</button></div></section>
   } @else if (children().length === 0) {
-    <section class="section"><p class="state-empty">Aucun enfant lié à votre compte. Contactez l’établissement pour vérifier le lien avec l’élève.</p></section>
+    <section class="section"><p class="state-empty">Aucun enfant lié à votre compte. Contactez l’établissement, ou <a class="font-semibold text-brand-700 underline" routerLink="/parent/schools">recherchez une école</a> pour envoyer une demande.</p></section>
   } @else {
     <app-guardian-payment-notifications [children]="children()" />
     <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

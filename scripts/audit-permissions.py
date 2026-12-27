@@ -44,7 +44,7 @@ assert len({(r['method'], r['path']) for r in rows}) == len(rows), 'Endpoints en
 # Expressions `and` traduites explicitement dans requestPermissions (permission.interceptor.ts).
 COMPOSED_PERMISSIONS = ('can_enrollment_cancel', 'can_student_import', 'can_student_report_read')
 # Même traduction, lorsque la permission principale sert aussi seule sur d'autres routes.
-COMPOSED_PATHS = ('/fee-collections/form',)
+COMPOSED_PATHS = ('/fee-collections/form', '/admissions/{requestId}/accept')
 entries = []
 for row in rows:
     permissions = re.findall(r"hasAuthority\('(can_\w+)'\)", row['expression'])

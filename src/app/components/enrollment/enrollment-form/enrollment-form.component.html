@@ -48,7 +48,9 @@
   }
   @if (step() === 3) {
     <h3 class="section-title">Vérifier l’inscription et les paiements</h3><dl class="my-4 grid gap-3 text-sm sm:grid-cols-3"><div><dt>Élève</dt><dd>{{ studentName() }}</dd></div><div><dt>Classe</dt><dd>{{ className() }}</dd></div><div><dt>Salle</dt><dd>{{ roomName() }}</dd></div></dl>
-    @if (feesHidden()) {
+    @if (financeDisabled()) {
+      <p class="text-sm text-ink-3">Le module Finances est désactivé pour cette école : l’inscription sera enregistrée sans frais.</p>
+    } @else if (feesHidden()) {
       <p class="rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" role="status">Votre compte ne permet pas de consulter les frais. Si cette inscription exige un règlement, elle sera refusée et devra être finalisée par une personne habilitée à encaisser.</p>
     } @else {
     <p class="text-sm">{{ canChoosePlans() && financeState().preview ? 'Règlement et échéancier vérifiés.' : acceptAdvance ? 'Avance explicitement acceptée.' : 'Règlement intégral des soldes applicables.' }}</p>

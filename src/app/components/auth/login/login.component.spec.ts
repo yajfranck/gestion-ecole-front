@@ -92,6 +92,13 @@ describe('LoginComponent', () => {
     expect(onboarding.ensure).not.toHaveBeenCalled();
   });
 
+  it('ouvre la recherche d’écoles pour un parent sans établissement', () => {
+    onboarding.canConfigureSchoolYear.and.returnValue(false);
+    const accessToken = `header.${btoa(JSON.stringify({ authorities: ['can_guardian_admission_read', 'can_guardian_read_children', 'can_establishment_read'] }))}.signature`;
+    auth.session.set({ accessToken, authorization: { platformScope: false, establishmentPermissions: {} } } as unknown as AuthTokens);
+    expect(login().navigate).toHaveBeenCalledOnceWith('/parent/schools');
+  });
+
   it('n’ouvre plus le dashboard pour un administrateur plateforme', () => {
     onboarding.canConfigureSchoolYear.and.returnValue(false);
     auth.session.set({ accessToken: `header.${btoa(JSON.stringify({ authorities: ['can_dashboard_read'] }))}.signature` } as AuthTokens);

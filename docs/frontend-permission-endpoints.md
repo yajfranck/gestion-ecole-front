@@ -4,6 +4,29 @@ Inventaire des controllers actifs généré depuis les annotations. Les annotati
 
 | HTTP | Endpoint (préfixe `/api/v1`) | Annotation | Controller |
 |---|---|---|---|
+| GET | `/parent/admission-schools` | `hasAuthority('can_guardian_admission_read')` | `com/galactique/gestionecole/admissions/api/controller/ParentAdmissionController.java` |
+| GET | `/parent/admission-schools/{schoolId}` | `hasAuthority('can_guardian_admission_read')` | `com/galactique/gestionecole/admissions/api/controller/ParentAdmissionController.java` |
+| GET | `/parent/admission-requests` | `hasAuthority('can_guardian_admission_read')` | `com/galactique/gestionecole/admissions/api/controller/ParentAdmissionController.java` |
+| GET | `/parent/admission-requests/{requestId}` | `hasAuthority('can_guardian_admission_read')` | `com/galactique/gestionecole/admissions/api/controller/ParentAdmissionController.java` |
+| POST | `/parent/admission-requests` | `hasAuthority('can_guardian_admission_write')` | `com/galactique/gestionecole/admissions/api/controller/ParentAdmissionController.java` |
+| PUT | `/parent/admission-requests/{requestId}` | `hasAuthority('can_guardian_admission_write')` | `com/galactique/gestionecole/admissions/api/controller/ParentAdmissionController.java` |
+| POST | `/parent/admission-requests/{requestId}/documents` | `hasAuthority('can_guardian_admission_write')` | `com/galactique/gestionecole/admissions/api/controller/ParentAdmissionController.java` |
+| GET | `/parent/admission-requests/{requestId}/documents/{documentId}` | `hasAuthority('can_guardian_admission_read')` | `com/galactique/gestionecole/admissions/api/controller/ParentAdmissionController.java` |
+| DELETE | `/parent/admission-requests/{requestId}/documents/{documentId}` | `hasAuthority('can_guardian_admission_write')` | `com/galactique/gestionecole/admissions/api/controller/ParentAdmissionController.java` |
+| POST | `/parent/admission-requests/{requestId}/submit` | `hasAuthority('can_guardian_admission_write')` | `com/galactique/gestionecole/admissions/api/controller/ParentAdmissionController.java` |
+| POST | `/parent/admission-requests/{requestId}/withdraw` | `hasAuthority('can_guardian_admission_write')` | `com/galactique/gestionecole/admissions/api/controller/ParentAdmissionController.java` |
+| POST | `/parent/admission-requests/{requestId}/invitation/accept` | `hasAuthority('can_guardian_admission_write')` | `com/galactique/gestionecole/admissions/api/controller/ParentAdmissionController.java` |
+| POST | `/parent-registrations` | `PUBLIC` | `com/galactique/gestionecole/admissions/api/controller/ParentRegistrationController.java` |
+| POST | `/parent-registrations/confirm` | `PUBLIC` | `com/galactique/gestionecole/admissions/api/controller/ParentRegistrationController.java` |
+| GET | `/establishments/{establishmentId}/admission-settings` | `hasAuthority('can_admission_read')` | `com/galactique/gestionecole/admissions/api/controller/SchoolAdmissionController.java` |
+| PUT | `/establishments/{establishmentId}/admission-settings` | `hasAuthority('can_admission_settings_update')` | `com/galactique/gestionecole/admissions/api/controller/SchoolAdmissionController.java` |
+| GET | `/establishments/{establishmentId}/admissions` | `hasAuthority('can_admission_read')` | `com/galactique/gestionecole/admissions/api/controller/SchoolAdmissionController.java` |
+| GET | `/establishments/{establishmentId}/admissions/{requestId}` | `hasAuthority('can_admission_read')` | `com/galactique/gestionecole/admissions/api/controller/SchoolAdmissionController.java` |
+| GET | `/establishments/{establishmentId}/admissions/{requestId}/documents/{documentId}` | `hasAuthority('can_admission_read')` | `com/galactique/gestionecole/admissions/api/controller/SchoolAdmissionController.java` |
+| POST | `/establishments/{establishmentId}/admissions/{requestId}/request-changes` | `hasAuthority('can_admission_review')` | `com/galactique/gestionecole/admissions/api/controller/SchoolAdmissionController.java` |
+| POST | `/establishments/{establishmentId}/admissions/{requestId}/reject` | `hasAuthority('can_admission_review')` | `com/galactique/gestionecole/admissions/api/controller/SchoolAdmissionController.java` |
+| POST | `/establishments/{establishmentId}/admissions/{requestId}/accept` | `hasAuthority('can_admission_review') and hasAuthority('can_student_create')` | `com/galactique/gestionecole/admissions/api/controller/SchoolAdmissionController.java` |
+| POST | `/establishments/{establishmentId}/admissions/{requestId}/invitation` | `hasAuthority('can_admission_review')` | `com/galactique/gestionecole/admissions/api/controller/SchoolAdmissionController.java` |
 | GET | `/establishments/{establishmentId}/school-years/{academicYearId}/classes/{schoolClassId}/attendance` | `hasAuthority('can_attendance_read')` | `com/galactique/gestionecole/attendance/api/controller/AttendanceController.java` |
 | PUT | `/establishments/{establishmentId}/school-years/{academicYearId}/classes/{schoolClassId}/attendance/{date}` | `hasAuthority('can_attendance_write')` | `com/galactique/gestionecole/attendance/api/controller/AttendanceController.java` |
 | GET | `/establishments/{establishmentId}/school-years/{academicYearId}/students/{studentId}/attendance` | `hasAuthority('can_attendance_read')` | `com/galactique/gestionecole/attendance/api/controller/AttendanceController.java` |
@@ -95,6 +118,8 @@ Inventaire des controllers actifs généré depuis les annotations. Les annotati
 | POST | `/admin/establishments/{establishmentId}/licenses/{licenseId}/reactivate` | `hasAuthority('can_license_reactivate')` | `com/galactique/gestionecole/licenses/api/controller/LicenseController.java` |
 | POST | `/admin/establishments/{establishmentId}/licenses/{licenseId}/end` | `hasAuthority('can_license_end')` | `com/galactique/gestionecole/licenses/api/controller/LicenseController.java` |
 | GET | `/admin/establishments/{establishmentId}/licenses/{licenseId}/events` | `hasAuthority('can_license_event_read')` | `com/galactique/gestionecole/licenses/api/controller/LicenseController.java` |
+| GET | `/admin/establishment-modules` | `hasAuthority('can_establishment_module_read')` | `com/galactique/gestionecole/modules/api/controller/SchoolModuleController.java` |
+| PUT | `/admin/establishment-modules` | `hasAuthority('can_establishment_module_update')` | `com/galactique/gestionecole/modules/api/controller/SchoolModuleController.java` |
 | GET | `/establishments/{establishmentId}/positions` | `hasAuthority('can_position_read')` | `com/galactique/gestionecole/positions/api/controller/PositionController.java` |
 | POST | `/establishments/{establishmentId}/positions` | `hasAuthority('can_position_create')` | `com/galactique/gestionecole/positions/api/controller/PositionController.java` |
 | PATCH | `/establishments/{establishmentId}/positions/{positionId}` | `hasAuthority('can_position_update')` | `com/galactique/gestionecole/positions/api/controller/PositionController.java` |
