@@ -46,4 +46,13 @@ describe('PaymentOrderSettingsComponent', () => {
     expect((element.querySelector('fieldset') as HTMLFieldSetElement).disabled).toBeTrue();
     expect(element.querySelector('button.btn-primary')).toBeNull(); expect(api.save).not.toHaveBeenCalled();
   });
+  it('signals ordered types without a fee, or limited to some classes, once the fees are known', async () => {
+    const {fixture} = await setup(); const items = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('li'), item => item.textContent ?? '');
+    expect(items().join()).not.toContain('Aucun frais défini');
+    const fee = (scope: string) => [{feeTypeId: 'second', scope}];
+    fixture.componentRef.setInput('fees', fee('SCHOOL_CLASS')); fixture.detectChanges();
+    expect(items()[0]).toContain('Aucun frais défini cette année'); expect(items()[1]).toContain('Demandé seulement aux classes');
+    fixture.componentRef.setInput('fees', fee('ACADEMIC_YEAR')); fixture.detectChanges();
+    expect(items()[1]).not.toContain('Demandé seulement');
+  });
 });

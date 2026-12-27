@@ -108,6 +108,9 @@ export class TuitionWorkspaceComponent implements OnInit {
   protected readonly deferralReason = signal('');
   protected readonly feesError = signal<string | null>(null);
 
+  /** Frais lus avec succès ; null sans droit de lecture, pendant le chargement ou après une erreur. */
+  protected readonly knownFees = computed(() => this.isLoadingFees() || this.feesError() || !this.access.hasPermission('can_tuition_read', this.establishmentId()) ? null : this.fees());
+
   protected readonly successMessage = signal<string | null>(null);
 
   /** Élève consulté dans l'historique, gardé en changeant d'onglet. */

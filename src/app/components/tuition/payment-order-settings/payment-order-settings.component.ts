@@ -5,6 +5,7 @@ import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import { apiError } from '../../../shared/api-error';
 import type { PaymentOrderConfiguration, PaymentOrderMode } from '../../../models/tuition/payment-order.model';
+import type { TuitionFee } from '../../../models/tuition/tuition.model';
 import { PaymentOrderService } from '../../../service/payment-order-service/payment-order.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
 
@@ -12,11 +13,20 @@ import { ToastService } from '../../../service/toast-service/toast.service';
   templateUrl: './payment-order-settings.component.html', styleUrl: './payment-order-settings.component.css' })
 export class PaymentOrderSettingsComponent {
   readonly establishmentId = input.required<string>(); readonly catalogRevision = input(''); readonly saved = output<void>();
+  /** Frais de l’année, null tant qu’ils ne sont pas connus : un type classé sans frais défini ne réclame rien aux élèves. */
+  readonly fees = input<readonly TuitionFee[] | null>(null);
   private readonly api = inject(PaymentOrderService); private readonly confirmation = inject(ConfirmationDialogService);
   protected readonly access = inject(WorkspaceAccessService); private readonly destroyRef = inject(DestroyRef);
   protected readonly configuration = signal<PaymentOrderConfiguration | null>(null); protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null); private readonly toast = inject(ToastService); private revision = 0;
   constructor() { effect(() => { const school = this.establishmentId(); this.catalogRevision(); untracked(() => this.load(school)); }); }
+  protected coverage(feeTypeId: string): 'NONE' | 'PARTIAL' | null {
+    const fees = this.fees();
+    if (!fees) return null;
+    const matching = fees.filter(fee => fee.feeTypeId === feeTypeId);
+    if (!matching.length) return 'NONE';
+    return matching.some(fee => fee.scope === 'ACADEMIC_YEAR') ? null : 'PARTIAL';
+  }
   protected load(school = this.establishmentId()): void {
     const revision = ++this.revision; this.configuration.set(null); this.error.set(null);
     this.api.get(school).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: config => { if (revision === this.revision) this.configuration.set(config); }, error: error => { if (revision === this.revision) this.error.set(apiError(error)); } });

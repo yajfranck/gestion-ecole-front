@@ -116,7 +116,7 @@
       @if (feeTypesError()) { <p class="state-error" role="alert">{{ feeTypesError() }}</p> }
     }
   </section>
-  <app-payment-order-settings class="block" *appPermission="'can_tuition_fee_type_read'" [establishmentId]="establishmentId()" [catalogRevision]="feeTypeRevision()" (saved)="onPaymentOrderSaved()" />
+  <app-payment-order-settings class="block" *appPermission="'can_tuition_fee_type_read'" [establishmentId]="establishmentId()" [catalogRevision]="feeTypeRevision()" [fees]="knownFees()" (saved)="onPaymentOrderSaved()" />
 
   <section *appPermission="'can_tuition_read'" class="section" aria-labelledby="payment-methods-title">
     <div class="section-header">
