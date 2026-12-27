@@ -69,6 +69,7 @@ export const API_PERMISSIONS = [
   ["GET", "/establishments/{establishmentId}/students/{studentId}/guardians", "can_guardian_read"],
   ["POST", "/establishments/{establishmentId}/students/{studentId}/guardians", "can_guardian_link"],
   ["PATCH", "/establishments/{establishmentId}/students/{studentId}/guardians/{guardianId}", "can_guardian_update"],
+  ["POST", "/establishments/{establishmentId}/students/{studentId}/guardians/{guardianId}/invitation", "can_guardian_link"],
   ["DELETE", "/establishments/{establishmentId}/students/{studentId}/guardians/{guardianId}", "can_guardian_unlink"],
   ["GET", "/guardians/me/children", "can_guardian_read_children"],
   ["GET", "/establishments/{establishmentId}/school-years/{academicYearId}/classes/{schoolClassId}/learning-content", "can_learning_content_read"],

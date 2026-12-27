@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { concatMap, from, tap } from 'rxjs';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
-import { Guardian, GuardianLink, LinkGuardianRequest } from '../../../models/guardian/guardian.model';
+import { Guardian, GUARDIAN_CONFLICT_MESSAGES, GuardianConflictCode, GuardianLink, LinkGuardianRequest } from '../../../models/guardian/guardian.model';
 import { Student } from '../../../models/student/student.model';
 import { EnrollmentContextService } from '../../../service/enrollment-context-service/enrollment-context.service';
 import { GuardianService } from '../../../service/guardian-service/guardian.service';
@@ -47,6 +47,8 @@ export class StudentGuardiansComponent implements OnInit {
   protected readonly isLoading = signal(true);
   protected readonly isLinking = signal(false);
   protected readonly unlinkingId = signal<string | null>(null);
+  /** Tuteur dont l'e-mail d'activation est en cours d'envoi. */
+  protected readonly invitingId = signal<string | null>(null);
   protected readonly loadError = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);
@@ -127,6 +129,29 @@ export class StudentGuardiansComponent implements OnInit {
         error: (error: unknown) => { this.actionError.set(this.errorMessage(error)); this.unlinkingId.set(null); this.busyChange.emit(false); }
       });
     });
+  }
+
+  protected resendInvitation(guardian: Guardian): void {
+    if (this.invitingId() || !this.access.hasPermission('can_guardian_link', this.establishmentId())) return;
+    this.confirmation.confirm(`Renvoyer l’e-mail d’activation à ${guardian.email} ? Le lien envoyé précédemment ne fonctionnera plus.`, () => {
+      if (this.destroyRef.destroyed || this.invitingId()) return;
+      this.invitingId.set(guardian.id); this.successMessage.set(null);
+      this.guardianService.resendInvitation(this.establishmentId(), this.studentId(), guardian.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: link => {
+          this.invitingId.set(null);
+          this.updateGuardians(this.guardians().map(item => item.id === guardian.id ? link.guardian : item));
+          this.successMessage.set(link.accessStatus === 'INVITATION_SENT'
+            ? `E-mail d’activation envoyé à ${link.guardian.email}. Le lien est valable 48 heures.`
+            : 'Un compte existait déjà à cette adresse : l’accès parent est actif, sans nouvel e-mail.');
+        },
+        error: (error: unknown) => { this.invitingId.set(null); this.toast.error(this.invitationError(error)); }
+      });
+    }, 'Renvoyer l’e-mail d’activation');
+  }
+
+  private invitationError(error: unknown): string {
+    const code = error instanceof HttpErrorResponse && error.status === 409 ? (error.error as { code?: GuardianConflictCode } | null)?.code : undefined;
+    return (code && GUARDIAN_CONFLICT_MESSAGES[code]) ?? this.errorMessage(error);
   }
 
   private updateGuardians(guardians: Guardian[]): void {

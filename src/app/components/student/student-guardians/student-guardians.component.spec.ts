@@ -3,6 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { environment } from '../../../../environments/environment';
+import { ToastService } from '../../../service/toast-service/toast.service';
+import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import { providePermissionFixture } from '../../../testing/permission-fixture';
 import { StudentGuardiansComponent } from './student-guardians.component';
 
@@ -84,5 +86,48 @@ describe('StudentGuardiansComponent', () => {
     expect(fixture.componentInstance['guardians']()).toEqual([guardian]);
     submit(); const retry = http.expectOne(`${url}/guardians`); expect(retry.request.body.email).toBe('marie@example.org'); retry.flush({ guardian: other, accessStatus: 'INVITATION_SENT' }); fixture.detectChanges();
     expect(continued).toHaveBeenCalledTimes(1); expect(fixture.componentInstance.snapshots()).toEqual([]); http.expectNone(() => true);
+  });
+});
+
+describe('StudentGuardiansComponent — e-mail d’activation', () => {
+  const url = `${environment.apiUrl}/establishments/school-1/students/student-1`;
+  function create(permissions: string[], guardians: object[]) {
+    TestBed.configureTestingModule({ imports: [StudentGuardiansComponent], providers: [providePermissionFixture(permissions), provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting()] });
+    const http = TestBed.inject(HttpTestingController), fixture = TestBed.createComponent(StudentGuardiansComponent);
+    const confirm = spyOn(TestBed.inject(ConfirmationDialogService), 'confirm').and.callFake((_message, accept) => accept());
+    fixture.componentRef.setInput('establishmentId', 'school-1'); fixture.componentRef.setInput('studentId', 'student-1'); fixture.componentRef.setInput('readOnly', true);
+    fixture.detectChanges(); http.expectOne(url).flush(student); http.expectOne(`${url}/guardians`).flush(guardians); fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    return { http, fixture, root, confirm, buttons: () => Array.from(root.querySelectorAll<HTMLButtonElement>('button[aria-label^="Renvoyer"]')) };
+  }
+  const ALLOWED = ['can_student_read', 'can_guardian_read', 'can_guardian_link'];
+
+  it('propose le renvoi au seul tuteur sans compte et bloque les doubles envois', () => {
+    const { http, fixture, root, confirm, buttons } = create(ALLOWED, [{ ...guardian, accountActive: false }, { ...other, accountActive: true }, { ...other, id: 'g-3', email: null, accountActive: false }]);
+    expect(buttons().length).toBe(1);
+    expect(root.textContent).toContain('Compte actif');
+    buttons()[0].click(); fixture.detectChanges();
+    expect(confirm.calls.mostRecent().args[0]).toContain('grace@example.org');
+    expect(buttons()[0].disabled).toBeTrue();
+    const call = http.expectOne(`${url}/guardians/g-1/invitation`);
+    expect(call.request.method).toBe('POST');
+    call.flush({ guardian: { ...guardian, accountActive: false }, accessStatus: 'INVITATION_SENT' }); fixture.detectChanges();
+    expect(fixture.componentInstance['successMessage']()).toContain('valable 48 heures');
+    expect(buttons()[0].disabled).toBeFalse();
+    http.verify();
+  });
+
+  it('explique le refus lorsque le compte vient d’être activé', () => {
+    const { http, fixture, buttons } = create(ALLOWED, [{ ...guardian, accountActive: false }]);
+    const error = spyOn(TestBed.inject(ToastService), 'error');
+    buttons()[0].click();
+    http.expectOne(`${url}/guardians/g-1/invitation`).flush({ code: 'GUARDIAN_ACCESS_ACTIVE' }, { status: 409, statusText: 'Conflict' }); fixture.detectChanges();
+    expect(error).toHaveBeenCalledWith(jasmine.stringContaining('déjà activé son compte'));
+  });
+
+  it('masque le bouton sans la permission d’associer un tuteur', () => {
+    const { root, buttons } = create(['can_student_read', 'can_guardian_read'], [{ ...guardian, accountActive: false }]);
+    expect(buttons().length).toBe(0);
+    expect(root.textContent).toContain('Compte non activé');
   });
 });

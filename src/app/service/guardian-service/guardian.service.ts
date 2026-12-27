@@ -28,6 +28,10 @@ export class GuardianService {
   updateGuardian(school: string, student: string, guardian: string, request: UpdateGuardianRequest): Observable<Guardian> {
     return this.http.patch<Guardian>(`${this.url(school, student)}/${guardian}`, request);
   }
+  /** Renvoie l'e-mail d'activation ; les liens précédents cessent de fonctionner. */
+  resendInvitation(establishmentId: string, studentId: string, guardianId: string): Observable<GuardianLink> {
+    return this.http.post<GuardianLink>(`${this.url(establishmentId, studentId)}/${guardianId}/invitation`, null);
+  }
   unlinkGuardian(establishmentId: string, studentId: string, guardianId: string): Observable<void> {
     return this.http.delete<void>(`${this.url(establishmentId, studentId)}/${guardianId}`);
   }

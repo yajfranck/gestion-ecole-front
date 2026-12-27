@@ -74,6 +74,7 @@ Inventaire des controllers actifs généré depuis les annotations. Les annotati
 | GET | `/establishments/{establishmentId}/students/{studentId}/guardians` | `hasAuthority('can_guardian_read')` | `com/galactique/gestionecole/guardians/api/controller/GuardianController.java` |
 | POST | `/establishments/{establishmentId}/students/{studentId}/guardians` | `hasAuthority('can_guardian_link')` | `com/galactique/gestionecole/guardians/api/controller/GuardianController.java` |
 | PATCH | `/establishments/{establishmentId}/students/{studentId}/guardians/{guardianId}` | `hasAuthority('can_guardian_update')` | `com/galactique/gestionecole/guardians/api/controller/GuardianController.java` |
+| POST | `/establishments/{establishmentId}/students/{studentId}/guardians/{guardianId}/invitation` | `hasAuthority('can_guardian_link')` | `com/galactique/gestionecole/guardians/api/controller/GuardianController.java` |
 | DELETE | `/establishments/{establishmentId}/students/{studentId}/guardians/{guardianId}` | `hasAuthority('can_guardian_unlink')` | `com/galactique/gestionecole/guardians/api/controller/GuardianController.java` |
 | POST | `/guardians/invitations/accept` | `PUBLIC` | `com/galactique/gestionecole/guardians/api/controller/GuardianController.java` |
 | GET | `/guardians/me/children` | `hasAuthority('can_guardian_read_children')` | `com/galactique/gestionecole/guardians/api/controller/GuardianController.java` |
