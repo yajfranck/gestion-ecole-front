@@ -12,6 +12,7 @@ import { ToastService } from '../../../service/toast-service/toast.service';
 import { apiError } from '../../../shared/api-error';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import { FormRowsComponent } from '../../../shared/form-rows/form-rows.component';
+import { Label, nextLabel } from '../../../shared/next-label';
 
 interface RoomRow {
   key: number;
@@ -43,6 +44,8 @@ export class ClassroomManagerComponent implements OnInit {
   readonly establishmentId = input.required<string>();
   readonly academicYearId = input.required<string>();
   readonly schoolClassId = input.required<string>();
+  /** Classe parente : amorce le nom de la première salle et évite de prendre « Terminale D » pour la salle D. */
+  readonly schoolClass = input<Label | null>(null);
   readonly changed = output<Classroom[]>();
   readonly saving = signal(false);
   protected readonly loading = signal(false);
@@ -74,7 +77,17 @@ export class ClassroomManagerComponent implements OnInit {
 
   protected add(): void {
     if (this.saving() || !this.can('create') || this.rows.filter(row => !row.saved).length >= 100) return;
-    this.rows = [...this.rows, { key: this.nextKey++, saved: null, code: '', name: '', maxStudents: null, campusId: '' }];
+    const previous = this.rows.at(-1);
+    const label = previous ? nextLabel(previous, this.rows, this.schoolClass()) : this.firstLabel();
+    // Un campus archivé n'est plus proposé aux nouvelles salles.
+    const campusId = this.campuses().some(campus => campus.id === previous?.campusId) ? previous!.campusId : '';
+    this.rows = [...this.rows, { key: this.nextKey++, saved: null, ...label, maxStudents: previous?.maxStudents ?? null, campusId }];
+  }
+
+  /** « Sixième » + espace : il ne reste qu'à saisir « A » ou « 1 ». */
+  private firstLabel(): Label {
+    const level = this.schoolClass()?.name.trim();
+    return { code: '', name: level ? `${level} ` : '' };
   }
 
   protected canAdd(): boolean { return this.can('create') && this.rows.filter(row => !row.saved).length < 100; }
@@ -111,6 +124,7 @@ export class ClassroomManagerComponent implements OnInit {
     }
     const codes = this.rows.map(row => row.code.trim().toUpperCase());
     if (new Set(codes).size !== codes.length) { this.error.set('Chaque salle doit avoir un code différent.'); return; }
+    if (changes.some(row => this.duplicatesName(row))) { this.error.set('Chaque salle doit avoir un nom différent.'); return; }
     this.saving.set(true); this.error.set(null);
     // L’API est unitaire : conserver chaque succès pour ne pas le recréer en cas de reprise.
     from(requests).pipe(
@@ -129,6 +143,12 @@ export class ClassroomManagerComponent implements OnInit {
       complete: () => { if (!this.destroyRef.destroyed) { this.saving.set(false); this.toast.success('Les salles ont été enregistrées.'); } },
       error: (error: unknown) => this.fail(error)
     });
+  }
+
+  /** Seuls les noms saisis sont contrôlés : d'anciens doublons ne bloquent pas les autres modifications. */
+  private duplicatesName(row: RoomRow): boolean {
+    const name = row.name.trim();
+    return row.saved?.name !== name && this.rows.some(other => other !== row && other.name.trim().toUpperCase() === name.toUpperCase());
   }
 
   private request(row: RoomRow): ClassroomRequest {

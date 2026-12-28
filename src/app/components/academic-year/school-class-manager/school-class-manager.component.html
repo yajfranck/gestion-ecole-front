@@ -161,7 +161,7 @@
       } @else {
         <div class="section-body">
           @if (panel.kind === 'subjects') { <app-class-subject-manager [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [schoolClassId]="panel.schoolClass.id" /> }
-          @else { <app-classroom-manager [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [schoolClassId]="panel.schoolClass.id" (changed)="updateClassrooms(panel.schoolClass.id, $event)" /> }
+          @else { <app-classroom-manager [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [schoolClassId]="panel.schoolClass.id" [schoolClass]="panel.schoolClass" (changed)="updateClassrooms(panel.schoolClass.id, $event)" /> }
         </div>
       }
     </app-dialog>

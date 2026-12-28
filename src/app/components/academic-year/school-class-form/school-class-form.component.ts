@@ -7,6 +7,7 @@ import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { SchoolClass } from '../../../models/school-class/school-class.model';
 import { AcademicYearService } from '../../../service/academic-year-service/academic-year.service';
 import { apiError } from '../../../shared/api-error';
+import { nextLabel } from '../../../shared/next-label';
 import { SchoolClassGridComponent } from '../school-class-grid/school-class-grid.component';
 
 @Component({
@@ -34,7 +35,8 @@ export class SchoolClassFormComponent {
 
   protected add(): void {
     if (this.saving() || this.rows.length >= 100) return;
-    this.rows = [...this.rows, { id: this.nextRowId++, code: '', name: '', series: '' }];
+    const previous = this.rows[this.rows.length - 1];
+    this.rows = [...this.rows, { id: this.nextRowId++, ...nextLabel(previous, this.rows), series: previous.series }];
   }
 
   protected remove(id: number): void {

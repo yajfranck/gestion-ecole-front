@@ -20,9 +20,9 @@ describe('ClassroomManagerComponent', () => {
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => http.verify());
-  function create(rooms: unknown[] = [room, { ...room, id: 'foreign', schoolClassId: 'other' }]) {
+  function create(rooms: unknown[] = [room, { ...room, id: 'foreign', schoolClassId: 'other' }], schoolClass: { code: string; name: string } | null = null) {
     const fixture = TestBed.createComponent(ClassroomManagerComponent);
-    fixture.componentRef.setInput('establishmentId', 'school'); fixture.componentRef.setInput('academicYearId', 'year'); fixture.componentRef.setInput('schoolClassId', 'class'); fixture.detectChanges();
+    fixture.componentRef.setInput('establishmentId', 'school'); fixture.componentRef.setInput('academicYearId', 'year'); fixture.componentRef.setInput('schoolClassId', 'class'); fixture.componentRef.setInput('schoolClass', schoolClass); fixture.detectChanges();
     http.expectOne(url).flush(rooms); fixture.detectChanges(); return fixture;
   }
 
@@ -50,6 +50,40 @@ describe('ClassroomManagerComponent', () => {
     component['remove'](component['rows'][1]); expect(component['rows'].length).toBe(2);
     http.expectNone(() => true);
     component['remove'](component['rows'][1]); expect(component['rows'].length).toBe(1);
+  });
+
+  it('propose la salle suivante avec la même capacité, puis l’enregistre', () => {
+    const component = create([room, roomB]).componentInstance;
+    component['add']();
+    expect(component['rows'][2]).toEqual(jasmine.objectContaining({ saved: null, code: 'C', name: 'Sixième C', maxStudents: 32, campusId: '' }));
+    component['save']();
+    const request = http.expectOne(url);
+    expect(request.request.body).toEqual({ code: 'C', name: 'Sixième C', maxStudents: 32 });
+    request.flush({ ...room, id: 'room-c', code: 'C', name: 'Sixième C', maxStudents: 32 });
+  });
+
+  it('recopie la ligne précédente quand la salle porte le nom de sa classe', () => {
+    const component = create([{ ...room, code: 'TD', name: 'Terminale D' }], { code: 'TD', name: 'Terminale D' }).componentInstance;
+    component['add']();
+    expect(component['rows'][1]).toEqual(jasmine.objectContaining({ code: 'TD', name: 'Terminale D', maxStudents: 40 }));
+    component['save'](); expect(component['error']()).toContain('code différent'); http.expectNone(() => true);
+  });
+
+  it('amorce la première salle avec le nom de la classe, puis enchaîne', async () => {
+    const fixture = create([], { code: '6', name: 'Sixième' }); await fixture.whenStable();
+    const component = fixture.componentInstance;
+    expect([...fixture.nativeElement.querySelectorAll('input')].map((input: HTMLInputElement) => input.value)).toEqual(['', 'Sixième ', '']);
+    Object.assign(component['rows'][0], { code: '1', name: 'Sixième 1', maxStudents: 40 });
+    component['add']();
+    expect(component['rows'][1]).toEqual(jasmine.objectContaining({ code: '2', name: 'Sixième 2', maxStudents: 40 }));
+  });
+
+  it('refuse un nom déjà pris, sans bloquer sur d’anciens doublons', () => {
+    const component = create([room, { ...roomB, name: 'Sixième A' }]).componentInstance;
+    component['rows'][0].maxStudents = 41; component['save']();
+    http.expectOne(`${url}/room`).flush({ ...room, maxStudents: 41 });
+    component['add'](); Object.assign(component['rows'][2], { code: 'C', name: ' sixième a ', maxStudents: 30 });
+    component['save'](); expect(component['error']()).toContain('nom différent'); http.expectNone(() => true);
   });
 
   it('valide toutes les lignes et les doublons avant tout envoi', () => {
@@ -117,6 +151,13 @@ describe('ClassroomManagerComponent', () => {
       expect('campusId' in detach.request.body).toBeFalse();
       detach.flush(roomB);
       component['save'](); http.expectNone(() => true);
+    });
+
+    it('reprend le campus précédent, sauf s’il est archivé', () => {
+      withCampuses();
+      const component = create([{ ...room, campusId: 'north', campusName: 'Campus Nord' }]).componentInstance;
+      component['add'](); expect(component['rows'][1].campusId).toBe('north');
+      component['rows'][1].campusId = 'old'; component['add'](); expect(component['rows'][2].campusId).toBe('');
     });
 
     it('garde visible le campus archivé d’une salle', () => {

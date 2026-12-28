@@ -58,6 +58,16 @@ describe('SchoolClassFormComponent', () => {
     request.flush([]);
   });
 
+  it('propose la classe suivante, ou recopie la ligne si la suite est ambiguë', () => {
+    const component = setup().componentInstance;
+    component['rows'][0] = { id: 0, code: '6A', name: 'Sixième A', series: 'Générale' };
+    component['add']();
+    expect(component['rows'][1]).toEqual({ id: 1, code: '6B', name: 'Sixième B', series: 'Générale' });
+    Object.assign(component['rows'][1], { code: 'CP', name: 'Cours préparatoire' });
+    component['add']();
+    expect(component['rows'][2]).toEqual({ id: 2, code: 'CP', name: 'Cours préparatoire', series: 'Générale' });
+  });
+
   it('refuse les doublons de codes après normalisation', () => {
     const component = setup().componentInstance;
     component['rows'] = [
