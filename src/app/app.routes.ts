@@ -9,6 +9,8 @@ export const routes: Routes = [
 	{ path: 'login', title: 'Connexion | Gestion École', loadComponent: () => import('./components/auth/login/login.component').then(module => module.LoginComponent) },
 	{ path: 'accept-invitation', title: 'Activer mon compte | Gestion École', loadComponent: () => import('./components/auth/accept-invitation/accept-invitation.component').then(module => module.AcceptInvitationComponent) },
 	{ path: 'accept-guardian-invitation', title: 'Activer mon accès parent | Gestion École', loadComponent: () => import('./components/auth/accept-invitation/accept-invitation.component').then(module => module.AcceptInvitationComponent), data: { invitationType: 'guardian' } },
+	{ path: 'forgot-password', title: 'Mot de passe oublié | Gestion École', loadComponent: () => import('./components/auth/forgot-password/forgot-password.component').then(module => module.ForgotPasswordComponent) },
+	{ path: 'reset-password', title: 'Nouveau mot de passe | Gestion École', loadComponent: () => import('./components/auth/accept-invitation/accept-invitation.component').then(module => module.AcceptInvitationComponent), data: { invitationType: 'password-reset' } },
 	{ path: 'register', title: 'Créer un compte parent | Gestion École', loadComponent: () => import('./components/auth/register/register.component').then(module => module.RegisterComponent) },
 	{ path: 'register/confirm', title: 'Choisir mon mot de passe | Gestion École', loadComponent: () => import('./components/auth/accept-invitation/accept-invitation.component').then(module => module.AcceptInvitationComponent), data: { invitationType: 'registration' } },
 	{

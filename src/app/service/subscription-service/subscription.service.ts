@@ -48,8 +48,8 @@ export class SubscriptionService {
     return this.http.post<SaasInvoice>(`${this.admin}/invoices/${invoiceId}/cancel`, { reason });
   }
 
-  recordPayment(invoiceId: string, request: RecordSaasPaymentRequest) {
-    return this.http.post<SaasInvoice>(`${this.admin}/invoices/${invoiceId}/payments`, request);
+  recordPayment(invoiceId: string, request: RecordSaasPaymentRequest, key: string) {
+    return this.http.post<SaasInvoice>(`${this.admin}/invoices/${invoiceId}/payments`, request, { headers: { 'Idempotency-Key': key } });
   }
 
   reversePayment(paymentId: string, reason: string) {

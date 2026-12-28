@@ -25,4 +25,13 @@ describe('PaymentScheduleService',()=>{
     const call=http.expectOne(request=>request.url.endsWith('/payment-installments'));
     expect(call.request.params.get('overdueOnly')).toBe('true');expect(call.request.params.get('page')).toBe('2');expect(call.request.params.get('studentId')).toBe('student');call.flush([]);
   });
+
+  it('lit les rappels du tuteur page par page', () => {
+    const received: unknown[] = [];
+    for (const body of [[{ id: 'n1' }], { notifications: [{ id: 'n1' }] }]) {
+      api.guardianNotifications(1, 20).subscribe(items => received.push(items));
+      http.expectOne(`${environment.apiUrl}/guardian/payment-notifications?page=1&size=20`).flush(body);
+    }
+    expect(received).toEqual([[{ id: 'n1' }], [{ id: 'n1' }]]);
+  });
 });

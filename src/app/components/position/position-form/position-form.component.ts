@@ -5,6 +5,7 @@ import { effect, Component, inject, input, output, signal } from '@angular/core'
 import { FormsModule } from '@angular/forms';
 import { EstablishmentRole } from '../../../models/role/role.model';
 import { PositionService } from '../../../service/position-service/position.service';
+import { permissionNotHeld } from '../../../shared/permission-error';
 import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
@@ -68,7 +69,7 @@ export class PositionFormComponent {
     const subscription = subscriptionError(error);
     if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
-      if (error.status === 403) return 'Votre compte ne dispose pas de l’autorisation nécessaire.';
+      if (error.status === 403) return permissionNotHeld(error) ?? 'Votre compte ne dispose pas de l’autorisation nécessaire.';
       if (error.status === 409) return 'Un poste porte déjà ce nom dans cet établissement.';
       if (error.status === 0) return 'Le serveur est inaccessible. Vérifiez la connexion puis réessayez.';
     }

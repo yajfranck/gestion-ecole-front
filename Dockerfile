@@ -13,6 +13,26 @@ ENV NGINX_ENVSUBST_FILTER=API_UPSTREAM \
 # jq lit le fichier de configuration dans le hook d'entrypoint ci-dessous.
 RUN apk add --no-cache jq
 
+# En-tetes de securite des reponses de l'application, inclus dans chaque location :
+# un « add_header » local annule ceux herites du bloc server. Le relais /api/ ne les
+# inclut pas, Spring Security pose deja les siens.
+# Styles : Angular insere les styles des composants dans des balises <style>. Scripts :
+# aucun code en ligne, d'ou « inlineCritical: false » dans angular.json.
+# blob: sert aux images et a la visionneuse de documents.
+RUN <<'SHELL'
+set -eu
+mkdir -p /etc/nginx/snippets
+cat > /etc/nginx/snippets/security-headers.conf <<'NGINX'
+add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' blob: data:; frame-src blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+add_header X-Frame-Options "DENY" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=(), usb=()" always;
+# Valeur vide hors HTTPS : nginx n'envoie alors pas l'en-tete.
+add_header Strict-Transport-Security $hsts_value always;
+NGINX
+SHELL
+
 RUN <<'SHELL'
 set -eu
 mkdir -p /etc/nginx/templates
@@ -20,6 +40,12 @@ cat > /etc/nginx/templates/default.conf.template <<'NGINX'
 map $http_x_forwarded_proto $forwarded_proto {
     default $scheme;
     https https;
+}
+
+# HSTS uniquement si le navigateur est arrive en HTTPS.
+map $forwarded_proto $hsts_value {
+    default "";
+    https "max-age=31536000";
 }
 
 server {
@@ -48,6 +74,7 @@ server {
     # le nouvel index.html ne les reference plus.
     location ~* "-[A-Za-z0-9]{8}\.(?:js|css|woff2?|png|jpe?g|svg|webp|avif)$" {
         add_header Cache-Control "public, max-age=31536000, immutable" always;
+        include /etc/nginx/snippets/security-headers.conf;
     }
 
     # Fichiers copies de public/ sans hash (favicon, images) : gardes en cache mais
@@ -55,6 +82,7 @@ server {
     # heuristique de fraicheur et peut servir une version remplacee.
     location ~* "\.(?:ico|png|jpe?g|svg|webp|avif|gif|woff2?|json|txt|webmanifest)$" {
         add_header Cache-Control "no-cache" always;
+        include /etc/nginx/snippets/security-headers.conf;
     }
 
     # Le document HTML decide quelles versions des fichiers ci-dessus sont chargees :
@@ -63,10 +91,12 @@ server {
     # y sont servies par le repli try_files.
     location = /index.html {
         add_header Cache-Control "no-store" always;
+        include /etc/nginx/snippets/security-headers.conf;
     }
 
     location / {
         add_header Cache-Control "no-store" always;
+        include /etc/nginx/snippets/security-headers.conf;
         try_files $uri $uri/ /index.html;
     }
 }

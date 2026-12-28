@@ -13,6 +13,8 @@ const MESSAGES: Readonly<Record<string, string>> = {
   CLASS_UNAVAILABLE: 'Cette classe n’est plus proposée par l’école. Choisissez-en une autre.',
   FIRST_FEE_UNPAID: 'Le premier frais n’est pas encore réglé. L’invitation partira après son paiement.',
   CLASS_REQUIRED: 'Créez au moins une classe avant d’ouvrir les demandes.',
+  STORAGE_LIMIT: 'Vos pièces dépassent la limite de votre compte. Retirez des fichiers ou un ancien dossier.',
+  INVITATION_NOT_SENT: 'Enregistré, mais l’e-mail n’a pas pu être envoyé. Renvoyez l’invitation.',
   FILE_REQUIRED: 'Ajoutez au moins une pièce avant d’ouvrir les demandes.'
 };
 

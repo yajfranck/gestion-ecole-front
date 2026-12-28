@@ -54,20 +54,26 @@
       </tbody></table></div>
       <app-pagination [page]="feePages.info()" noun="frais" (pageChange)="feePages.go($event)" />
     }
-    @if (tab() === 'attendance' || (tab() === 'fees' && selectedFee())) {
-      <form class="mt-4 flex flex-wrap items-end gap-3" (ngSubmit)="tab() === 'attendance' ? loadAttendance() : loadPayments()">
+    @if (tab() === 'attendance') {
+      <form class="mt-4 flex flex-wrap items-end gap-3" (ngSubmit)="loadAttendance()">
         <label class="form-field text-sm font-medium">Du<input class="form-control" type="date" name="from" [(ngModel)]="from" required></label>
         <label class="form-field text-sm font-medium">Au<input class="form-control" type="date" name="to" [(ngModel)]="to" required></label>
         <button class="btn btn-secondary" [disabled]="detailLoading()">Filtrer</button>
       </form>
     }
     @if (tab() === 'fees' && selectedFee()) {
+      <form class="mt-4 flex flex-wrap items-end gap-3" (ngSubmit)="loadPayments()">
+        <label class="form-field text-sm font-medium">Du<input class="form-control" type="date" name="paymentFrom" [(ngModel)]="paymentFrom" aria-describedby="payment-period-hint"></label>
+        <label class="form-field text-sm font-medium">Au<input class="form-control" type="date" name="paymentTo" [(ngModel)]="paymentTo" aria-describedby="payment-period-hint"></label>
+        <button class="btn btn-secondary" [disabled]="detailLoading()">Filtrer</button>
+        <p class="form-hint basis-full" id="payment-period-hint">Laissez les dates vides pour voir tous les paiements, y compris avant la rentrée.</p>
+      </form>
       <h2 class="section-title mt-4">Paiements · {{ selectedFee()!.name }}</h2>
-      <div class="table-wrap"><table class="w-full min-w-xl text-left text-sm"><thead><tr><th>Date</th><th>Reçu</th><th>Montant</th><th>Mode</th><th>Référence</th></tr></thead><tbody>
-        @for (payment of payments()?.content ?? []; track payment.id) { <tr><td>{{ payment.receivedAt | date:'short' }}</td><td>{{ payment.receiptNumber }}</td><td>{{ payment.amount | money: payment.currency }} <app-reversal-badge [amount]="payment.amount" [reversed]="payment.reversedAmount" [currency]="payment.currency" /></td><td>{{ payment.paymentMethodName }}</td><td>{{ payment.reference || '—' }}</td></tr> }
-        @empty { @if (!detailLoading() && payments()) { <tr><td colspan="5">Aucun paiement sur cette période.</td></tr> } }
+      <div class="table-wrap"><table class="w-full min-w-xl text-left text-sm"><thead><tr><th>Date</th><th>Reçu</th><th>Montant</th><th>Mode</th><th>Référence</th><th>Description</th></tr></thead><tbody>
+        @for (payment of paymentRows() ?? []; track payment.id) { <tr><td>{{ payment.receivedAt | date:'short' }}</td><td>{{ payment.receiptNumber }}</td><td>{{ payment.amount | money: payment.currency }} <app-reversal-badge [amount]="payment.amount" [reversed]="payment.reversedAmount" [currency]="payment.currency" /></td><td>{{ payment.paymentMethodName }}</td><td>{{ payment.reference || '—' }}</td><td class="max-w-xs break-words">{{ payment.description || '—' }}</td></tr> }
+        @empty { @if (!detailLoading() && paymentRows()) { <tr><td colspan="6">Aucun paiement{{ payments() ? ' sur cette période' : '' }}.</td></tr> } }
       </tbody></table></div>
-      @if (payments(); as result) { <app-pagination [page]="result" noun="paiements" [disabled]="detailLoading()" (pageChange)="loadPayments(selectedFee(), $event)" /> }
+      @if (paymentPage(); as result) { <app-pagination [page]="result" noun="paiements" [disabled]="detailLoading()" (pageChange)="loadPayments(selectedFee(), $event)" /> }
     }
     @if (tab() === 'attendance' && attendance(); as history) {
       <div class="table-wrap mt-4"><table class="w-full min-w-xl text-left text-sm"><thead><tr><th>Date</th><th>Pointage</th><th>Justification</th><th>Commentaire famille</th></tr></thead><tbody>

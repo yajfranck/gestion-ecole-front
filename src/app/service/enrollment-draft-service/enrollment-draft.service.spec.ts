@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
+import { cleanEnrollmentDrafts } from './enrollment-draft-storage';
 import { ENROLLMENT_DRAFT_OWNER, ENROLLMENT_DRAFT_STORAGE, EnrollmentDraftService } from './enrollment-draft.service';
 
 export function memoryDraftStorage(): Storage {
@@ -84,5 +85,36 @@ describe('EnrollmentDraftService', () => {
     expect(service.list('school', 'year')[0].guardians).toBeUndefined();
     draft.guardians = [{ firstName: 'A'.repeat(101), lastName: '', email: '' }];
     expect(service.save(draft)).toBeFalse();
+  });
+
+  it('n’écrit jamais les notes de santé mais signale leur absence', () => {
+    const draft = service.create('school', 'year');
+    draft.identity = { firstName: 'Ada', lastName: '', healthNotes: 'Asthme' };
+    expect(service.save(draft)).toBeTrue();
+    expect(storage.getItem(storage.key(0)!)).not.toMatch(/Asthme|healthNotes"/);
+    expect(service.list('school', 'year')[0].healthNotesOmitted).toBeTrue();
+    expect(draft.identity.healthNotes).toBe('Asthme');
+  });
+
+  it('nettoie au démarrage les brouillons de tous les comptes, y compris illisibles ou expirés', () => {
+    const prefix = 'gestion-ecole.enrollment-drafts.v1:';
+    const recent = new Date().toISOString();
+    const old = new Date(Date.now() - 8 * 86400000).toISOString();
+    storage.setItem(`${prefix}autre:school:year`, JSON.stringify([{ id: 'a', updatedAt: recent, identity: { firstName: 'Ada', healthNotes: 'Asthme' } }, { id: 'b', updatedAt: old, identity: { healthNotes: 'Diabète' } }]));
+    storage.setItem(`${prefix}ancien:school:year`, JSON.stringify([{ id: 'c', updatedAt: old, identity: {} }]));
+    storage.setItem(`${prefix}corrompu:school:year`, '[{"identity":{"healthNotes":"Allergie"');
+    storage.setItem('autre-cle', 'healthNotes');
+    cleanEnrollmentDrafts(storage);
+    expect(JSON.parse(storage.getItem(`${prefix}autre:school:year`)!)).toEqual([{ id: 'a', updatedAt: recent, identity: { firstName: 'Ada' }, healthNotesOmitted: true }]);
+    expect(storage.length).toBe(2);
+    expect(storage.getItem('autre-cle')).toBe('healthNotes');
+  });
+
+  it('ne propose plus un brouillon de plus de sept jours', () => {
+    const draft = service.create('school', 'year');
+    service.save(draft);
+    const key = storage.key(0)!;
+    storage.setItem(key, JSON.stringify([{ ...draft, updatedAt: new Date(Date.now() - 7 * 86400000 - 1000).toISOString() }]));
+    expect(service.list('school', 'year')).toEqual([]);
   });
 });

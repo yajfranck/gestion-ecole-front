@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { SAAS_PAYMENT_METHOD_LABELS, SaasInvoice, SaasPaymentMethod } from '../../../models/subscription/subscription.model';
 import { SubscriptionService } from '../../../service/subscription-service/subscription.service';
+import { PaymentOperation } from '../../../shared/payment-operation';
 import { apiError } from '../../../shared/api-error';
 import { isPastOrPresentDate, localDateKey } from '../../../shared/date-range';
 import { currencyUnit, formatMoney, validTuitionAmount } from '../../../shared/tuition';
@@ -29,6 +30,7 @@ export class SaasPaymentFormComponent {
   protected readonly balance = computed(() => formatMoney(this.invoice().balance, this.invoice().currency));
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+  private readonly operation = new PaymentOperation();
   protected amount: number | null = null;
   protected method: SaasPaymentMethod | '' = '';
   protected reference = '';
@@ -47,8 +49,10 @@ export class SaasPaymentFormComponent {
     const reference = this.reference.trim();
     this.setSaving(true);
     this.error.set(null);
-    this.api.recordPayment(this.invoice().id, { amount, method: this.method, paidOn: this.paidOn, ...(reference ? { reference } : {}) }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: invoice => { this.setSaving(false); this.recorded.emit(invoice); },
+    const invoiceId = this.invoice().id;
+    const request = { amount, method: this.method, paidOn: this.paidOn, ...(reference ? { reference } : {}) };
+    this.api.recordPayment(invoiceId, request, this.operation.forRequest({ invoiceId, ...request })).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: invoice => { this.operation.complete(); this.setSaving(false); this.recorded.emit(invoice); },
       error: (error: unknown) => { this.setSaving(false); this.error.set(apiError(error)); }
     });
   }

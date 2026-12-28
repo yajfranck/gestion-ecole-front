@@ -8,7 +8,8 @@ import { Conversation, ConversationMessage, ConversationScope } from '../../../m
 import { CommunicationSummaryService } from '../../../service/communication-summary-service/communication-summary.service';
 import { ConversationService } from '../../../service/conversation-service/conversation.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
-import { apiError } from '../../../shared/api-error';
+import { PaymentOperation } from '../../../shared/payment-operation';
+import { apiError, clientMessageIdReused } from '../../../shared/api-error';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import { subscriptionError } from '../../../shared/subscription-error';
 
@@ -42,6 +43,7 @@ export class ConversationThreadComponent {
   protected readonly sending = signal(false);
   protected readonly error = signal<string | null>(null);
   private readonly toast = inject(ToastService);
+  private readonly operation = new PaymentOperation();
   protected draft = '';
   private olderPage = 0;
   private request: Subscription | null = null;
@@ -94,18 +96,22 @@ export class ConversationThreadComponent {
     if (!body || this.sending() || !this.canReply() || conversation.closed) return;
     this.sending.set(true);
     this.error.set(null);
-    this.api.reply(this.scope(), conversation.id, body).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.api.reply(this.scope(), conversation.id, body, this.operation.forRequest({ conversation: conversation.id, body })).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: message => {
         this.sending.set(false);
-        if (conversation.id === this.conversationId()) {
+        this.operation.complete();
+        const current = conversation.id === this.conversationId();
+        if (current) {
           this.draft = '';
-          this.messages.update(current => [message, ...current]);
+          // Un renvoi peut rendre un message déjà enregistré, voire déjà affiché après une actualisation.
+          this.messages.update(items => [message, ...items.filter(item => item.id !== message.id)].sort((a, b) => b.sentAt.localeCompare(a.sentAt)));
         }
-        this.changed.emit({ ...conversation, ...this.latest(message), unreadCount: 0 });
+        this.changed.emit({ ...conversation, ...this.latest(current ? this.messages()[0] : message), unreadCount: 0 });
       },
       error: (error: unknown) => {
         this.sending.set(false);
         if (error instanceof HttpErrorResponse && error.error?.code === 'CONVERSATION_GUARDIAN_UNREACHABLE') { this.error.set('Ce tuteur n’a plus accès à cet élève : votre réponse n’a pas été envoyée.'); return; }
+        if (clientMessageIdReused(error)) { this.operation.complete(); this.error.set(apiError(error)); return; }
         const closed = !subscriptionError(error) && error instanceof HttpErrorResponse && error.status === 409;
         this.error.set(closed ? 'Cette conversation est close : votre réponse n’a pas été envoyée.' : apiError(error));
         if (closed) this.changed.emit({ ...conversation, closed: true });

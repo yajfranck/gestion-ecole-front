@@ -41,6 +41,8 @@ export interface GuardianPayment {
   currency: string;
   paymentMethodName: string;
   reference: string | null;
+  /** Précision saisie à l'encaissement, par exemple pour le moyen « Autre ». */
+  description?: string | null;
   receivedAt: string;
   /** Part annulée ou remboursée. */
   reversedAmount: number;

@@ -29,6 +29,8 @@ export interface ConversationMessage {
 export type ConversationScope = { establishmentId: string } | { guardian: true };
 
 export interface CreateConversationRequest {
+  /** Le même pour un renvoi du même message : le serveur ne l'enregistre qu'une fois. */
+  clientMessageId?: string;
   kind: ConversationKind;
   subject: string;
   body: string;
@@ -38,6 +40,7 @@ export interface CreateConversationRequest {
 }
 
 export interface CreateGuardianConversationRequest {
+  clientMessageId?: string;
   establishmentId: string;
   studentId: string;
   subject: string;

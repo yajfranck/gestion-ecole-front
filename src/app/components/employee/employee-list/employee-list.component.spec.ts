@@ -259,4 +259,24 @@ describe('EmployeeListComponent', () => {
     expect(component['successMessage']()).toContain('a été réactivé');
     flushEmployees([]);
   });
+
+  for (const action of ['confirmInvitation', 'confirmReactivation'] as const) {
+    it(`recharge la liste quand l’e-mail n’est pas parti (${action})`, async () => {
+      const { component, row } = await listWith({ enabled: action === 'confirmInvitation' });
+      component[action](row);
+      httpTesting.expectOne(request => request.method === 'POST').flush({ code: 'INVITATION_NOT_SENT' }, { status: 503, statusText: 'Unavailable' });
+      expect(TestBed.inject(ToastService).notifications().at(-1)?.message).toBe('Employé enregistré, mais l’e-mail n’a pas pu être envoyé. Renvoyez l’invitation.');
+      expect(component['pendingActionId']()).toBeNull();
+      flushEmployees([]);
+    });
+  }
+
+  it('ferme les formulaires quand la fiche est enregistrée sans e-mail', async () => {
+    const { component, row, harness } = await listWith({});
+    component['editingEmployee'].set(row);
+    harness.detectChanges();
+    harness.routeDebugElement!.query(By.directive(EmployeeFormComponent)).componentInstance.invitationFailed.emit();
+    expect(component['editingEmployee']()).toBeNull();
+    flushEmployees([]);
+  });
 });

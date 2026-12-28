@@ -8,6 +8,7 @@ import { tokenAuthorities } from '../../../core/auth-claims';
 import { SchoolYearOnboardingService } from '../../../core/school-year-onboarding.service';
 import { AuthService } from '../../../core/auth.service';
 import { PasswordFieldComponent } from '../../../shared/password-field/password-field.component';
+import { retryDelay } from '../../../shared/retry-delay';
 import { AppLogoComponent } from '../../../shared/app-logo/app-logo.component';
 
 @Component({
@@ -76,10 +77,7 @@ export class LoginComponent {
       }
 
       if (error.status === 429) {
-        const seconds = Math.ceil(Number(error.headers.get('Retry-After')));
-        const [value, unit] = seconds < 60 ? [seconds, 'seconde'] : [Math.ceil(seconds / 60), 'minute'];
-        const delay = value > 0 ? `${value} ${unit}${value > 1 ? 's' : ''}` : 'quelques minutes';
-        return `Trop de tentatives de connexion. Réessayez dans ${delay}.`;
+        return `Trop de tentatives de connexion. Réessayez dans ${retryDelay(error)}.`;
       }
 
       if (error.status === 0) {

@@ -9,6 +9,8 @@ import { employeeConflict } from '../../../shared/employee-conflict';
 import { Employee, EmployeeInvitationResponse, UpdateEmployeeRequest } from '../../../models/employee/employee.model';
 import { EmployeePosition } from '../../../models/position/position.model';
 import { EmployeeService } from '../../../service/employee-service/employee.service';
+import { invitationNotSent } from '../../../shared/invitation-error';
+import { permissionNotHeld } from '../../../shared/permission-error';
 import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
@@ -33,6 +35,8 @@ export class EmployeeFormComponent {
   protected readonly availablePositions = computed(() => this.positions().filter(position =>
     position.establishmentId === this.establishmentId() && (position.enabled || position.id === this.employee()?.positionId)));
   protected readonly hasCurrentPosition = computed(() => this.availablePositions().some(position => position.id === this.employee()?.positionId));
+  /** Fiche enregistrée sans que l'e-mail d'invitation soit parti. */
+  readonly invitationFailed = output<void>();
   readonly cancelled = output<void>();
   readonly busyChange = output<boolean>();
 
@@ -93,9 +97,10 @@ export class EmployeeFormComponent {
         else this.invited.emit({ email: request.email, status: (result as EmployeeInvitationResponse).status });
       },
       error: (error: unknown) => {
-        this.errorMessage.set(this.errorFor(error));
         this.isSaving.set(false);
         this.busyChange.emit(false);
+        if (invitationNotSent(error)) { this.invitationFailed.emit(); return; }
+        this.errorMessage.set(this.errorFor(error));
       }
     });
   }
@@ -104,7 +109,7 @@ export class EmployeeFormComponent {
     const subscription = subscriptionError(error);
     if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
-      if (error.status === 403) return 'Votre compte ne dispose pas de l’autorisation nécessaire.';
+      if (error.status === 403) return permissionNotHeld(error) ?? 'Votre compte ne dispose pas de l’autorisation nécessaire.';
       if (error.status === 404) return 'La fiche ou le poste sélectionné est introuvable ou inaccessible.';
       if (error.status === 409) return employeeConflict(error);
       if (error.status === 503 && !this.employee()) return 'Le service de courriel est indisponible, l’invitation n’a pas été envoyée.';

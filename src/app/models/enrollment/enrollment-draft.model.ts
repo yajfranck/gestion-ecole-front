@@ -2,6 +2,7 @@ import type { EnrollmentFinancialSelection } from '../payment-schedule/payment-s
 import { LinkGuardianRequest } from '../guardian/guardian.model';
 
 export interface EnrollmentIdentity {
+  /** En mémoire seulement : jamais écrit sur l'appareil. */
   healthNotes?: string | null;
   firstName: string;
   lastName: string;
@@ -26,6 +27,8 @@ export interface EnrollmentDraft {
   step: number;
   studentId: string | null;
   identity: EnrollmentIdentity;
+  /** Des informations de santé avaient été saisies : elles sont à ressaisir à la reprise. */
+  healthNotesOmitted?: boolean;
   guardian: LinkGuardianRequest;
   guardians?: LinkGuardianRequest[];
   selection: EnrollmentSelectionDraft;

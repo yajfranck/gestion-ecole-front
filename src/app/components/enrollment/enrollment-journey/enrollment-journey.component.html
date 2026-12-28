@@ -3,6 +3,7 @@
     <app-stepper [steps]="steps()" [current]="step()" label="Progression de l’inscription" (selected)="navigate($event)" />
   </header>
   @if (storageError()) { <p class="form-error mx-5 mt-4 sm:mx-6" role="alert">{{ storageError() }}</p> }
+  @if (step() === 1 && healthNotesOmitted()) { <p class="form-hint mx-5 mt-4 sm:mx-6" role="status">Les informations de santé ne sont pas conservées sur cet appareil. Ressaisissez-les avant de continuer.</p> }
   @if (step() === 1) {
     @if (student(); as current) {
       @if (access.hasPermission('can_student_update', establishmentId())) {

@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../../core/auth.service';
 import { EmployeeService } from '../../../service/employee-service/employee.service';
 import { AdmissionService } from '../../../service/admission-service/admission.service';
 import { GuardianService } from '../../../service/guardian-service/guardian.service';
@@ -20,10 +21,14 @@ export class AcceptInvitationComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly guardianService = inject(GuardianService);
   private readonly employeeService = inject(EmployeeService);
+  private readonly authService = inject(AuthService);
   private readonly admissionService = inject(AdmissionService);
   /** Compte créé par le parent lui-même, sans invitation d'école. */
   protected readonly isRegistration = this.route.snapshot.data?.['invitationType'] === 'registration';
-  protected readonly caption = this.isRegistration ? 'Compte parent' : this.route.snapshot.data?.['invitationType'] === 'guardian' ? 'Invitation parent ou tuteur' : 'Invitation au personnel';
+  /** Même page pour un mot de passe oublié : lien à usage unique, puis nouveau mot de passe. */
+  protected readonly isReset = this.route.snapshot.data?.['invitationType'] === 'password-reset';
+  protected readonly linkRefused = signal(false);
+  protected readonly caption = this.isReset ? 'Mot de passe oublié' : this.isRegistration ? 'Compte parent' : this.route.snapshot.data?.['invitationType'] === 'guardian' ? 'Invitation parent ou tuteur' : 'Invitation au personnel';
 
   protected readonly isGuardian = this.route.snapshot.data?.['invitationType'] === 'guardian';
   protected readonly token = signal('');
@@ -41,7 +46,9 @@ export class AcceptInvitationComponent implements OnInit {
       return;
     }
 
-    this.errorMessage.set(this.isRegistration ? 'Ce lien est absent ou invalide. Recommencez la création du compte.'
+    this.linkRefused.set(true);
+    this.errorMessage.set(this.isReset ? 'Ce lien est absent ou invalide. Demandez-en un nouveau.'
+      : this.isRegistration ? 'Ce lien est absent ou invalide. Recommencez la création du compte.'
       : 'Le lien d’invitation est absent ou invalide. Demandez une nouvelle invitation à votre administrateur.');
   }
 
@@ -62,13 +69,14 @@ export class AcceptInvitationComponent implements OnInit {
     this.errorMessage.set(null);
     this.isSubmitting.set(true);
     const request = { token: this.token(), password: this.password };
-    const call = this.isRegistration ? this.admissionService.confirmRegistration(request) : this.isGuardian ? this.guardianService.acceptInvitation(request) : this.employeeService.acceptInvitation(request);
+    const call = this.isReset ? this.authService.confirmPasswordReset(request) : this.isRegistration ? this.admissionService.confirmRegistration(request) : this.isGuardian ? this.guardianService.acceptInvitation(request) : this.employeeService.acceptInvitation(request);
     call.subscribe({
       next: () => {
         this.isSubmitting.set(false);
-        void this.router.navigate(['/login'], { queryParams: { invitationAccepted: true } });
+        void this.router.navigate(['/login'], { queryParams: this.isReset ? { passwordChanged: true } : { invitationAccepted: true } });
       },
       error: (error: unknown) => {
+        this.linkRefused.set(error instanceof HttpErrorResponse && error.status === 401);
         this.errorMessage.set(this.errorFor(error));
         this.isSubmitting.set(false);
       }
@@ -78,9 +86,10 @@ export class AcceptInvitationComponent implements OnInit {
   private errorFor(error: unknown): string {
     if (error instanceof HttpErrorResponse) {
       if (error.status === 400) return 'Le mot de passe ne respecte pas les règles requises.';
-      if (error.status === 401) return this.isRegistration ? 'Ce lien est invalide, expiré ou déjà utilisé. Recommencez la création du compte.' : 'Ce lien d’invitation est invalide, expiré ou a déjà été utilisé. Demandez une nouvelle invitation.';
+      if (error.status === 401) return this.isReset ? 'Ce lien est invalide, expiré ou déjà utilisé. Demandez-en un nouveau.' : this.isRegistration ? 'Ce lien est invalide, expiré ou déjà utilisé. Recommencez la création du compte.' : 'Ce lien d’invitation est invalide, expiré ou a déjà été utilisé. Demandez une nouvelle invitation.';
       if (error.status === 0) return 'Le serveur est inaccessible. Vérifiez la connexion puis réessayez.';
     }
+    if (this.isReset) return 'Le mot de passe n’a pas été modifié. Réessayez.';
     return 'L’activation du compte n’a pas abouti. Réessayez.';
   }
 }

@@ -12,6 +12,7 @@ import {
 } from '../../../models/guardian/guardian.model';
 import { GuardianService } from '../../../service/guardian-service/guardian.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
+import { GUARDIAN_INVITATION_NOT_SENT, invitationNotSent } from '../../../shared/invitation-error';
 import { apiError } from '../../../shared/api-error';
 
 @Component({selector:'app-guardian-contact-editor',imports:[FormsModule],changeDetection:ChangeDetectionStrategy.OnPush,
@@ -58,7 +59,10 @@ export class GuardianContactEditorComponent {
     this.api.updateGuardian(this.establishmentId(),this.studentId(),this.guardian().id,request)
       .pipe(takeUntilDestroyed(this.destroy)).subscribe({
         next:g=>{this.saving.set(false);this.toast.success('La fiche du tuteur a été enregistrée.');this.updated.emit(g);},
-        error:error=>{this.saving.set(false);this.error.set(this.conflict(error)??apiError(error));}});
+        error:error=>{this.saving.set(false);
+          // Modification enregistrée malgré l'e-mail non parti : reprendre les valeurs saisies.
+          if(invitationNotSent(error)){this.toast.warning(GUARDIAN_INVITATION_NOT_SENT);this.updated.emit({...this.guardian(),...request});return;}
+          this.error.set(this.conflict(error)??apiError(error));}});
   }
 
   /** Refus 409 : rien n'est enregistré, le message nomme la cause exacte. */

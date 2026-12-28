@@ -30,8 +30,10 @@ describe('SubscriptionService', () => {
   });
 
   it('enregistre et annule un paiement avec son motif', () => {
-    service.recordPayment('inv', { amount: 50000, method: 'MOBILE_MONEY', paidOn: '2026-12-24' }).subscribe();
-    expect(http.expectOne(`${admin}/invoices/inv/payments`).request.body).toEqual({ amount: 50000, method: 'MOBILE_MONEY', paidOn: '2026-12-24' });
+    service.recordPayment('inv', { amount: 50000, method: 'MOBILE_MONEY', paidOn: '2026-12-24' }, 'cle-1').subscribe();
+    const payment = http.expectOne(`${admin}/invoices/inv/payments`).request;
+    expect(payment.headers.get('Idempotency-Key')).toBe('cle-1');
+    expect(payment.body).toEqual({ amount: 50000, method: 'MOBILE_MONEY', paidOn: '2026-12-24' });
     service.reversePayment('pay', 'Erreur').subscribe();
     expect(http.expectOne(`${admin}/payments/pay/reversal`).request.body).toEqual({ reason: 'Erreur' });
     service.cancelInvoice('inv', 'Doublon').subscribe();

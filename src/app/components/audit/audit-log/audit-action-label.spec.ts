@@ -12,6 +12,11 @@ describe('auditActionLabel', () => {
     expect(auditActionLabel('')).toBe('Opération non précisée');
   });
 
+  it('réserve la réinitialisation du mot de passe au journal de la plateforme', () => {
+    expect(AUDIT_ACTION_OPTIONS.filter(option => option.code.endsWith('PASSWORD_RESET')).map(option => [option.label, option.platformOnly]))
+      .toEqual(jasmine.arrayWithExactContents([['Mot de passe oublié demandé', true], ['Mot de passe réinitialisé', true]]));
+  });
+
   it('propose des libellés tous différents dans le filtre', () => {
     expect(new Set(AUDIT_ACTION_OPTIONS.map(option => option.label)).size).toBe(AUDIT_ACTION_OPTIONS.length);
   });

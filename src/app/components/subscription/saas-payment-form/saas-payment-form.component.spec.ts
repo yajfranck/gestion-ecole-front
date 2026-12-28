@@ -1,6 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { SaasInvoice } from '../../../models/subscription/subscription.model';
 import { SubscriptionService } from '../../../service/subscription-service/subscription.service';
 import { localDateKey } from '../../../shared/date-range';
@@ -28,7 +29,7 @@ describe('SaasPaymentFormComponent', () => {
     const recorded = jasmine.createSpy('recorded'); component.recorded.subscribe(recorded);
     component['reference'] = ' VIR-1 ';
     component['save'](); component['save']();
-    expect(api.recordPayment).toHaveBeenCalledOnceWith('inv', { amount: 30000, method: 'BANK_TRANSFER', reference: 'VIR-1', paidOn: localDateKey() });
+    expect(api.recordPayment).toHaveBeenCalledOnceWith('inv', { amount: 30000, method: 'BANK_TRANSFER', reference: 'VIR-1', paidOn: localDateKey() }, jasmine.stringMatching(/^[0-9a-f-]{36}$/));
     response.next(saasInvoiceFixture());
     expect(recorded).toHaveBeenCalledTimes(1);
   });
@@ -48,5 +49,31 @@ describe('SaasPaymentFormComponent', () => {
     const { component } = await create([]);
     component['save']();
     expect(api.recordPayment).not.toHaveBeenCalled();
+  });
+
+  it('garde la clé après un échec, la renouvelle si le contenu change ou après succès', async () => {
+    const { component } = await create();
+    const key = () => api.recordPayment.calls.mostRecent().args[2];
+    for (const status of [0, 503]) {
+      api.recordPayment.and.returnValue(throwError(() => new HttpErrorResponse({ status })));
+      component['save']();
+    }
+    const [first, retry] = api.recordPayment.calls.allArgs().map((args: unknown[]) => args[2]);
+    expect(retry).toBe(first);
+    component['amount'] = 100; component['save']();
+    const changed = key();
+    expect(changed).not.toBe(first);
+    api.recordPayment.and.returnValue(of(saasInvoiceFixture({ balance: 30000 })));
+    component['save']();
+    expect(key()).toBe(changed);
+    component['save']();
+    expect(key()).not.toBe(changed);
+  });
+
+  it('explique une clé déjà utilisée pour un autre paiement', async () => {
+    const { component, response } = await create();
+    component['save']();
+    response.error(new HttpErrorResponse({ status: 409, error: { code: 'IDEMPOTENCY_KEY_REUSED' } }));
+    expect(component['error']()).toContain('Vérifiez l’historique');
   });
 });

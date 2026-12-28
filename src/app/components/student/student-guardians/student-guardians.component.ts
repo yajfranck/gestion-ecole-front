@@ -1,7 +1,7 @@
 import { Component, computed, DestroyRef, inject, input, OnInit, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { concatMap, from, tap } from 'rxjs';
+import { catchError, concatMap, EMPTY, from, tap, throwError } from 'rxjs';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { Guardian, GUARDIAN_CONFLICT_MESSAGES, GuardianConflictCode, GuardianLink, LinkGuardianRequest } from '../../../models/guardian/guardian.model';
 import { Student } from '../../../models/student/student.model';
@@ -14,6 +14,7 @@ import { FormModalComponent } from '../../../shared/form-modal/form-modal.compon
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { GuardianContactEditorComponent } from '../guardian-contact-editor/guardian-contact-editor.component';
 import { GuardianFormComponent } from '../guardian-form/guardian-form.component';
+import { GUARDIAN_INVITATION_NOT_SENT, invitationNotSent } from '../../../shared/invitation-error';
 import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
@@ -38,7 +39,8 @@ export class StudentGuardiansComponent implements OnInit {
   readonly initialGuardian = input<LinkGuardianRequest | null>(null);
   readonly initialGuardians = input<LinkGuardianRequest[] | null>(null);
   readonly guardiansLoaded = output<Guardian[]>();
-  readonly guardianLinked = output<GuardianLink>();
+  /** `null` : tuteur enregistré, mais son e-mail d'invitation n'est pas parti et le serveur n'a pas renvoyé sa fiche. */
+  readonly guardianLinked = output<GuardianLink | null>();
   readonly busyChange = output<boolean>();
   readonly draftsChanged = output<void>();
   readonly continued = output<void>();
@@ -52,6 +54,7 @@ export class StudentGuardiansComponent implements OnInit {
   protected readonly loadError = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);
+  protected readonly invitationWarning = signal<string | null>(null);
   protected readonly initialValues = computed(() => this.initialGuardians() ?? (this.initialGuardian() ? [this.initialGuardian()!] : []));
 
   constructor() {
@@ -91,7 +94,9 @@ export class StudentGuardiansComponent implements OnInit {
     if (!requests.length) { if (this.guardians().length) this.continued.emit(); return; }
     if (!this.access.hasPermission('can_guardian_link', this.establishmentId())) return;
     this.isLinking.set(true); this.busyChange.emit(true); this.actionError.set(null); this.successMessage.set(null);
+    this.invitationWarning.set(null);
     let saved = 0;
+    let unsent = 0;
     // L’API accepte un tuteur par requête. Une réussite partielle reste acquise et ne sera pas rejouée.
     from(requests).pipe(
       concatMap(request => this.guardianService.linkGuardian(this.establishmentId(), this.studentId(), request).pipe(tap(link => {
@@ -99,19 +104,38 @@ export class StudentGuardiansComponent implements OnInit {
         this.editor()?.accept(link.guardian);
         this.guardianLinked.emit(link);
         saved++;
+      }), catchError((error: unknown) => {
+        if (!invitationNotSent(error)) return throwError(() => error);
+        this.editor()?.accept(request);
+        this.guardianLinked.emit(null);
+        unsent++;
+        return EMPTY;
       }))),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       complete: () => {
         if (this.destroyRef.destroyed) return;
         this.isLinking.set(false); this.busyChange.emit(false);
-        this.successMessage.set(saved === 1 ? 'Le tuteur a été enregistré.' : `${saved} tuteurs ont été enregistrés.`);
+        if (saved) this.successMessage.set(saved === 1 ? 'Le tuteur a été enregistré.' : `${saved} tuteurs ont été enregistrés.`);
+        if (unsent) this.warnUnsent();
         this.continued.emit();
       },
       error: (error: unknown) => {
         this.isLinking.set(false); this.busyChange.emit(false); this.actionError.set(this.errorMessage(error));
+        if (unsent) this.warnUnsent();
         if (saved) this.toast.success(`${saved} tuteur(s) enregistré(s). Les lignes restantes sont conservées.`);
       }
+    });
+  }
+
+  /** La fiche existe : la relire affiche « Renvoyer l'e-mail d'activation » au lieu d'une nouvelle saisie. */
+  private warnUnsent(): void {
+    this.invitationWarning.set(GUARDIAN_INVITATION_NOT_SENT);
+    this.toast.warning(GUARDIAN_INVITATION_NOT_SENT);
+    if (!this.access.hasPermission('can_guardian_read', this.establishmentId())) return;
+    this.guardianService.getGuardians(this.establishmentId(), this.studentId()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: guardians => this.updateGuardians(guardians),
+      error: (error: unknown) => this.toast.error(this.errorMessage(error))
     });
   }
 
@@ -144,7 +168,11 @@ export class StudentGuardiansComponent implements OnInit {
             ? `E-mail d’activation envoyé à ${link.guardian.email}. Le lien est valable 48 heures.`
             : 'Un compte existait déjà à cette adresse : l’accès parent est actif, sans nouvel e-mail.');
         },
-        error: (error: unknown) => { this.invitingId.set(null); this.toast.error(this.invitationError(error)); }
+        error: (error: unknown) => {
+          this.invitingId.set(null);
+          if (invitationNotSent(error)) this.toast.warning(GUARDIAN_INVITATION_NOT_SENT);
+          else this.toast.error(this.invitationError(error));
+        }
       });
     }, 'Renvoyer l’e-mail d’activation');
   }

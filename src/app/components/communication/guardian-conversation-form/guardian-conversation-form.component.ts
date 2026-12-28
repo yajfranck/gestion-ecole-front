@@ -4,7 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { Conversation } from '../../../models/communication/conversation.model';
 import { GuardianChild } from '../../../models/guardian/guardian.model';
 import { ConversationService } from '../../../service/conversation-service/conversation.service';
-import { apiError } from '../../../shared/api-error';
+import { PaymentOperation } from '../../../shared/payment-operation';
+import { apiError, clientMessageIdReused } from '../../../shared/api-error';
 
 /** Message d'un tuteur à l'école, à propos d'un de ses enfants. */
 @Component({
@@ -23,6 +24,7 @@ export class GuardianConversationFormComponent {
   protected readonly childId = signal('');
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
+  private readonly operation = new PaymentOperation();
   protected subject = '';
   protected body = '';
 
@@ -39,9 +41,10 @@ export class GuardianConversationFormComponent {
     if (!subject || !body) { this.error.set('Renseignez un objet et un message.'); return; }
     this.setSaving(true);
     this.error.set(null);
-    this.api.createAsGuardian({ establishmentId: child.establishmentId, studentId: child.id, subject, body }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: conversation => { this.setSaving(false); this.created.emit(conversation); },
-      error: (error: unknown) => { this.setSaving(false); this.error.set(apiError(error)); }
+    const request = { establishmentId: child.establishmentId, studentId: child.id, subject, body };
+    this.api.createAsGuardian({ ...request, clientMessageId: this.operation.forRequest(request) }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: conversation => { this.operation.complete(); this.setSaving(false); this.created.emit(conversation); },
+      error: (error: unknown) => { this.setSaving(false); if (clientMessageIdReused(error)) this.operation.complete(); this.error.set(apiError(error)); }
     });
   }
 

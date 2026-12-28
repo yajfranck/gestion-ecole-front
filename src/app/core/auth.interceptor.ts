@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, switchMap, throwError } from 'rxjs';
+import { catchError, of, switchMap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
 
@@ -9,7 +9,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const apiUrl = environment.apiUrl.replace(/\/$/, '');
   const isApiRequest = request.url === apiUrl || request.url.startsWith(`${apiUrl}/`);
   // Routes publiques : ni jeton, ni rafraîchissement sur 401 (sinon la déconnexion bouclerait).
-  const isAuthRequest = ['login', 'refresh', 'logout'].some((route) => request.url === `${apiUrl}/${route}`);
+  const isAuthRequest = ['login', 'refresh', 'logout', 'password-resets', 'password-resets/confirm'].some((route) => request.url === `${apiUrl}/${route}`);
 
   if (!isApiRequest || isAuthRequest) {
     return next(request);
@@ -17,6 +17,8 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
 
   const sessionUsed = authService.session();
   const tokenUsed = sessionUsed?.accessToken;
+  // Une requête appartient à la connexion qui l'a émise : jamais rejouée avec le compte suivant.
+  const connectionUsed = authService.connectionId;
   const authenticatedRequest = sessionUsed
     ? request.clone({
         setHeaders: { Authorization: `${sessionUsed.tokenType} ${sessionUsed.accessToken}` }
@@ -29,39 +31,27 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
         return throwError(() => error);
       }
 
-      const currentSession = authService.session();
-      if (!currentSession) {
-        return throwError(() => error);
-      }
+      const sameConnection = () => authService.connectionId === connectionUsed ? authService.session() : null;
+      if (!sameConnection()) return throwError(() => error);
+      const renewed = () => (sameConnection()?.accessToken ?? tokenUsed) !== tokenUsed;
 
-      const retryWithCurrentToken = () => {
-        const currentSession = authService.session();
-        if (!currentSession) {
-          return throwError(() => error);
-        }
-
-        return next(
-          request.clone({
-            setHeaders: {
-              Authorization: `${currentSession.tokenType} ${currentSession.accessToken}`
-            }
-          })
-        );
-      };
-
-      if (currentSession.accessToken !== tokenUsed) {
-        return retryWithCurrentToken();
-      }
-
-      return authService.refreshSession().pipe(
-        switchMap(() => retryWithCurrentToken()),
+      const renewal = renewed() ? of(null) : authService.refreshSession().pipe(
         catchError((refreshError: unknown) => {
-          if (refreshError instanceof HttpErrorResponse && refreshError.status === 401 && authService.session()?.accessToken === tokenUsed) {
+          // Un autre onglet a pu renouveler la même session pendant l'appel.
+          if (renewed()) return of(null);
+          if (refreshError instanceof HttpErrorResponse && refreshError.status === 401 && sameConnection()) {
             authService.logout('/login', false);
           }
           return throwError(() => refreshError);
         })
       );
+
+      return renewal.pipe(switchMap(() => {
+        const session = sameConnection();
+        return session
+          ? next(request.clone({ setHeaders: { Authorization: `${session.tokenType} ${session.accessToken}` } }))
+          : throwError(() => error);
+      }));
     })
   );
 };

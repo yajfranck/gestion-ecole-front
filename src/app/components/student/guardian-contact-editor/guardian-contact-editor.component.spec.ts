@@ -75,4 +75,17 @@ describe('GuardianContactEditorComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Cette adresse appartient à un autre tuteur ou compte.');
   });
+
+  it('garde la modification enregistrée quand seul l’e-mail n’est pas parti', async () => {
+    const api = jasmine.createSpyObj<GuardianService>('GuardianService', ['updateGuardian']);
+    api.updateGuardian.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503, error: { code: 'INVITATION_NOT_SENT' } })));
+    const fixture = mount(api);
+    await fixture.whenStable();
+    const updated = jasmine.createSpy('updated'); fixture.componentInstance.updated.subscribe(updated);
+    fill(fixture, 'guardianEmail', 'nouveau@example.org');
+    submit(fixture);
+    expect(updated).toHaveBeenCalledOnceWith({ ...guardian, email: 'nouveau@example.org' });
+    expect(TestBed.inject(ToastService).notifications().at(-1)?.message).toContain('Renvoyez l’invitation');
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
+  });
 });

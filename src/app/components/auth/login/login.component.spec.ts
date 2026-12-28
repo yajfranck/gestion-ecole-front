@@ -67,6 +67,12 @@ describe('LoginComponent', () => {
     });
   }
 
+  it('mène à la demande d’un nouveau mot de passe', () => {
+    const fixture = TestBed.createComponent(LoginComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('a[href="/forgot-password"]')?.textContent).toContain('Mot de passe oublié');
+  });
+
   it('conserve un lien direct vers une page de l’établissement', () => {
     requested = '/establishments/school/students?studentId=alice';
     expect(login().navigate).toHaveBeenCalledOnceWith(requested);

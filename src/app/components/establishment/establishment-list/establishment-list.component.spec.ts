@@ -229,6 +229,18 @@ describe('EstablishmentsComponent', () => {
     expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
   });
 
+  it('n’invite pas à recréer l’école quand seule l’invitation a échoué', () => {
+    establishments.create.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503, error: { code: 'INVITATION_NOT_SENT' } })));
+    setup();
+    const component = create().componentInstance;
+    component['creationOpen'].set(true);
+    component['createEstablishment'](createRequest);
+    expect(component['creationOpen']()).toBeFalse();
+    expect(component['createError']()).toBeNull();
+    expect(establishments.getAccessible).toHaveBeenCalledTimes(2);
+    expect(TestBed.inject(ToastService).notifications().at(-1)?.message).toContain('Établissement créé, invitation non envoyée');
+  });
+
   it('ne propose pas de modale sans permission de création', () => {
     setup(['can_establishment_read']);
     const fixture = create();

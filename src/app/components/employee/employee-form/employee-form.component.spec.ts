@@ -143,4 +143,21 @@ describe('EmployeeFormComponent', () => {
     http.expectNone(request => request.method === 'PATCH');
   });
 
+  it('signale une fiche enregistrée sans e-mail au lieu de proposer un nouvel essai', async () => {
+    const fixture = await create();
+    const failed = jasmine.createSpy('failed'); fixture.componentInstance.invitationFailed.subscribe(failed);
+    await fill(fixture);
+    fixture.componentInstance['save']();
+    http.expectOne(`${environment.apiUrl}/establishments/school-1/employees`).flush({ code: 'INVITATION_NOT_SENT' }, { status: 503, statusText: 'Unavailable' });
+    expect(failed).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance['errorMessage']()).toBeNull();
+  });
+
+  it('explique le refus d’un poste qui donne plus de droits que les siens', async () => {
+    const fixture = await create();
+    await fill(fixture);
+    fixture.componentInstance['save']();
+    http.expectOne(`${environment.apiUrl}/establishments/school-1/employees`).flush({ code: 'PERMISSION_NOT_HELD' }, { status: 403, statusText: 'Forbidden' });
+    expect(fixture.componentInstance['errorMessage']()).toBe('Vous ne pouvez pas attribuer des droits que vous n’avez pas.');
+  });
 });

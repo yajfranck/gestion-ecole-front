@@ -50,7 +50,7 @@ export class GuardianFormComponent {
 
   snapshot(): LinkGuardianRequest[] { return this.drafts().map(row => ({ ...row.value })); }
 
-  accept(guardian: Guardian): void {
+  accept(guardian: Pick<Guardian, 'email'>): void {
     const email = guardian.email.trim().toLowerCase();
     this.drafts.update(rows => rows.filter(row => row.value.email.trim().toLowerCase() !== email));
     this.draftsChanged.emit();

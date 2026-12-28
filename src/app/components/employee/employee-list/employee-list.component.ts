@@ -22,6 +22,8 @@ import { EmployeeRoleService } from '../../../service/employee-role-service/empl
 import { EmployeeService } from '../../../service/employee-service/employee.service';
 import { PositionService } from '../../../service/position-service/position.service';
 import { EmployeeFormComponent } from '../employee-form/employee-form.component';
+import { EMPLOYEE_INVITATION_NOT_SENT, invitationNotSent } from '../../../shared/invitation-error';
+import { permissionNotHeld } from '../../../shared/permission-error';
 import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
@@ -134,6 +136,14 @@ export class EmployeeListComponent implements OnInit {
     this.loadEmployees();
   }
 
+  /** La fiche existe déjà : fermer le formulaire et relire la liste, sans proposer une nouvelle création. */
+  protected onInvitationFailed(): void {
+    this.invitationOpen.set(false);
+    this.editingEmployee.set(null);
+    this.toast.warning(EMPLOYEE_INVITATION_NOT_SENT);
+    this.loadEmployees();
+  }
+
   protected startEditing(employee: Employee, event: Event): void {
     if (!this.access.hasPermission('can_employee_update', this.establishmentId()) || this.isUpdatingEmployee()) return;
     this.successMessage.set(null);
@@ -226,7 +236,11 @@ export class EmployeeListComponent implements OnInit {
     this.successMessage.set(null);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (result) => { this.pendingActionId.set(null); this.successMessage.set(message(result)); this.loadEmployees(); },
-      error: (error: unknown) => { this.pendingActionId.set(null); this.toast.error(this.errorFor(error)); }
+      error: (error: unknown) => {
+        this.pendingActionId.set(null);
+        if (invitationNotSent(error)) this.onInvitationFailed();
+        else this.toast.error(this.errorFor(error));
+      }
     });
   }
 
@@ -250,7 +264,7 @@ export class EmployeeListComponent implements OnInit {
     const subscription = subscriptionError(error);
     if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
-      if (error.status === 403) return 'Votre compte ne dispose pas de l’autorisation nécessaire.';
+      if (error.status === 403) return permissionNotHeld(error) ?? 'Votre compte ne dispose pas de l’autorisation nécessaire.';
       if (error.status === 404) return 'La fiche ou le poste est introuvable ou inaccessible.';
       if (error.status === 409) return employeeConflict(error);
       if (error.status === 503) return 'Le service de courriel est indisponible, l’invitation n’a pas été envoyée.';

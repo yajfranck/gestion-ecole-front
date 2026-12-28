@@ -8,6 +8,7 @@ import { EstablishmentRole } from '../../../models/role/role.model';
 import { PermissionService } from '../../../service/permission-service/permission.service';
 import { RoleService } from '../../../service/role-service/role.service';
 import { describePermission } from '../../permission/permission-list/permission-description';
+import { permissionNotHeld } from '../../../shared/permission-error';
 import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
@@ -159,7 +160,7 @@ export class RoleFormComponent implements OnInit {
     if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
       if (error.status === 400) return 'Le nom ou les permissions sont invalides. Vérifiez les champs puis réessayez.';
-      if (error.status === 403) return 'Votre compte ne dispose pas de l’autorisation nécessaire.';
+      if (error.status === 403) return permissionNotHeld(error) ?? 'Votre compte ne dispose pas de l’autorisation nécessaire.';
       if (error.status === 404) return 'Ce rôle n’existe plus. Actualisez le catalogue puis réessayez.';
       if (error.status === 409) return 'Ce code de rôle est déjà utilisé.';
       if (error.status === 0) return 'Le serveur est inaccessible. Vérifiez la connexion puis réessayez.';

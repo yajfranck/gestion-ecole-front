@@ -1,11 +1,10 @@
 import { inject, Injectable, InjectionToken, signal } from '@angular/core';
+import { cleanEnrollmentDrafts, draftExpired, ENROLLMENT_DRAFT_PREFIX, ENROLLMENT_DRAFT_STORAGE, omitsHealthNotes, serializeDrafts } from './enrollment-draft-storage';
 import { AuthService } from '../../core/auth.service';
 import { tokenClaims } from '../../core/auth-claims';
 import { emptyEnrollmentSelection, EnrollmentDraft } from '../../models/enrollment/enrollment-draft.model';
 
-export const ENROLLMENT_DRAFT_STORAGE = new InjectionToken<Storage | null>('ENROLLMENT_DRAFT_STORAGE', {
-  providedIn: 'root', factory: () => { try { return localStorage; } catch { return null; } }
-});
+export { ENROLLMENT_DRAFT_STORAGE };
 export const ENROLLMENT_DRAFT_OWNER = new InjectionToken<() => string | null>('ENROLLMENT_DRAFT_OWNER', {
   providedIn: 'root', factory: () => {
     const auth = inject(AuthService);
@@ -20,6 +19,8 @@ export class EnrollmentDraftService {
   private readonly owner = inject(ENROLLMENT_DRAFT_OWNER);
   readonly revision = signal(0);
 
+  constructor() { cleanEnrollmentDrafts(this.storage); }
+
   create(establishmentId: string, academicYearId: string): EnrollmentDraft {
     return { version: 1, ownerId: this.owner() ?? '', id: crypto.randomUUID(), establishmentId, academicYearId, updatedAt: new Date().toISOString(), step: 1,
       studentId: null, identity: { firstName: '', lastName: '' }, guardian: { firstName: '', lastName: '', email: '' }, guardians: [], selection: emptyEnrollmentSelection() };
@@ -32,7 +33,7 @@ export class EnrollmentDraftService {
     try {
       const values: unknown = JSON.parse(this.storage?.getItem(key) ?? '[]');
       if (!Array.isArray(values)) return [];
-      return values.filter((item): item is EnrollmentDraft => this.valid(item, establishmentId, academicYearId))
+      return values.filter((item): item is EnrollmentDraft => this.valid(item, establishmentId, academicYearId) && !draftExpired(item.updatedAt))
         .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
     } catch { return []; }
   }
@@ -42,7 +43,7 @@ export class EnrollmentDraftService {
     if (!key || !this.storage || !this.valid(draft, draft.establishmentId, draft.academicYearId)) return false;
     try {
       const items = this.list(draft.establishmentId, draft.academicYearId).filter(item => item.id !== draft.id);
-      this.storage.setItem(key, JSON.stringify([{ ...draft, updatedAt: new Date().toISOString() }, ...items]));
+      this.storage.setItem(key, serializeDrafts([{ ...draft, healthNotesOmitted: omitsHealthNotes(draft) || undefined, updatedAt: new Date().toISOString() }, ...items]));
       this.revision.update(value => value + 1);
       return true;
     } catch { return false; }
@@ -52,7 +53,7 @@ export class EnrollmentDraftService {
     const key = this.key(establishmentId, academicYearId);
     if (!key || !this.storage) return false;
     try {
-      this.storage.setItem(key, JSON.stringify(this.list(establishmentId, academicYearId).filter(item => item.id !== id)));
+      this.storage.setItem(key, serializeDrafts(this.list(establishmentId, academicYearId).filter(item => item.id !== id)));
       this.revision.update(value => value + 1);
       return true;
     } catch { return false; }
@@ -61,7 +62,7 @@ export class EnrollmentDraftService {
   private key(establishmentId: string, academicYearId: string): string | null {
     const owner = this.owner();
     return owner && establishmentId && academicYearId
-      ? `gestion-ecole.enrollment-drafts.v1:${encodeURIComponent(owner)}:${encodeURIComponent(establishmentId)}:${encodeURIComponent(academicYearId)}` : null;
+      ? `${ENROLLMENT_DRAFT_PREFIX}${encodeURIComponent(owner)}:${encodeURIComponent(establishmentId)}:${encodeURIComponent(academicYearId)}` : null;
   }
 
   private validContact(value: {phone?: unknown;postalAddress?: unknown;relationship?: unknown}): boolean {

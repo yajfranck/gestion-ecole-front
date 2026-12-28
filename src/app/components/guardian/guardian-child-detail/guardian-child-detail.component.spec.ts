@@ -24,7 +24,7 @@ describe('GuardianChildDetailComponent', () => {
   const query = new BehaviorSubject(convertToParamMap({ academicYearId: yearId }));
   const children = { getMyChildren: jasmine.createSpy('getMyChildren') };
   const calendar = jasmine.createSpyObj('AcademicYearService', ['getAcademicYears']);
-  const portal = jasmine.createSpyObj('GuardianPortalService', ['summary', 'fees', 'payments', 'attendance']);
+  const portal = jasmine.createSpyObj('GuardianPortalService', ['summary', 'fees', 'payments', 'allPayments', 'attendance']);
   const summary = { studentId: 'child', establishmentId: 'school', academicYearId: yearId, firstName: 'Ada', lastName: 'Exemple', establishmentName: 'École', academicYearName: '2026-2027', schoolClassName: '6e', startsOn: '2026-09-01', endsOn: '2027-06-30', balances: [{ currency: 'XAF', amountBilled: 100, amountPaid: 30, balance: 70 }] } as GuardianChildSummary;
   beforeEach(() => {
     params.next(convertToParamMap({ studentId: 'child' }));
@@ -39,6 +39,8 @@ describe('GuardianChildDetailComponent', () => {
     portal.summary.and.returnValue(of(summary));
     portal.fees.and.returnValue(of([]));
     portal.attendance.and.returnValue(of(pageOf([])));
+    portal.allPayments.calls.reset();
+    portal.allPayments.and.returnValue(of([]));
     portal.payments.and.returnValue(of(pageOf([])));
     TestBed.configureTestingModule({ imports: [GuardianChildDetailComponent], providers: [provideZonelessChangeDetection(), provideRouter([]), providePermissionFixture(['can_guardian_read_children']),
       { provide: ActivatedRoute, useValue: { paramMap: params, queryParamMap: query } },
@@ -202,12 +204,12 @@ describe('GuardianChildDetailComponent', () => {
     const component = fixture.componentInstance;
     component['open']('fees');
     expect(portal.fees).toHaveBeenCalledOnceWith('school', 'child', yearId);
-    component['from'] = '2026-09-01';
-    component['to'] = '2026-09-30';
+    component['paymentFrom'] = '2026-09-01';
+    component['paymentTo'] = '2026-09-30';
     component['loadPayments']({ chargeId: 'charge' } as never);
     expect(portal.payments).toHaveBeenCalledOnceWith('school', 'child', yearId, 'charge', { from: '2026-09-01', to: '2026-09-30' }, 0);
     // Une autre page garde la période du tableau, même si les champs ont changé.
-    component['from'] = '2026-10-01';
+    component['paymentFrom'] = '2026-10-01';
     component['loadPayments']({ chargeId: 'charge' } as never, 1);
     expect(portal.payments).toHaveBeenCalledWith('school', 'child', yearId, 'charge', { from: '2026-09-01', to: '2026-09-30' }, 1);
   });
@@ -262,5 +264,43 @@ describe('GuardianChildDetailComponent', () => {
     fixture.componentInstance['open']('attendance');
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('En retard');
+  });
+
+  it('affiche par défaut tous les paiements, préinscription et description comprises, dix par page', async () => {
+    const payments = Array.from({ length: 11 }, (_, index) => ({ id: `p${index}`, receiptNumber: `REC-${index}`, amount: 10, currency: 'XAF', paymentMethodName: 'Autre', reference: null, receivedAt: '2026-06-01T08:00:00Z', reversedAmount: 0, description: index === 10 ? 'Remis au secrétariat' : null }));
+    portal.fees.and.returnValue(of([{ chargeId: 'charge', name: 'Préinscription', amount: 110, currency: 'XAF', totalPaid: 110, balance: 0 }]));
+    portal.allPayments.and.returnValue(of(payments));
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component['open']('fees');
+    component['loadPayments'](component['fees']()![0]);
+    await fixture.whenStable();
+    expect(portal.allPayments).toHaveBeenCalledOnceWith('school', 'child', yearId, 'charge', { from: '2025-09-01', to: '2028-06-30' });
+    expect(portal.payments).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('REC-0');
+    expect(fixture.nativeElement.textContent).not.toContain('REC-10');
+    component['loadPayments'](component['selectedFee'](), 1);
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain('Remis au secrétariat');
+    expect(portal.allPayments).toHaveBeenCalledTimes(1);
+
+    // Un filtre explicite reprend la recherche paginée du serveur ; le vider rétablit tout l'historique.
+    component['paymentFrom'] = '2026-09-01'; component['paymentTo'] = '2026-09-30';
+    component['loadPayments']();
+    await fixture.whenStable();
+    expect(portal.payments).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.textContent).toContain('Aucun paiement sur cette période.');
+    component['paymentFrom'] = ''; component['paymentTo'] = '';
+    component['loadPayments']();
+    expect(portal.allPayments).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuse une période de paiements incomplète', async () => {
+    const component = (await create()).componentInstance;
+    component['paymentFrom'] = '2026-09-01';
+    component['loadPayments']({ chargeId: 'charge' } as never);
+    expect(component['detailError']()).toContain('période ordonnée');
+    expect(portal.payments).not.toHaveBeenCalled();
+    expect(portal.allPayments).not.toHaveBeenCalled();
   });
 });

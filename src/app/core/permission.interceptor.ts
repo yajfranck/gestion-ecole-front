@@ -2,6 +2,7 @@ import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { permissionNotHeld } from '../shared/permission-error';
 import { subscriptionError } from '../shared/subscription-error';
 import { API_PERMISSIONS } from './api-permissions';
 import { WorkspaceAccessService } from './workspace-access.service';
@@ -88,7 +89,7 @@ export const permissionInterceptor: HttpInterceptorFn = (request, next) => {
     if (request.context.get(SILENT_FORBIDDEN)) return throwError(() => error);
     // Refus d'abonnement : le bandeau de l'école et la vue appelante l'expliquent déjà.
     if (!subscriptionError(error) && error instanceof HttpErrorResponse && error.status === 403) {
-      access.notice.set('Accès refusé. Vos droits, votre périmètre ou la licence ne permettent pas cette opération.');
+      access.notice.set(permissionNotHeld(error) ?? 'Accès refusé. Vos droits, votre périmètre ou la licence ne permettent pas cette opération.');
     }
     return throwError(() => error);
   }));

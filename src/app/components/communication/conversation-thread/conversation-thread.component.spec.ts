@@ -65,7 +65,7 @@ describe('ConversationThreadComponent', () => {
     api.reply.and.returnValue(response);
     component['draft'] = ' Merci ';
     component['send'](); component['send']();
-    expect(api.reply).toHaveBeenCalledOnceWith(scope, 'c1', 'Merci');
+    expect(api.reply).toHaveBeenCalledOnceWith(scope, 'c1', 'Merci', jasmine.any(String));
     response.error(new HttpErrorResponse({ status: 500 }));
     expect(component['draft']).toBe(' Merci ');
     api.reply.and.returnValue(of(messageFixture('m3', { mine: true })));
@@ -97,5 +97,38 @@ describe('ConversationThreadComponent', () => {
     component['close']();
     expect(api.close).toHaveBeenCalledOnceWith('school', 'c1');
     expect(changed.at(-1)?.closed).toBeTrue();
+  });
+
+  it('renvoie le même texte avec le même identifiant, puis en change', async () => {
+    const { component } = await create();
+    const sent = () => api.reply.calls.allArgs().map((args: unknown[]) => args[3]);
+    api.reply.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    component['draft'] = 'Merci'; component['send'](); component['send']();
+    component['draft'] = 'Merci beaucoup'; component['send']();
+    api.reply.and.returnValue(of(messageFixture('m3', { mine: true })));
+    component['send']();
+    component['draft'] = 'Merci beaucoup'; component['send']();
+    const [first, retry, changed, changedRetry, after] = sent();
+    expect(retry).toBe(first);
+    expect(changed).not.toBe(first);
+    expect(changedRetry).toBe(changed);
+    expect(after).not.toBe(changed);
+  });
+
+  it('n’affiche pas deux fois un message déjà enregistré par le premier envoi', async () => {
+    const { component } = await create();
+    api.reply.and.returnValue(of(messageFixture('m1', { mine: true })));
+    component['draft'] = 'Bonjour'; component['send']();
+    expect(component['ordered']().filter(message => message.id === 'm1').length).toBe(1);
+    expect(component['draft']).toBe('');
+  });
+
+  it('ne prend pas un identifiant réutilisé pour une conversation close', async () => {
+    const { fixture, component, root } = await create();
+    api.reply.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'CLIENT_MESSAGE_ID_REUSED' } })));
+    component['draft'] = 'Bonjour'; component['send'](); component['send'](); await fixture.whenStable();
+    expect(root.querySelector('textarea')).not.toBeNull();
+    expect(component['error']()).toContain('Actualisez la conversation');
+    expect(api.reply.calls.argsFor(1)[3]).not.toBe(api.reply.calls.argsFor(0)[3]);
   });
 });

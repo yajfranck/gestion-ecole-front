@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { EnrollmentDraft } from '../../../models/enrollment/enrollment-draft.model';
 import { ENROLLMENT_DRAFT_OWNER, ENROLLMENT_DRAFT_STORAGE, EnrollmentDraftService } from '../../../service/enrollment-draft-service/enrollment-draft.service';
+import { ToastService } from '../../../service/toast-service/toast.service';
 import { PendingChangesService } from '../../../shared/pending-changes.service';
 import { providePermissionFixture } from '../../../testing/permission-fixture';
 import { EnrollmentJourneyComponent } from './enrollment-journey.component';
@@ -64,6 +65,22 @@ describe('EnrollmentJourneyComponent', () => {
     fixture.destroy();
     const resumed = setup(draft); await resumed.whenStable();
     expect((resumed.nativeElement.querySelector('input[name="studentFirstName"]') as HTMLInputElement).value).toBe('Ada');
+  });
+
+  it('prévient que les informations de santé seront à ressaisir, sans les écrire', async () => {
+    const fixture = setup(); await fixture.whenStable();
+    const fill = (selector: string, value: string) => { const field = fixture.nativeElement.querySelector(selector); field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); };
+    fill('input[name="studentFirstName"]', 'Ada'); fill('textarea[name="studentHealthNotes"]', 'Asthme');
+    await fixture.whenStable();
+    expect(TestBed.inject(PendingChangesService).dirty()).toBeTrue();
+    expect([...values.values()].join()).not.toContain('Asthme');
+    fixture.componentInstance.saveAndClose();
+    expect(TestBed.inject(PendingChangesService).dirty()).toBeFalse();
+    expect(TestBed.inject(ToastService).notifications().at(-1)?.message).toContain('sauf les informations de santé');
+    fixture.destroy();
+    const resumed = setup(TestBed.inject(EnrollmentDraftService).list('school', 'year')[0]); await resumed.whenStable();
+    expect(resumed.nativeElement.textContent).toContain('Ressaisissez-les avant de continuer');
+    expect(resumed.nativeElement.querySelector('textarea[name="studentHealthNotes"]').value).toBe('');
   });
 
   it('laisse inscrire sans tuteur l’élève dont le parent sera invité après paiement', async () => {

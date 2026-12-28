@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AdmissionService } from '../../../service/admission-service/admission.service';
+import { retryDelay } from '../../../shared/retry-delay';
 import { AppLogoComponent } from '../../../shared/app-logo/app-logo.component';
 
 /** De 8 à 15 chiffres, indicatif et séparateurs courants acceptés : même règle que le serveur. */
@@ -40,9 +41,9 @@ export class RegisterComponent {
   }
 
   private message(error: unknown): string {
+    if (error instanceof HttpErrorResponse && error.status === 429) return `Trop de comptes sont en cours de création. Réessayez dans ${retryDelay(error)}.`;
     const status = error instanceof HttpErrorResponse ? error.status : -1;
     if (status === 400) return 'Vérifiez votre nom, votre adresse e-mail et votre téléphone.';
-    if (status === 429) return 'Trop de comptes sont en cours de création. Réessayez dans une heure.';
     if (status === 503) return 'L’e-mail n’a pas pu être envoyé. Réessayez dans un instant.';
     return 'La création du compte n’a pas abouti. Réessayez.';
   }

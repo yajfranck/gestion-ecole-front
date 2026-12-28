@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { ConversationService } from '../../../service/conversation-service/conversation.service';
 import { conversationFixture } from '../../../testing/communication-fixture';
 import { GuardianConversationFormComponent } from './guardian-conversation-form.component';
@@ -25,7 +25,7 @@ describe('GuardianConversationFormComponent', () => {
     component['save']();
     expect(component['error']()).toContain('Choisissez l’enfant');
     component['childId'].set('leo'); component['save']();
-    expect(api.createAsGuardian).toHaveBeenCalledOnceWith({ establishmentId: 'other', studentId: 'leo', subject: 'Cantine', body: 'Bonjour' });
+    expect(api.createAsGuardian).toHaveBeenCalledOnceWith({ establishmentId: 'other', studentId: 'leo', subject: 'Cantine', body: 'Bonjour', clientMessageId: jasmine.any(String) });
   });
 
   it('retient l’enfant unique et exige un message', async () => {
@@ -33,5 +33,15 @@ describe('GuardianConversationFormComponent', () => {
     expect(component['childId']()).toBe('ada');
     component['body'] = '  '; component['save']();
     expect(api.createAsGuardian).not.toHaveBeenCalled();
+  });
+
+  it('réutilise l’identifiant pour un renvoi identique seulement', async () => {
+    const component = await create([child('ada', 'school')]);
+    api.createAsGuardian.and.returnValue(throwError(() => new Error('réseau')));
+    component['save'](); component['save']();
+    component['body'] = 'Autre'; component['save']();
+    const [first, retry, changed] = api.createAsGuardian.calls.allArgs().map((args: { clientMessageId: string }[]) => args[0].clientMessageId);
+    expect(retry).toBe(first);
+    expect(changed).not.toBe(first);
   });
 });

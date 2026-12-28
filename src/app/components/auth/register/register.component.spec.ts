@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -33,9 +33,9 @@ describe('RegisterComponent', () => {
   });
 
   it('garde le formulaire quand le service limite les créations', async () => {
-    api.register.and.returnValue(throwError(() => new HttpErrorResponse({ status: 429 })));
+    api.register.and.returnValue(throwError(() => new HttpErrorResponse({ status: 429, headers: new HttpHeaders({ 'Retry-After': '1800' }) })));
     const root = await submit();
-    expect(root.querySelector('[role="alert"]')?.textContent).toContain('Trop de comptes');
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('Réessayez dans 30 minutes');
     expect(root.querySelector('form')).toBeTruthy();
   });
 });

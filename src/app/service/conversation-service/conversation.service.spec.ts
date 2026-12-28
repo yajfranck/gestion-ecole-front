@@ -34,8 +34,8 @@ describe('ConversationService', () => {
   });
 
   it('répond, clôt et recherche des destinataires', () => {
-    service.reply({ establishmentId: 'school' }, 'c1', 'Bonjour').subscribe();
-    expect(http.expectOne(`${school}/c1/messages`).request.body).toEqual({ body: 'Bonjour' });
+    service.reply({ establishmentId: 'school' }, 'c1', 'Bonjour', 'id-1').subscribe();
+    expect(http.expectOne(`${school}/c1/messages`).request.body).toEqual({ body: 'Bonjour', clientMessageId: 'id-1' });
     service.close('school', 'c1').subscribe();
     http.expectOne(`${school}/c1/close`);
     service.recipients('school', 'ada').subscribe();

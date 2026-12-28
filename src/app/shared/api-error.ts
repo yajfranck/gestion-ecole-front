@@ -1,16 +1,23 @@
 import { paymentOrderError } from './payment-order-error';
 import { DEFERRAL_APPROVAL_MESSAGE, deferralApprovalNeeded, paymentRuleError } from './payment-rule-error';
+import { permissionNotHeld } from './permission-error';
 import { subscriptionError, subscriptionOperationError } from './subscription-error';
 import { HttpErrorResponse } from '@angular/common/http';
 import { LicenseBlockedError } from '../core/license.interceptor';
 
 export const STUDENT_REINTEGRATION_MESSAGE = 'Cet élève est transféré ou sorti. Dans Élèves, utilisez « Changer le statut » pour le réintégrer, puis inscrivez-le.';
 
+export function clientMessageIdReused(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 409 && error.error?.code === 'CLIENT_MESSAGE_ID_REUSED';
+}
+
 export function apiError(error: unknown, licenseBlocked = false): string {
-  const blocked = paymentOrderError(error) ?? paymentRuleError(error) ?? subscriptionError(error) ?? subscriptionOperationError(error); if (blocked) return blocked;
+  const blocked = paymentOrderError(error) ?? paymentRuleError(error) ?? permissionNotHeld(error) ?? subscriptionError(error) ?? subscriptionOperationError(error); if (blocked) return blocked;
   if (error instanceof LicenseBlockedError) return error.message;
   if (!(error instanceof HttpErrorResponse)) return 'Une erreur est survenue. Réessayez.';
   if (error.error?.code === 'PAYMENT_DESCRIPTION_REQUIRED') return 'Renseignez une description de 1 à 500 caractères pour le moyen de paiement Autre.';
+  if (error.error?.code === 'IDEMPOTENCY_KEY_REUSED') return 'Une opération différente a déjà été enregistrée avec cette saisie. Vérifiez l’historique, puis rouvrez le formulaire.';
+  if (error.error?.code === 'CLIENT_MESSAGE_ID_REUSED') return 'Ce message n’a pas pu être vérifié. Actualisez la conversation, puis renvoyez-le s’il n’y figure pas.';
   if (error.error?.code === 'STUDENT_REINTEGRATION_REQUIRED') return STUDENT_REINTEGRATION_MESSAGE;
   if (deferralApprovalNeeded(error)) return DEFERRAL_APPROVAL_MESSAGE;
   if (error.status === 403) return licenseBlocked

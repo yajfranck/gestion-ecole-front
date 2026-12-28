@@ -13,6 +13,7 @@ import { FileDownloadService } from '../../../service/file-download-service/file
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
 import { MoneyPipe } from '../../../shared/money/money.pipe';
+import { invitationNotSent } from '../../../shared/invitation-error';
 import { admissionError } from '../../../shared/admission-error';
 import { DocumentViewerComponent } from '../../../shared/document-viewer/document-viewer.component';
 
@@ -133,7 +134,11 @@ export class AdmissionReviewComponent implements OnInit {
         this.toast.success(success(detail));
         this.changed.emit();
       },
-      error: (error: unknown) => { this.setBusy(false); this.error.set(admissionError(error)); }
+      error: (error: unknown) => {
+        this.setBusy(false);
+        if (invitationNotSent(error)) { this.decision.set(null); this.load(); this.changed.emit(); this.toast.warning(admissionError(error)); }
+        else this.error.set(admissionError(error));
+      }
     });
   }
 

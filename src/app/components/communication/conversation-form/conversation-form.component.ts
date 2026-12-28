@@ -3,9 +3,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { catchError, debounceTime, map, of, Subject, switchMap, tap } from 'rxjs';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
-import { Conversation, ConversationKind, ConversationRecipients, EmployeeRecipient, GuardianRecipient } from '../../../models/communication/conversation.model';
+import { Conversation, CreateConversationRequest, ConversationKind, ConversationRecipients, EmployeeRecipient, GuardianRecipient } from '../../../models/communication/conversation.model';
 import { ConversationService } from '../../../service/conversation-service/conversation.service';
-import { apiError } from '../../../shared/api-error';
+import { PaymentOperation } from '../../../shared/payment-operation';
+import { apiError, clientMessageIdReused } from '../../../shared/api-error';
 
 const MIN_LENGTH = 2;
 
@@ -37,6 +38,7 @@ export class ConversationFormComponent {
   protected readonly error = signal<string | null>(null);
   protected subject = '';
   protected body = '';
+  private readonly operation = new PaymentOperation();
   private readonly searches = new Subject<string>();
 
   constructor() {
@@ -81,12 +83,13 @@ export class ConversationFormComponent {
     if (!subject || !body) { this.error.set('Renseignez un objet et un message.'); return; }
     this.setSaving(true);
     this.error.set(null);
-    this.api.create(this.establishmentId(), {
+    const request: CreateConversationRequest = {
       kind: this.kind(), subject, body,
       ...(toGuardian && guardian ? { studentId: guardian.studentId, guardianId: guardian.guardianId } : { employeeIds: this.employees().map(item => item.id) })
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: conversation => { this.setSaving(false); this.created.emit(conversation); },
-      error: (error: unknown) => { this.setSaving(false); this.error.set(apiError(error)); }
+    };
+    this.api.create(this.establishmentId(), { ...request, clientMessageId: this.operation.forRequest(request) }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: conversation => { this.operation.complete(); this.setSaving(false); this.created.emit(conversation); },
+      error: (error: unknown) => { this.setSaving(false); if (clientMessageIdReused(error)) this.operation.complete(); this.error.set(apiError(error)); }
     });
   }
 

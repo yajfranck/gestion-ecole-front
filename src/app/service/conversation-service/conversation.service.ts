@@ -30,8 +30,8 @@ export class ConversationService {
     return this.http.get<Page<ConversationMessage>>(`${this.base(scope)}/${id}/messages`, { params: { page, size } });
   }
 
-  reply(scope: ConversationScope, id: string, body: string) {
-    return this.http.post<ConversationMessage>(`${this.base(scope)}/${id}/messages`, { body });
+  reply(scope: ConversationScope, id: string, body: string, clientMessageId: string) {
+    return this.http.post<ConversationMessage>(`${this.base(scope)}/${id}/messages`, { body, clientMessageId });
   }
 
   markRead(scope: ConversationScope, id: string) {

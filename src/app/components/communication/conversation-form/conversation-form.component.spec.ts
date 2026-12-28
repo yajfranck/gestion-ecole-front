@@ -42,7 +42,7 @@ describe('ConversationFormComponent', () => {
     component['save']();
     expect(component['error']()).toContain('Choisissez un destinataire');
     component['chooseGuardian'](guardian); component['save']();
-    expect(api.create).toHaveBeenCalledOnceWith('school', { kind: 'SCHOOL_GUARDIAN', subject: 'Objet', body: 'Texte', studentId: 'ada', guardianId: 'g1' });
+    expect(api.create).toHaveBeenCalledOnceWith('school', { kind: 'SCHOOL_GUARDIAN', subject: 'Objet', body: 'Texte', studentId: 'ada', guardianId: 'g1', clientMessageId: jasmine.any(String) });
   });
 
   it('écrit à des collègues sans doublon ni donnée de tuteur', () => {
@@ -50,7 +50,7 @@ describe('ConversationFormComponent', () => {
     component['chooseGuardian'](guardian);
     component['selectKind']('INTERNAL');
     component['addEmployee'](employee); component['addEmployee'](employee); component['save']();
-    expect(api.create).toHaveBeenCalledOnceWith('school', { kind: 'INTERNAL', subject: 'Objet', body: 'Texte', employeeIds: ['e1'] });
+    expect(api.create).toHaveBeenCalledOnceWith('school', { kind: 'INTERNAL', subject: 'Objet', body: 'Texte', employeeIds: ['e1'], clientMessageId: jasmine.any(String) });
   });
 
   it('affiche le refus de lecture seule et garde la saisie', () => {
@@ -65,5 +65,15 @@ describe('ConversationFormComponent', () => {
     const { component } = create([]);
     component['chooseGuardian'](guardian); component['save']();
     expect(api.create).not.toHaveBeenCalled();
+  });
+
+  it('réutilise l’identifiant pour un renvoi identique seulement', () => {
+    const { component } = create();
+    api.create.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    component['chooseGuardian'](guardian); component['save'](); component['save']();
+    component['subject'] = 'Autre'; component['save']();
+    const [first, retry, changed] = api.create.calls.allArgs().map((args: [string, { clientMessageId: string }]) => args[1].clientMessageId);
+    expect(retry).toBe(first);
+    expect(changed).not.toBe(first);
   });
 });

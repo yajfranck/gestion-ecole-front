@@ -78,7 +78,7 @@
       [returnFocusTo]="invitationTrigger"
       (dismiss)="closeInvitation()"
     >
-      <app-employee-form
+      <app-employee-form (invitationFailed)="onInvitationFailed()"
         [establishmentId]="establishmentId()"
         [positions]="activePositions()"
         [isLoadingPositions]="isLoadingPositions()"
@@ -97,7 +97,7 @@
       [returnFocusTo]="editTrigger"
       (dismiss)="closeEmployeeEdit()"
     >
-      <app-employee-form
+      <app-employee-form (invitationFailed)="onInvitationFailed()"
         [establishmentId]="establishmentId()"
         [employee]="employee"
         [positions]="positions()"

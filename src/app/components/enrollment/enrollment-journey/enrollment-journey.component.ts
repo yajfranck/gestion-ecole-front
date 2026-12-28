@@ -56,6 +56,8 @@ export class EnrollmentJourneyComponent implements OnDestroy {
   protected readonly awaitedParent = signal<string | null>(null);
   protected readonly identityPending = signal(false);
   protected readonly storageError = signal<string | null>(null);
+  /** Brouillon repris sans les informations de santé saisies : elles ne sont jamais gardées sur l'appareil. */
+  protected readonly healthNotesOmitted = signal(false);
   protected readonly identityInitial = signal<EnrollmentIdentity | null>(null);
   protected readonly guardiansInitial = signal<LinkGuardianRequest[]>([]);
   protected readonly selectionInitial = signal<EnrollmentDraft['selection'] | null>(null);
@@ -91,6 +93,7 @@ export class EnrollmentJourneyComponent implements OnDestroy {
           this.currentDraft.selection.classroomId = this.initialClassroomId();
         }
         this.restoreStep = this.currentDraft.step;
+        this.healthNotesOmitted.set(this.currentDraft.healthNotesOmitted === true && this.currentDraft.identity.healthNotes == null);
         this.identityInitial.set(this.currentDraft.identity);
         this.guardiansInitial.set(this.currentDraft.guardians?.length ? this.currentDraft.guardians : [this.currentDraft.guardian]);
         this.guardianPending.set(this.guardiansInitial().some(guardian => !!(guardian.firstName.trim() || guardian.lastName.trim() || guardian.email.trim())));
@@ -143,10 +146,12 @@ export class EnrollmentJourneyComponent implements OnDestroy {
     this.unavailable.set(false);
     if (this.currentDraft) {
       this.currentDraft.studentId = student.id;
+      delete this.currentDraft.healthNotesOmitted;
       this.currentDraft.identity = { firstName: student.firstName, lastName: student.lastName };
     }
     this.identityInitial.set({ firstName: student.firstName, lastName: student.lastName });
     this.identityPending.set(false);
+    this.healthNotesOmitted.set(false);
     this.guardianReady.set(false);
     this.step.set(2);
     this.persist();
@@ -268,13 +273,17 @@ export class EnrollmentJourneyComponent implements OnDestroy {
     if (!this.hasContent()) { this.pending.dirty.set(false); return true; }
     const saved = this.drafts.save(this.currentDraft);
     this.storageError.set(saved ? null : 'La sauvegarde sur cet appareil est indisponible. Gardez cette fenêtre ouverte pour ne pas perdre la saisie en cours. Les étapes déjà validées restent enregistrées.');
-    this.pending.dirty.set(!saved);
+    // Les informations de santé restent en mémoire : quitter la page sans prévenir les perdrait.
+    this.pending.dirty.set(!saved || this.hasUnsavedHealth());
     return saved;
   }
 
+  private hasUnsavedHealth(): boolean { return !this.completed && this.currentDraft?.identity.healthNotes != null; }
+
   saveAndClose(): void {
     if (this.saving() || !this.persist()) return;
-    if (this.hasContent()) this.toast.info('Parcours enregistré. Vous pourrez le reprendre depuis la page Inscriptions.');
+    if (this.hasContent() && this.hasUnsavedHealth()) this.toast.warning('Parcours enregistré, sauf les informations de santé : vous devrez les ressaisir à la reprise.');
+    else if (this.hasContent()) this.toast.info('Parcours enregistré. Vous pourrez le reprendre depuis la page Inscriptions.');
     this.pending.dirty.set(false);
     this.closed.emit();
   }
@@ -290,7 +299,7 @@ export class EnrollmentJourneyComponent implements OnDestroy {
 
   @HostListener('window:beforeunload', ['$event'])
   beforeUnload(event: BeforeUnloadEvent): void {
-    if (this.saving() || !this.persist()) { event.preventDefault(); event.returnValue = ''; }
+    if (this.saving() || !this.persist() || this.hasUnsavedHealth()) { event.preventDefault(); event.returnValue = ''; }
   }
 
   ngOnDestroy(): void { this.pending.dirty.set(false); this.pending.saving.set(false); }

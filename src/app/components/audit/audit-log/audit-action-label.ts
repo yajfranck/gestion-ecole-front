@@ -6,6 +6,8 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   LOGOUT: 'Déconnexion',
   ACCEPT_INVITATION: 'Activation d’un compte',
   USER_CHANGE_PASSWORD: 'Changement de mot de passe',
+  REQUEST_PASSWORD_RESET: 'Mot de passe oublié demandé',
+  CONFIRM_PASSWORD_RESET: 'Mot de passe réinitialisé',
   ESTABLISHMENT_ONBOARD: 'Création d’un établissement',
   ESTABLISHMENT_UPDATE: 'Modification de l’établissement',
   REGISTER_PARENT: 'Demande de création d’un compte parent',
@@ -122,7 +124,7 @@ export function auditActionLabel(action: string): string {
 }
 
 /** Opérations sans établissement : elles ne figurent que dans le journal de la plateforme. */
-const PLATFORM_ONLY = new Set(['LOGIN_SUCCEEDED', 'LOGIN_FAILED', 'LOGIN_BLOCKED', 'LOGOUT', 'ACCEPT_INVITATION', 'USER_CHANGE_PASSWORD',
+const PLATFORM_ONLY = new Set(['LOGIN_SUCCEEDED', 'LOGIN_FAILED', 'LOGIN_BLOCKED', 'LOGOUT', 'ACCEPT_INVITATION', 'USER_CHANGE_PASSWORD', 'REQUEST_PASSWORD_RESET', 'CONFIRM_PASSWORD_RESET',
   'PLATFORM_ROLE_CREATE', 'PLATFORM_ROLE_UPDATE', 'LICENSE_OFFER_CREATE', 'ESTABLISHMENT_ONBOARD', 'ESTABLISHMENT_MODULE_UPDATE']);
 
 /** Choix du filtre, par ordre alphabétique du libellé. */

@@ -179,6 +179,8 @@ Inventaire des controllers actifs généré depuis les annotations. Les annotati
 | PUT | `/establishments/{establishmentId}/roles/{code}` | `hasAuthority('can_role_update')` | `com/galactique/gestionecole/security/infrastructure/api/controller/EstablishmentRoleController.java` |
 | GET | `/establishments/{establishmentId}/permissions` | `hasAuthority('can_permission_read')` | `com/galactique/gestionecole/security/infrastructure/api/controller/EstablishmentRoleController.java` |
 | PUT | `/user/me/password` | `hasAuthority('can_user_change_password')` | `com/galactique/gestionecole/security/infrastructure/api/controller/PasswordController.java` |
+| POST | `/password-resets` | `PUBLIC` | `com/galactique/gestionecole/security/infrastructure/api/controller/PasswordResetController.java` |
+| POST | `/password-resets/confirm` | `PUBLIC` | `com/galactique/gestionecole/security/infrastructure/api/controller/PasswordResetController.java` |
 | POST | `/role` | `hasAuthority('can_platform_role_create')` | `com/galactique/gestionecole/security/infrastructure/api/controller/RoleManagementController.java` |
 | PUT | `/role/{code}` | `hasAuthority('can_platform_role_update')` | `com/galactique/gestionecole/security/infrastructure/api/controller/RoleManagementController.java` |
 | GET | `/user` | `hasAuthority('can_user_read')` | `com/galactique/gestionecole/security/infrastructure/api/controller/SecurityDirectoryController.java` |

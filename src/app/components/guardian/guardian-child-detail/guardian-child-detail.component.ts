@@ -22,7 +22,7 @@ import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { SchoolModule } from '../../../models/school-module/school-module.model';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
 import { apiError } from '../../../shared/api-error';
-import { validDateRange } from '../../../shared/date-range';
+import { paymentPeriod, validDateRange } from '../../../shared/date-range';
 
 @Component({
   selector: 'app-guardian-child-detail',
@@ -51,6 +51,11 @@ export class GuardianChildDetailComponent {
   protected readonly summary = signal<GuardianChildSummary | null>(null);
   protected readonly fees = signal<GuardianTuitionFee[] | null>(null);
   protected readonly payments = signal<Page<GuardianPayment> | null>(null);
+  /** Historique complet, affiché tant qu'aucune période n'est choisie. */
+  private readonly allPayments = signal<GuardianPayment[] | null>(null);
+  private readonly allPaymentPages = paginate(() => this.allPayments() ?? []);
+  protected readonly paymentRows = computed(() => this.allPayments() ? this.allPaymentPages.rows() : this.payments()?.content ?? null);
+  protected readonly paymentPage = computed(() => this.allPayments() ? this.allPaymentPages.info() : this.payments());
   protected readonly attendance = signal<Page<GuardianAttendanceEntry> | null>(null);
   protected readonly feePages = paginate(() => this.fees() ?? []);
   protected readonly tab = signal<'summary' | 'fees' | 'attendance'>('summary');
@@ -63,6 +68,9 @@ export class GuardianChildDetailComponent {
   protected yearId = '';
   protected from = '';
   protected to = '';
+  /** Période des paiements ; vide, tout l'historique du frais est affiché, préinscription comprise. */
+  protected paymentFrom = '';
+  protected paymentTo = '';
   /** Période du tableau affiché : la pagination la garde même si les champs changent. */
   private range = { from: '', to: '' };
   private requestVersion = 0;
@@ -83,6 +91,9 @@ export class GuardianChildDetailComponent {
       this.summary.set(null);
       this.fees.set(null);
       this.payments.set(null);
+      this.allPayments.set(null);
+      this.paymentFrom = '';
+      this.paymentTo = '';
       this.attendance.set(null);
       this.selectedFee.set(null);
       this.tab.set('summary');
@@ -172,11 +183,23 @@ export class GuardianChildDetailComponent {
 
   protected loadPayments(fee = this.selectedFee(), page = 0): void {
     const summary = this.requestContext();
-    if (!summary || !fee || !this.checkDates(page)) return;
+    if (!summary || !fee) return;
+    if (page && this.allPayments()) { this.allPaymentPages.go(page); return; }
+    const all = !page && !this.paymentFrom && !this.paymentTo;
+    if (!all && !this.checkDates(page, this.paymentFrom, this.paymentTo)) return;
+    this.detailError.set(null);
     this.selectedFee.set(fee);
-    if (!page) this.payments.set(null);
+    if (!page) { this.payments.set(null); this.allPayments.set(null); }
     this.detailLoading.set(true);
     const version = ++this.requestVersion;
+    const year = this.years().find(item => item.id === summary.academicYearId);
+    if (all && year) {
+      this.api.allPayments(summary.establishmentId, summary.studentId, summary.academicYearId, fee.chargeId, paymentPeriod(year)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (payments) => { if (version !== this.requestVersion) return; this.allPaymentPages.go(0); this.allPayments.set(payments); this.detailLoading.set(false); },
+        error: (error) => this.fail(error, version)
+      });
+      return;
+    }
     this.api.payments(summary.establishmentId, summary.studentId, summary.academicYearId, fee.chargeId, this.range, page).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (payments) => { if (version !== this.requestVersion) return; this.payments.set(payments); this.detailLoading.set(false); },
       error: (error) => this.fail(error, version)
@@ -185,7 +208,7 @@ export class GuardianChildDetailComponent {
 
   protected loadAttendance(page = 0): void {
     const summary = this.requestContext();
-    if (!summary || !this.checkDates(page)) return;
+    if (!summary || !this.checkDates(page, this.from, this.to)) return;
     if (!page) this.attendance.set(null);
     this.detailLoading.set(true);
     const version = ++this.requestVersion;
@@ -196,10 +219,10 @@ export class GuardianChildDetailComponent {
   }
 
   /** Valide la période saisie ; une autre page garde celle du tableau. */
-  private checkDates(page: number): boolean {
+  private checkDates(page: number, from: string, to: string): boolean {
     this.detailError.set(null);
     if (page) return true;
-    if (validDateRange(this.from, this.to)) { this.range = { from: this.from, to: this.to }; return true; }
+    if (validDateRange(from, to)) { this.range = { from, to }; return true; }
     this.detailError.set('Choisissez une période ordonnée de 366 jours maximum.');
     return false;
   }

@@ -76,6 +76,19 @@ describe('StudentGuardiansComponent', () => {
     expect(fixture.componentInstance.snapshot().email).toBe('grace@example.org');
     submit(); http.expectOne(`${url}/guardians`).flush({ guardian, accessStatus: 'ACCESS_ALREADY_ACTIVE' }); fixture.detectChanges(); http.expectNone(request => request.method === 'GET');
   });
+  it('garde un tuteur enregistré dont l’e-mail n’est pas parti et relit la liste', async () => {
+    const warning = spyOn(TestBed.inject(ToastService), 'warning');
+    const continued = jasmine.createSpy('continued'); fixture.componentInstance.continued.subscribe(continued);
+    await fill(); submit();
+    http.expectOne(`${url}/guardians`).flush({ code: 'INVITATION_NOT_SENT' }, { status: 503, statusText: 'Unavailable' });
+    http.expectOne(request => request.method === 'GET' && request.url === `${url}/guardians`).flush([{ ...guardian, accountActive: false }]);
+    fixture.detectChanges(); await fixture.whenStable();
+    expect(warning.calls.mostRecent().args[0]).toContain('Tuteur enregistré, mais l’e-mail');
+    expect(continued).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.snapshots()).toEqual([]);
+    expect(element.querySelector('[role="alert"]')).toBeNull();
+    http.expectNone(request => request.method === 'POST');
+  });
   it('conserve les réussites partielles et ne renvoie que les lignes restantes après une erreur', async () => {
     await fill(); [...element.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === 'Ajouter un tuteur')!.click(); fixture.detectChanges(); await fixture.whenStable();
     await fill('Marie', 'Diallo', 'marie@example.org');

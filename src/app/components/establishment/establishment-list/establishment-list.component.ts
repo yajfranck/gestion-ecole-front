@@ -20,6 +20,7 @@ import { WorkspaceContextService } from '../../../shared/workspace-context.servi
 import { DialogComponent } from '../../../shared/dialog/dialog.component';
 import { EstablishmentFormComponent } from '../establishment-form/establishment-form.component';
 import { LicenseAccessService } from '../../../core/license-access.service';
+import { invitationNotSent } from '../../../shared/invitation-error';
 import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
@@ -170,8 +171,15 @@ export class EstablishmentsComponent implements OnInit {
         this.startLicenseRegistration(establishment, this.creationTrigger);
       },
       error: (error: unknown) => {
-        this.createError.set(this.getCreateErrorMessage(error));
         this.isCreating.set(false);
+        if (invitationNotSent(error)) {
+          // L'école et la fiche de son administrateur existent : la recréer serait refusé.
+          this.creationOpen.set(false);
+          this.toast.warning('Établissement créé, invitation non envoyée. Renvoyez-la depuis le personnel de l’école.');
+          this.loadEstablishments();
+          return;
+        }
+        this.createError.set(this.getCreateErrorMessage(error));
       }
     });
   }

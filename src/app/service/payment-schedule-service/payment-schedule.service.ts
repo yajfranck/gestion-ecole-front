@@ -38,7 +38,11 @@ export class PaymentScheduleService {
   }
   settings(school: string): Observable<ReminderSettings> { return this.http.get<{ settings: ReminderSettings }>(`${this.school(school)}/payment-reminder-settings`).pipe(map(result => result.settings)); }
   saveSettings(school: string, settings: ReminderSettings): Observable<ReminderSettings> { return this.http.put<{ settings: ReminderSettings }>(`${this.school(school)}/payment-reminder-settings`, settings).pipe(map(result => result.settings)); }
-  guardianNotifications(): Observable<PaymentNotification[]> { return this.http.get<{ notifications: PaymentNotification[] }>(`${environment.apiUrl}/guardian/payment-notifications`).pipe(map(result => result.notifications)); }
+  /** Sans total : une page incomplète est la dernière. Le tableau est accepté seul ou sous `notifications`. */
+  guardianNotifications(page: number, size: number): Observable<PaymentNotification[]> {
+    return this.http.get<PaymentNotification[] | { notifications: PaymentNotification[] }>(`${environment.apiUrl}/guardian/payment-notifications`, { params: { page, size } })
+      .pipe(map(result => Array.isArray(result) ? result : result.notifications));
+  }
   notifications(school: string): Observable<PaymentNotification[]> { return this.http.get<{ notifications: PaymentNotification[] }>(`${this.school(school)}/payment-notifications`).pipe(map(result => result.notifications)); }
   refundCredit(school: string, student: string, currency: string, amount: number, reason: string, key: string): Observable<FinancialCredit> {
     return this.http.post<{ credit: FinancialCredit }>(`${this.school(school)}/students/${encodeURIComponent(student)}/credit-refunds`, { currency, amount, reason }, this.key(key)).pipe(map(result => result.credit));

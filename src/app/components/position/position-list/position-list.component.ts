@@ -17,6 +17,7 @@ import { EmployeePosition } from '../../../models/position/position.model';
 import { PositionService } from '../../../service/position-service/position.service';
 import { RoleService } from '../../../service/role-service/role.service';
 import { PositionFormComponent } from '../position-form/position-form.component';
+import { permissionNotHeld } from '../../../shared/permission-error';
 import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
@@ -205,7 +206,7 @@ export class PositionsComponent implements OnInit {
     const subscription = subscriptionError(error);
     if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
-      if (error.status === 403) return 'Votre compte ne dispose pas de l’autorisation nécessaire.';
+      if (error.status === 403) return permissionNotHeld(error) ?? 'Votre compte ne dispose pas de l’autorisation nécessaire.';
       if (error.status === 404) return 'Le poste est introuvable ou inaccessible.';
       if (error.status === 409) return 'Le nom existe déjà ou des employés sont encore rattachés au poste.';
       if (error.status === 0) return 'Le serveur est inaccessible. Vérifiez la connexion puis réessayez.';

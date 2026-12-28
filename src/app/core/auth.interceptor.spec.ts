@@ -128,4 +128,55 @@ describe('authInterceptor', () => {
     userRetry.flush([]);
     roleRetry.flush([]);
   });
+
+  const unauthorized = { status: 401, statusText: 'Unauthorized' };
+  const otherAccount: AuthTokens = { ...initialTokens, accessToken: 'access-b', refreshToken: 'refresh-b' };
+  function switchAccount(): void {
+    authService.logout();
+    httpTesting.expectOne(`${environment.apiUrl}/logout`).flush(null);
+    authService.login({ login: 'autre', password: 'secret' }).subscribe();
+    httpTesting.expectOne(`${environment.apiUrl}/login`).flush(otherAccount);
+  }
+
+  it('ne rejoue jamais une requête avec la session du compte suivant', () => {
+    authenticate();
+    const failed = jasmine.createSpy('failed');
+    http.post(`${environment.apiUrl}/user`, {}).subscribe({ error: failed });
+    const pending = httpTesting.expectOne(`${environment.apiUrl}/user`);
+    switchAccount();
+    pending.flush(null, unauthorized);
+    httpTesting.expectNone(`${environment.apiUrl}/user`);
+    httpTesting.expectNone(`${environment.apiUrl}/refresh`);
+    expect(failed).toHaveBeenCalledTimes(1);
+    expect(authService.session()).toEqual(otherAccount);
+  });
+
+  for (const succeeds of [true, false]) {
+    it(`ne rejoue rien si le compte change pendant le renouvellement (${succeeds ? 'accepté' : 'refusé'})`, () => {
+      authenticate();
+      const failed = jasmine.createSpy('failed');
+      http.get(`${environment.apiUrl}/user`).subscribe({ error: failed });
+      httpTesting.expectOne(`${environment.apiUrl}/user`).flush(null, unauthorized);
+      const refresh = httpTesting.expectOne(`${environment.apiUrl}/refresh`);
+      switchAccount();
+      if (succeeds) refresh.flush(renewedTokens); else refresh.flush(null, unauthorized);
+      httpTesting.expectNone(`${environment.apiUrl}/user`);
+      expect(failed).toHaveBeenCalledTimes(1);
+      expect(authService.session()).toEqual(otherAccount);
+    });
+  }
+
+  it('n’ajoute pas de jeton aux routes de réinitialisation du mot de passe', () => {
+    authenticate();
+    authService.requestPasswordReset('a@example.test').subscribe();
+    authService.confirmPasswordReset({ token: 't', password: 'p' }).subscribe({ error: () => undefined });
+    const request = httpTesting.expectOne(`${environment.apiUrl}/password-resets`);
+    const confirm = httpTesting.expectOne(`${environment.apiUrl}/password-resets/confirm`);
+    expect(request.request.body).toEqual({ email: 'a@example.test' });
+    expect(request.request.headers.has('Authorization')).toBeFalse();
+    expect(confirm.request.headers.has('Authorization')).toBeFalse();
+    request.flush(null, { status: 202, statusText: 'Accepted' });
+    confirm.flush(null, unauthorized);
+    httpTesting.expectNone(`${environment.apiUrl}/refresh`);
+  });
 });
