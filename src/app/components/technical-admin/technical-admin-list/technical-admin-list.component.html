@@ -1,0 +1,47 @@
+<section class="page">
+  <header class="page-header">
+    <div><h1 class="page-heading">Administrateurs techniques</h1><p class="page-subtitle">Ils ont les droits du super administrateur sur toute la plateforme, sauf inviter, désactiver ou réactiver un administrateur technique.</p></div>
+    @if (canCreate()) { <button class="btn btn-primary" type="button" aria-haspopup="dialog" (click)="creating.set(true)"><svg lucidePlus [size]="16" aria-hidden="true"></svg>Inviter un administrateur</button> }
+  </header>
+  <section class="section" [attr.aria-busy]="loading()">
+    @if (error()) { <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="load()">Réessayer</button></div> }
+    @if (loading() && !admins()) { <p class="state-loading" role="status">Chargement des administrateurs…</p> }
+    @if (admins(); as all) {
+      @if (all.length) {
+        <div class="table-wrap"><table class="w-full min-w-2xl text-left text-sm">
+          <caption class="sr-only">Administrateurs techniques de la plateforme</caption>
+          <thead><tr><th>Nom</th><th>Adresse e-mail</th><th>État</th>@if (canCreate() || canUpdate()) { <th class="text-right">Actions</th> }</tr></thead>
+          <tbody class="divide-y divide-line-soft">
+            @for (admin of pages.rows(); track admin.id) {
+              <tr>
+                <td class="max-w-xs break-words font-medium">{{ admin.lastName }} {{ admin.firstName }}</td>
+                <td class="max-w-xs break-all">{{ admin.email }}</td>
+                <td>
+                  @if (admin.status === 'ACTIVE') { <span class="status-badge status-success">Actif</span> }
+                  @else if (admin.status === 'DISABLED') { <span class="status-badge status-neutral">Désactivé</span> }
+                  @else if (invitationInvalid(admin)) { <span class="status-badge status-warning">Invitation à renvoyer</span> }
+                  @else { <span class="status-badge status-neutral">Invitation envoyée</span><span class="mt-1 block text-xs text-ink-4">Valable jusqu’au {{ admin.invitationExpiresAt | date: 'dd/MM/yyyy HH:mm' }}</span> }
+                </td>
+                @if (canCreate() || canUpdate()) {
+                  <td class="cell-actions text-right"><app-table-actions [label]="'Actions de ' + name(admin)">
+                    @if (canCreate() && admin.status === 'INVITED') { <button type="button" [disabled]="!!pendingId()" (click)="resend(admin)" appTableAction="mail">Renvoyer l’invitation</button> }
+                    @if (canUpdate()) {
+                      @if (admin.status === 'DISABLED') { <button type="button" [disabled]="!!pendingId()" (click)="reactivate(admin)" appTableAction="resume">Réactiver</button> }
+                      @else { <button type="button" [disabled]="!!pendingId()" (click)="deactivate(admin)" appTableAction="power" actionDanger>Désactiver</button> }
+                    }
+                  </app-table-actions></td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table></div>
+        <app-pagination [page]="pages.info()" noun="administrateurs" [disabled]="loading()" (pageChange)="pages.go($event)" />
+      } @else { <p class="state-empty">Aucun administrateur technique.</p> }
+    }
+  </section>
+</section>
+@if (creating()) {
+  <app-dialog title="Inviter un administrateur technique" [busy]="busy()" (dismiss)="creating.set(false)">
+    <app-technical-admin-form (busyChange)="busy.set($event)" (saved)="onSaved($event)" (cancelled)="creating.set(false)" />
+  </app-dialog>
+}

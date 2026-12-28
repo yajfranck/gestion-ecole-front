@@ -96,4 +96,22 @@ describe('RoleFormComponent', () => {
 
     http.verify();
   });
+
+  it('verrouille les permissions réservées au super administrateur', () => {
+    const fixture = TestBed.createComponent(RoleFormComponent);
+    const http = TestBed.inject(HttpTestingController);
+    const reserved = { code: 'can_technical_admin_create', description: 'Invite' };
+    fixture.componentRef.setInput('establishmentId', '');
+    fixture.componentRef.setInput('global', true);
+    fixture.componentRef.setInput('role', { establishmentId: null, code: 'ADMIN', name: 'Admin', description: null, enabled: true, editable: true, permissions: [reserved] });
+    const component = fixture.componentInstance;
+    component['loadPermissions']();
+    http.expectOne((request) => request.url.endsWith('/permission')).flush([reserved, { code: 'can_student_read', description: 'Lire' }]);
+    component['selectedPermissionCodes'].set([reserved.code, 'can_student_read']);
+    component['toggleDisplayedPermissions']({ target: { checked: false } } as unknown as Event);
+    expect(component['selectedPermissionCodes']()).toEqual([reserved.code]);
+    component['selectedPermissionCodes'].set([]);
+    component['toggleDisplayedPermissions']({ target: { checked: true } } as unknown as Event);
+    expect(component['selectedPermissionCodes']()).toEqual(['can_student_read']);
+  });
 });

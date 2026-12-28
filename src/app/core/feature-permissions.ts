@@ -40,6 +40,7 @@ export const FEATURE_PERMISSIONS = {
   subscription: 'can_subscription_read',
   platformSubscriptions: 'can_subscription_read_all',
   platformModules: 'can_establishment_module_read',
+  platformTechnicalAdmins: 'can_technical_admin_read',
   password: 'can_user_change_password'
 } as const satisfies Record<string, PermissionRequirement>;
 

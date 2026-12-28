@@ -14,6 +14,7 @@ import { LucidePlus } from '@lucide/angular';
 import { EstablishmentRole } from '../../../models/role/role.model';
 import { RoleService } from '../../../service/role-service/role.service';
 import { describePermission } from '../../permission/permission-list/permission-description';
+import { TECHNICAL_ADMIN_ROLE } from '../platform-role';
 import { RoleFormComponent } from '../role-form/role-form.component';
 
 @Component({
@@ -63,7 +64,7 @@ export class RolesComponent implements OnInit {
     if (!this.hasPermission(this.global ? 'can_platform_role_read' : 'can_role_read')) { this.isLoading.set(false); return; }
     this.isLoading.set(true);
     this.errorMessage.set(null);
-    (this.global ? this.service.getRoles().pipe(map((roles) => roles.map((role) => ({ ...role, establishmentId: null, editable: true })))) : this.service.getEstablishmentRoles(this.establishmentId())).subscribe({
+    (this.global ? this.service.getRoles().pipe(map((roles) => roles.map((role) => ({ ...role, establishmentId: null, editable: role.code !== TECHNICAL_ADMIN_ROLE })))) : this.service.getEstablishmentRoles(this.establishmentId())).subscribe({
       next: (roles) => { this.roles.set(roles); this.isLoading.set(false); },
       error: (error: unknown) => {
         this.errorMessage.set(error instanceof HttpErrorResponse && error.status === 403

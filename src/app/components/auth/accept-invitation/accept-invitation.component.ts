@@ -6,6 +6,7 @@ import { AuthService } from '../../../core/auth.service';
 import { EmployeeService } from '../../../service/employee-service/employee.service';
 import { AdmissionService } from '../../../service/admission-service/admission.service';
 import { GuardianService } from '../../../service/guardian-service/guardian.service';
+import { TechnicalAdminService } from '../../../service/technical-admin-service/technical-admin.service';
 import { PasswordFieldComponent } from '../../../shared/password-field/password-field.component';
 import { AppLogoComponent } from '../../../shared/app-logo/app-logo.component';
 
@@ -21,14 +22,16 @@ export class AcceptInvitationComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly guardianService = inject(GuardianService);
   private readonly employeeService = inject(EmployeeService);
+  private readonly technicalAdminService = inject(TechnicalAdminService);
   private readonly authService = inject(AuthService);
   private readonly admissionService = inject(AdmissionService);
   /** Compte créé par le parent lui-même, sans invitation d'école. */
   protected readonly isRegistration = this.route.snapshot.data?.['invitationType'] === 'registration';
   /** Même page pour un mot de passe oublié : lien à usage unique, puis nouveau mot de passe. */
   protected readonly isReset = this.route.snapshot.data?.['invitationType'] === 'password-reset';
+  private readonly isTechnicalAdmin = this.route.snapshot.data?.['invitationType'] === 'technical-admin';
   protected readonly linkRefused = signal(false);
-  protected readonly caption = this.isReset ? 'Mot de passe oublié' : this.isRegistration ? 'Compte parent' : this.route.snapshot.data?.['invitationType'] === 'guardian' ? 'Invitation parent ou tuteur' : 'Invitation au personnel';
+  protected readonly caption = this.isReset ? 'Mot de passe oublié' : this.isRegistration ? 'Compte parent' : this.route.snapshot.data?.['invitationType'] === 'guardian' ? 'Invitation parent ou tuteur' : this.isTechnicalAdmin ? 'Invitation administrateur technique' : 'Invitation au personnel';
 
   protected readonly isGuardian = this.route.snapshot.data?.['invitationType'] === 'guardian';
   protected readonly token = signal('');
@@ -69,7 +72,7 @@ export class AcceptInvitationComponent implements OnInit {
     this.errorMessage.set(null);
     this.isSubmitting.set(true);
     const request = { token: this.token(), password: this.password };
-    const call = this.isReset ? this.authService.confirmPasswordReset(request) : this.isRegistration ? this.admissionService.confirmRegistration(request) : this.isGuardian ? this.guardianService.acceptInvitation(request) : this.employeeService.acceptInvitation(request);
+    const call = this.isReset ? this.authService.confirmPasswordReset(request) : this.isRegistration ? this.admissionService.confirmRegistration(request) : this.isGuardian ? this.guardianService.acceptInvitation(request) : this.isTechnicalAdmin ? this.technicalAdminService.acceptInvitation(request) : this.employeeService.acceptInvitation(request);
     call.subscribe({
       next: () => {
         this.isSubmitting.set(false);

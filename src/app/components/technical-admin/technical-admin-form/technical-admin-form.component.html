@@ -1,0 +1,23 @@
+<form #adminForm="ngForm" class="form-grid" novalidate (ngSubmit)="save(adminForm)" [attr.aria-busy]="saving()">
+  <p class="form-field-wide text-sm leading-6 text-ink-2">Cette personne aura les mêmes droits que vous sur toute la plateforme, sauf la gestion des administrateurs techniques. Elle recevra par e-mail un lien valable 48 heures pour choisir son mot de passe.</p>
+  <label class="form-field">
+    <span class="form-label is-required">Nom</span>
+    <input #lastCtrl="ngModel" class="form-control" name="lastName" [(ngModel)]="lastName" maxlength="100" required pattern=".*\S.*" autocomplete="off" [attr.aria-invalid]="lastCtrl.invalid && (lastCtrl.touched || adminForm.submitted)">
+    @if (lastCtrl.invalid && (lastCtrl.touched || adminForm.submitted)) { <span class="form-field-error" role="alert">Saisissez le nom.</span> }
+  </label>
+  <label class="form-field">
+    <span class="form-label is-required">Prénoms</span>
+    <input #firstCtrl="ngModel" class="form-control" name="firstName" [(ngModel)]="firstName" maxlength="100" required pattern=".*\S.*" autocomplete="off" [attr.aria-invalid]="firstCtrl.invalid && (firstCtrl.touched || adminForm.submitted)">
+    @if (firstCtrl.invalid && (firstCtrl.touched || adminForm.submitted)) { <span class="form-field-error" role="alert">Saisissez les prénoms.</span> }
+  </label>
+  <label class="form-field form-field-wide">
+    <span class="form-label is-required">Adresse e-mail</span>
+    <input #emailCtrl="ngModel" class="form-control" name="email" type="email" [(ngModel)]="email" maxlength="100" required email autocomplete="off" [attr.aria-invalid]="emailCtrl.invalid && (emailCtrl.touched || adminForm.submitted)">
+    @if (emailCtrl.invalid && (emailCtrl.touched || adminForm.submitted)) { <span class="form-field-error" role="alert">Saisissez une adresse e-mail valide.</span> }
+  </label>
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+  <div class="form-actions">
+    <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
+    <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Envoi…' : 'Envoyer l’invitation' }}</button>
+  </div>
+</form>

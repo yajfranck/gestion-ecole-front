@@ -12,6 +12,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { of, switchMap } from 'rxjs';
+import { isReservedRole } from '../../role/platform-role';
 import { EstablishmentRole } from '../../../models/role/role.model';
 import { EmployeePosition } from '../../../models/position/position.model';
 import { PositionService } from '../../../service/position-service/position.service';
@@ -89,7 +90,7 @@ export class PositionsComponent implements OnInit {
   }
 
   protected assignableRoles(): EstablishmentRole[] {
-    return this.roles().filter((role) => role.enabled && role.code !== 'ADMIN' && role.code !== 'PARENT');
+    return this.roles().filter((role) => role.enabled && !isReservedRole(role.code));
   }
 
   protected load(): void {

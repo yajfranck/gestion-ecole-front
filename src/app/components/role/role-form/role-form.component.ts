@@ -9,6 +9,7 @@ import { PermissionService } from '../../../service/permission-service/permissio
 import { RoleService } from '../../../service/role-service/role.service';
 import { describePermission } from '../../permission/permission-list/permission-description';
 import { permissionNotHeld } from '../../../shared/permission-error';
+import { isSuperAdminPermission } from '../platform-role';
 import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
@@ -70,6 +71,8 @@ export class RoleFormComponent implements OnInit {
     });
   }
 
+  protected readonly locked = isSuperAdminPermission;
+
   protected togglePermission(code: string, event: Event): void {
     const checked = (event.target as HTMLInputElement).checked;
     this.selectedPermissionCodes.update((selected) => checked
@@ -79,7 +82,7 @@ export class RoleFormComponent implements OnInit {
 
   protected toggleDisplayedPermissions(event: Event): void {
     const checked = (event.target as HTMLInputElement).checked;
-    const displayedCodes = this.filteredPermissions().map((permission) => permission.code);
+    const displayedCodes = this.filteredPermissions().filter((permission) => !this.locked(permission.code)).map((permission) => permission.code);
     if (checked) {
       this.selectedPermissionCodes.update((selected) => [...new Set([...selected, ...displayedCodes])]);
       return;
@@ -91,13 +94,13 @@ export class RoleFormComponent implements OnInit {
 
   protected areDisplayedPermissionsSelected(): boolean {
     const selected = new Set(this.selectedPermissionCodes());
-    const displayed = this.filteredPermissions();
+    const displayed = this.filteredPermissions().filter((permission) => !this.locked(permission.code));
     return displayed.length > 0 && displayed.every((permission) => selected.has(permission.code));
   }
 
   protected areDisplayedPermissionsPartiallySelected(): boolean {
     const selected = new Set(this.selectedPermissionCodes());
-    const displayed = this.filteredPermissions();
+    const displayed = this.filteredPermissions().filter((permission) => !this.locked(permission.code));
     const selectedCount = displayed.filter((permission) => selected.has(permission.code)).length;
     return selectedCount > 0 && selectedCount < displayed.length;
   }

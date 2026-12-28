@@ -3,6 +3,7 @@ import { PermissionDirective } from '../../../shared/permission/permission.direc
 import { HttpErrorResponse } from '@angular/common/http';
 import { effect, Component, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { isReservedRole } from '../../role/platform-role';
 import { EstablishmentRole } from '../../../models/role/role.model';
 import { PositionService } from '../../../service/position-service/position.service';
 import { permissionNotHeld } from '../../../shared/permission-error';
@@ -34,7 +35,7 @@ export class PositionFormComponent {
   protected roleCodes: string[] = ['STAFF'];
 
   protected assignableRoles(): EstablishmentRole[] {
-    return this.roles().filter((role) => role.enabled && role.code !== 'ADMIN' && role.code !== 'PARENT');
+    return this.roles().filter((role) => role.enabled && !isReservedRole(role.code));
   }
 
   protected toggleRole(roleCode: string, event: Event): void {

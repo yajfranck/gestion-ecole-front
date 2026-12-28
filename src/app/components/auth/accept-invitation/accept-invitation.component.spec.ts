@@ -29,6 +29,22 @@ describe('AcceptInvitationComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('absent ou invalide');
   });
 
+  it('active un administrateur technique par sa propre route', () => {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: { fragment: 'token=admin-token', data: { invitationType: 'technical-admin' } } } });
+    spyOn(window.history, 'replaceState');
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const fixture = TestBed.createComponent(AcceptInvitationComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Invitation administrateur technique');
+    const component = fixture.componentInstance;
+    component['password'] = component['confirmPassword'] = 'mot-de-passe-long';
+    component['submit']();
+    const request = TestBed.inject(HttpTestingController).expectOne(`${environment.apiUrl}/admin/technical-admins/invitations/accept`);
+    expect(request.request.body).toEqual({ token: 'admin-token', password: 'mot-de-passe-long' });
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    expect(navigate).toHaveBeenCalledOnceWith(['/login'], { queryParams: { invitationAccepted: true } });
+  });
+
   describe('mot de passe oublié', () => {
     const url = `${environment.apiUrl}/password-resets/confirm`;
     function create(fragment: string | null = 'token=reset-token') {

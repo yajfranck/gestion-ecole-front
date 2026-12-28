@@ -25,6 +25,7 @@ describe('PositionFormComponent', () => {
       { establishmentId: null, code: 'STAFF', name: 'Personnel', description: null, enabled: true, editable: false, permissions: [] },
       { establishmentId: 'school-1', code: 'SCHOOL_LIBRARIAN', name: 'Bibliothécaire', description: null, enabled: true, editable: true, permissions: [] },
       { establishmentId: null, code: 'ADMIN', name: 'Administration plateforme', description: null, enabled: true, editable: false, permissions: [] },
+      { establishmentId: null, code: 'PLATFORM_TECHNICAL_ADMIN', name: 'Administrateur technique', description: null, enabled: true, editable: false, permissions: [] },
       { establishmentId: null, code: 'PARENT', name: 'Parent', description: null, enabled: true, editable: false, permissions: [] },
       { establishmentId: 'school-1', code: 'DISABLED_ROLE', name: 'Rôle désactivé', description: null, enabled: false, editable: true, permissions: [] }
     ]);
@@ -34,6 +35,7 @@ describe('PositionFormComponent', () => {
     expect(text).toContain('Personnel');
     expect(text).toContain('Bibliothécaire');
     expect(text).not.toContain('Administration plateforme');
+    expect(text).not.toContain('Administrateur technique');
     expect(text).not.toContain('Parent');
     expect(text).not.toContain('Rôle désactivé');
   });
