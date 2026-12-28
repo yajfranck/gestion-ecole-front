@@ -18,7 +18,7 @@ export const FEATURE_PERMISSIONS = {
   enroll: { all: ['can_enrollment_create', 'can_student_read', 'can_school_class_read'] },
   calendar: ['can_academic_period_read', 'can_academic_period_create', 'can_academic_year_update', 'can_academic_year_delete', 'can_school_year_rollover'],
   // Les inscriptions ont leur propre rubrique : sans droit financier, celle-ci n'afficherait aucun onglet.
-  finance: { any: ['can_payment_plan_read', 'can_tuition_outstanding_read',
+  finance: { any: ['can_payment_change_read', 'can_payment_plan_read', 'can_tuition_outstanding_read',
     'can_payment_schedule_read', 'can_tuition_read', 'can_tuition_fee_type_read', 'can_tuition_fee_type_create',
     { all: ['can_tuition_create', 'can_tuition_fee_type_read'] }] },
   attendance: { all: ['can_attendance_read', 'can_school_class_read'] },
@@ -91,6 +91,7 @@ export const FINANCE_VIEW_PERMISSIONS = {
   // Liste des créances, ou encaissement direct pour un compte de caisse qui ne consulte pas les soldes.
   collections: { any: ['can_tuition_outstanding_read', COLLECT_FEE_PERMISSION] },
   models: { all: ['can_payment_plan_read', 'can_tuition_fee_type_read'] },
+  changes: 'can_payment_change_read',
   installments: 'can_payment_schedule_read',
   fees: { any: ['can_tuition_read', { all: ['can_tuition_create', 'can_tuition_fee_type_read'] }] },
   history: { all: ['can_tuition_read', 'can_student_read'] },

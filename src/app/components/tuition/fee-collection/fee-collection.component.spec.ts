@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { Student } from '../../../models/student/student.model';
 import type { CollectionOption, FeeCollectionForm } from '../../../models/tuition/fee-collection.model';
+import { paymentChange } from '../../../testing/payment-change-fixture';
 import { providePermissionFixture } from '../../../testing/permission-fixture';
 import { FeeCollectionComponent } from './fee-collection.component';
 
@@ -116,6 +117,25 @@ describe('FeeCollectionComponent', () => {
     component['amount'].set(40); fixture.detectChanges();
     expect(root.querySelector('textarea[name="derogationReason"]')).toBeNull();
     component['submit']();
+    http.verify();
+  });
+
+  it('envoie une demande de dérogation, sans encaisser, pour une caisse non habilitée', () => {
+    const { fixture, component, open, root, http, load } = create([...CASHIER, 'can_payment_change_create']);
+    let collected = 0; component.collected.subscribe(() => collected++);
+    open(form({ options: [option({ partialPaymentPolicy: 'DEROGATION_REQUIRED' })] }));
+    component['amount'].set(40); fixture.detectChanges();
+    expect(root.textContent).toContain('Demander la dérogation');
+    component['submit']();
+    expect(component['error']()).toContain('motif');
+    component['derogationReason'].set('Accord oral'); component['submit']();
+    const call = http.expectOne(request => request.method === 'POST' && request.url.endsWith('/payment-changes/school-years/year/fee-collections'));
+    expect(call.request.body).toEqual(jasmine.objectContaining({ amount: 40, derogationReason: 'Accord oral', feeId: 'fee' }));
+    expect(call.request.headers.get('Idempotency-Key')).toBeTruthy();
+    call.flush(paymentChange({ kind: 'COLLECTION' }));
+    expect(collected).toBe(0);
+    expect(component['result']()).toBeNull();
+    load(form());
     http.verify();
   });
 

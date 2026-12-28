@@ -28,6 +28,7 @@
               <td class="px-4 py-3 text-right sm:pr-6">
                 <app-table-actions [label]="'Actions du modèle ' + plan.name">
                   <button *appPermission="'can_payment_plan_create'" type="button" appTableAction="edit" (click)="edit(plan)">Modifier</button>
+                  @if (canPropose()) { <button type="button" appTableAction="edit" (click)="edit(plan)">Proposer une modification</button> }
                   <button *appPermission="'can_payment_plan_create'" type="button" appTableAction="copy" (click)="duplicate(plan)">Dupliquer</button>
                   <button *appPermission="'can_payment_plan_delete'" type="button" appTableAction="power" actionDanger [disabled]="!!disablingId()" (click)="disable(plan)">Désactiver</button>
                 </app-table-actions>
@@ -42,7 +43,7 @@
 </section>
 
 @if (draft()) {
-  <app-form-modal [title]="editedPlanId() ? 'Modifier le modèle de paiement' : sourcePlan() ? 'Dupliquer le modèle de paiement' : 'Créer un modèle de paiement'" [open]="true" [showTrigger]="false" [busy]="saving()" [error]="error()" (closed)="close()"><ng-template>
+  <app-form-modal [title]="editedPlanId() ? (canPropose() ? 'Proposer une modification du modèle' : 'Modifier le modèle de paiement') : sourcePlan() ? 'Dupliquer le modèle de paiement' : 'Créer un modèle de paiement'" [open]="true" [showTrigger]="false" [busy]="saving()" [error]="error()" (closed)="close()"><ng-template>
     @if (draft(); as model) {
       <form class="form-grid" (ngSubmit)="save()" [attr.aria-busy]="saving()" novalidate>
         @if (editedPlanId()) { <p class="form-hint form-field-wide">Les échéanciers déjà créés gardent leurs règles. La modification vaut pour les prochains encaissements et inscriptions.</p> }
@@ -202,9 +203,14 @@
         </label>
         <label class="form-field-wide flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" name="modelDefault" [ngModel]="model.defaultPlan" (ngModelChange)="patch({ defaultPlan: $event })">Modèle par défaut : appliqué sans demander de choix à la caisse</label>
 
+        @if (canPropose()) {
+          <label class="form-field form-field-wide"><span class="form-label is-required">Motif de la modification</span><textarea class="form-control min-h-20" name="modelChangeReason" required maxlength="1000" rows="3" [ngModel]="changeReason()" (ngModelChange)="changeReason.set($event)" [disabled]="saving()"></textarea>
+            <span class="form-hint">Selon le réglage de l’école, la modification attend l’accord de l’administrateur ou de son délégué.</span></label>
+        }
+
         <div class="form-actions">
           <button class="btn btn-secondary" type="button" (click)="close()">Annuler</button>
-          <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer le modèle' }}</button>
+          <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : canPropose() ? 'Envoyer la demande' : 'Enregistrer le modèle' }}</button>
         </div>
       </form>
     }

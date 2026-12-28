@@ -39,15 +39,16 @@ import { OutstandingChargesComponent } from '../outstanding-charges/outstanding-
 import { PaymentPlanManagerComponent } from '../payment-plan-manager/payment-plan-manager.component';
 import { PaymentScheduleService } from '../../../service/payment-schedule-service/payment-schedule.service';
 import type { PaymentPlan } from '../../../models/payment-schedule/payment-schedule.model';
+import { PaymentChangeReviewComponent } from '../payment-change-review/payment-change-review.component';
 import { TuitionFeeWizardComponent } from '../tuition-fee-wizard/tuition-fee-wizard.component';
 import { subscriptionError } from '../../../shared/subscription-error';
 
-type FinanceView = 'collections' | 'models' | 'fees' | 'history' | 'settings' | 'installments';
+type FinanceView = 'collections' | 'models' | 'fees' | 'history' | 'settings' | 'installments' | 'changes';
 
 @Component({
   selector: 'app-tuition-workspace',
   standalone: true,
-  imports: [PaginationComponent, DialogComponent, DeferralApprovalComponent, OutstandingChargesComponent, PaymentPlanManagerComponent, PaymentOrderSettingsComponent, FeeCollectionComponent, PaymentHistoryComponent, StudentPaymentHistoryComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucidePlus, TuitionFeeWizardComponent, PaymentScheduleWorkspaceComponent],
+  imports: [PaginationComponent, DialogComponent, DeferralApprovalComponent, OutstandingChargesComponent, PaymentPlanManagerComponent, PaymentChangeReviewComponent, PaymentOrderSettingsComponent, FeeCollectionComponent, PaymentHistoryComponent, StudentPaymentHistoryComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucidePlus, TuitionFeeWizardComponent, PaymentScheduleWorkspaceComponent],
   templateUrl: './tuition-workspace.component.html',
   styleUrl: './tuition-workspace.component.css'
 })
@@ -143,7 +144,7 @@ export class TuitionWorkspaceComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const views: FinanceView[] = ['collections', 'installments', 'fees', 'models', 'history', 'settings'];
+    const views: FinanceView[] = ['collections', 'installments', 'fees', 'models', 'history', 'changes', 'settings'];
     this.activeView.set(views.find((view) => this.canView(view)) ?? 'settings');
     const student = this.students().find((item) => item.id === this.initialStudentId());
     if (student && this.initialCollection() && this.access.allows(COLLECT_FEE_PERMISSION, this.establishmentId())) {

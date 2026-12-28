@@ -6,6 +6,7 @@ import { Subscription } from 'rxjs';
 import { COLLECT_FEE_PERMISSION } from '../../../core/feature-permissions';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import type { Enrollment, EnrollmentCreation } from '../../../models/enrollment/enrollment.model';
+import { paymentChangeMessage } from '../../../models/payment-change/payment-change.model';
 import type { SchoolClass } from '../../../models/school-class/school-class.model';
 import type { Student } from '../../../models/student/student.model';
 import type { CollectFeeRequest, CollectionInstallment, CollectionOption, FeeCollectionForm, FeeCollectionResult } from '../../../models/tuition/fee-collection.model';
@@ -13,6 +14,7 @@ import type { BlockingFee } from '../../../models/tuition/payment-order.model';
 import type { TuitionFeeType, TuitionPaymentMethod } from '../../../models/tuition/tuition.model';
 import { EnrollmentService } from '../../../service/enrollment-service/enrollment.service';
 import { FeeCollectionService } from '../../../service/fee-collection-service/fee-collection.service';
+import { PaymentChangeService } from '../../../service/payment-change-service/payment-change.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { apiError } from '../../../shared/api-error';
 import { DialogComponent } from '../../../shared/dialog/dialog.component';
@@ -41,6 +43,7 @@ const CUSTOM_FEE = 'custom';
 })
 export class FeeCollectionComponent {
   private readonly api = inject(FeeCollectionService);
+  private readonly changeApi = inject(PaymentChangeService);
   private readonly enrollmentApi = inject(EnrollmentService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
@@ -102,6 +105,8 @@ export class FeeCollectionComponent {
   protected readonly canCreateStudent = computed(() => this.access.hasPermission('can_student_create', this.establishmentId()));
   protected readonly canEnroll = computed(() => this.access.hasAllPermissions(['can_enrollment_create', 'can_student_read', 'can_school_class_read'], this.establishmentId()));
   protected readonly canDerogate = computed(() => this.access.hasPermission('can_payment_schedule_override', this.establishmentId()));
+  /** Sans habilitation, la dérogation se demande : le versement n'est enregistré qu'après accord. */
+  protected readonly canRequestDerogation = computed(() => !this.canDerogate() && !this.isCustom() && this.access.hasPermission('can_payment_change_create', this.establishmentId()));
   protected readonly canCreateOtherFee = computed(() => !!this.form()?.customFeeAllowed && this.access.hasPermission('can_tuition_create', this.establishmentId()));
   protected readonly journeyStudents = computed(() => {
     const current = this.student();
@@ -290,6 +295,7 @@ export class FeeCollectionComponent {
       ...(this.needsDerogation() ? { derogationReason: this.derogationReason().trim() } : {})
     };
     this.saving.set(true); this.error.set(null);
+    if (this.needsDerogation() && this.canRequestDerogation()) { this.requestDerogation(request); return; }
     this.api.collect(this.establishmentId(), this.academicYearId(), request, this.operation.forRequest(request)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
         this.operation.complete();
@@ -309,6 +315,20 @@ export class FeeCollectionComponent {
     });
   }
 
+  private requestDerogation(request: CollectFeeRequest): void {
+    this.changeApi.requestCollection(this.establishmentId(), this.academicYearId(), request, this.operation.forRequest(request)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: change => {
+        this.operation.complete();
+        this.saving.set(false);
+        this.resetPayment();
+        this.toast.success(paymentChangeMessage(change));
+        if (change.status === 'APPLIED') this.collected.emit();
+        this.load();
+      },
+      error: (error: unknown) => { this.saving.set(false); this.error.set(apiError(error)); }
+    });
+  }
+
   private validate(): string | null {
     if (this.isCustom()) {
       const description = this.otherDescription().trim();
@@ -320,7 +340,7 @@ export class FeeCollectionComponent {
     if (amount > this.payable()) return `Le montant reçu ne peut pas dépasser le solde de ${this.money(this.payable())}.`;
     if (this.refused()) return `Le modèle de paiement n’accepte pas un versement inférieur à ${this.money(this.expected())}.`;
     if (this.needsDerogation()) {
-      if (!this.canDerogate()) return 'Cette opération exige une dérogation que votre compte ne permet pas d’accorder.';
+      if (!this.canDerogate() && !this.canRequestDerogation()) return 'Cette opération exige une dérogation que votre compte ne permet pas d’accorder.';
       if (!this.derogationReason().trim()) return 'Renseignez le motif de la dérogation.';
     }
     if (!this.method()) return 'Choisissez un moyen de paiement.';

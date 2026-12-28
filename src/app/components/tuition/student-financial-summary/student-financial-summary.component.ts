@@ -9,9 +9,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import type { Observable } from 'rxjs';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
+import { paymentChangeMessage, type PaymentChange } from '../../../models/payment-change/payment-change.model';
 import type { TuitionPaymentMethod } from '../../../models/tuition/tuition.model';
 import { ReversalBadgeComponent } from '../../../shared/reversal-badge/reversal-badge.component';
 import { FINANCIAL_EVENT_LABELS, INSTALLMENT_STATUS_LABELS, type FinancialEvent, type PaymentBatch, type ScheduleAdjustment, type StudentFinancialSummary } from '../../../models/payment-schedule/payment-schedule.model';
+import { PaymentChangeService } from '../../../service/payment-change-service/payment-change.service';
 import { PaymentScheduleService } from '../../../service/payment-schedule-service/payment-schedule.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { PaymentOperation } from '../../../shared/payment-operation';
@@ -22,7 +24,7 @@ import { apiError } from '../../../shared/api-error';
 export class StudentFinancialSummaryComponent {
   readonly establishmentId = input.required<string>(); readonly academicYearId = input.required<string>(); readonly studentId = input.required<string>();
   readonly paymentMethods = input<readonly TuitionPaymentMethod[]>([]); readonly changed = output<void>();
-  protected readonly access = inject(WorkspaceAccessService); private readonly api = inject(PaymentScheduleService); private readonly destroyRef = inject(DestroyRef);
+  protected readonly access = inject(WorkspaceAccessService); private readonly api = inject(PaymentScheduleService); private readonly changeApi = inject(PaymentChangeService); private readonly destroyRef = inject(DestroyRef);
   protected readonly data = signal<StudentFinancialSummary | null>(null); protected readonly loading = signal(false); protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null); private readonly toast = inject(ToastService); protected readonly history = signal<FinancialEvent[]>([]);
   protected readonly chargeId = signal(''); protected readonly currency = signal(''); protected readonly paymentId = signal('');
@@ -30,6 +32,14 @@ export class StudentFinancialSummaryComponent {
   protected readonly payment = computed(() => this.data()?.payments.find(item => item.id === this.paymentId()) ?? null);
   protected readonly unpaid = computed(() => this.data()?.schedules.filter(schedule => schedule.currency === this.currency()).flatMap(schedule => schedule.installments.filter(item => item.remaining > 0 && item.installment.lifecycle === 'ACTIVE').map(item => ({...item,feeName:schedule.name,eligibility:schedule.paymentEligibility}))) ?? []);
   protected readonly currencyBlocked = computed(() => this.unpaid().length > 0 && this.unpaid().every(item => item.eligibility?.blocked));
+  /** Sans droit direct, l'opération devient une demande soumise à double validation. */
+  private readonly canRequest = computed(() => this.access.hasPermission('can_payment_change_create', this.establishmentId()));
+  private readonly canOverride = computed(() => this.access.hasPermission('can_payment_schedule_override', this.establishmentId()));
+  private readonly canUpdate = computed(() => this.access.hasPermission('can_payment_schedule_update', this.establishmentId()));
+  protected readonly canRefund = computed(() => this.access.hasPermission('can_payment_refund', this.establishmentId()));
+  protected readonly canAdjust = computed(() => this.canUpdate() || this.canRequest());
+  protected readonly canReduce = computed(() => this.canUpdate() && this.canOverride() || this.canRequest());
+  protected readonly canCorrect = computed(() => this.canRefund() || this.canRequest());
   protected readonly statusLabels = INSTALLMENT_STATUS_LABELS;
   protected readonly eventLabels = FINANCIAL_EVENT_LABELS;
   /** Motifs écrits par le serveur en l'absence de saisie : le libellé de la décision suffit. */
@@ -52,6 +62,14 @@ export class StudentFinancialSummaryComponent {
       error:error=>{if(revision===this.revision){this.error.set(apiError(error));this.loading.set(false);}}
     });
   }
+  /** Le dossier n'est relu que si la demande a été appliquée aussitôt. */
+  private send(request: Observable<PaymentChange>, operation: PaymentOperation): void {
+    this.saving.set(true);this.error.set(null);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({next:change=>{operation.complete();this.saving.set(false);this.toast.success(paymentChangeMessage(change));if(change.status==='APPLIED'){this.history.set([]);this.load();this.changed.emit();}},
+      error:error=>{this.saving.set(false);this.error.set(apiError(error));}});
+  }
+  /** Report et rééchelonnement suivent le droit d'échéancier ; remise, exonération et annulation exigent aussi la dérogation. */
+  protected adjustsDirectly(): boolean { return this.canUpdate() && (this.adjustmentKind==='DEFER' || this.adjustmentKind==='RESCHEDULE' || this.canOverride()); }
   private run<T>(request: Observable<T>, operation: PaymentOperation, message: string, afterSuccess: () => void = () => {}): void {
     const scope=this.loadedScope;
     this.saving.set(true);this.error.set(null);
@@ -79,16 +97,19 @@ export class StudentFinancialSummaryComponent {
       ...(this.adjustmentKind==='DISCOUNT'?{discountAmount:this.discount ?? undefined}:{}),
       ...(this.adjustmentKind==='RESCHEDULE'?{installments:this.replacements.map(item=>({...item,amount:Number(item.amount)}))}:{})};
     const key=this.adjustmentOperation.forRequest({scope:this.loadedScope,charge:schedule.schedule.chargeId,request});
+    if(!this.adjustsDirectly()){this.send(this.changeApi.requestAdjustment(this.establishmentId(),this.academicYearId(),this.studentId(),schedule.schedule.chargeId,request,key),this.adjustmentOperation);return;}
     this.run(this.api.adjust(this.establishmentId(),this.academicYearId(),this.studentId(),schedule.schedule.chargeId,request,key),this.adjustmentOperation,'Échéancier actualisé et décision enregistrée.');
   }
   protected refund(): void {
     if(!this.paymentId() || !this.refundAmount || !this.refundReason.trim() || this.saving())return;
     const key=this.refundOperation.forRequest({scope:this.loadedScope,payment:this.paymentId(),amount:this.refundAmount,kind:this.refundKind,reason:this.refundReason.trim()});
+    if(!this.canRefund()){this.send(this.changeApi.requestReversal(this.establishmentId(),this.academicYearId(),this.paymentId(),this.refundAmount,this.refundKind,this.refundReason.trim(),key),this.refundOperation);return;}
     this.run(this.api.reverse(this.establishmentId(),this.academicYearId(),this.paymentId(),this.refundAmount,this.refundKind,this.refundReason.trim(),key),this.refundOperation,'Correction de paiement enregistrée ; le reçu initial est conservé.');
   }
   protected refundCredit(): void {
     if(!this.creditAmount || !this.creditReason.trim() || this.saving())return;
     const key=this.creditOperation.forRequest({scope:this.loadedScope,student:this.studentId(),currency:this.currency(),amount:this.creditAmount,reason:this.creditReason.trim()});
+    if(!this.canRefund()){this.send(this.changeApi.requestCreditRefund(this.establishmentId(),this.studentId(),this.currency(),this.creditAmount,this.creditReason.trim(),key),this.creditOperation);return;}
     this.run(this.api.refundCredit(this.establishmentId(),this.studentId(),this.currency(),this.creditAmount,this.creditReason.trim(),key),this.creditOperation,'Crédit remboursé.');
   }
   protected cancelEnrollment(): void {

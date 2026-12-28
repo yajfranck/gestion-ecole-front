@@ -186,10 +186,10 @@
               }
               @if (selected.discountProposal; as proposal) {
                 <label class="flex items-start gap-2 rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-700 md:col-span-2">
-                  <input class="mt-1" type="checkbox" name="applyDiscount" [ngModel]="applyDiscount()" (ngModelChange)="toggleDiscount($event)" [disabled]="saving() || (proposal.derogationRequired && !canDerogate())">
+                  <input class="mt-1" type="checkbox" name="applyDiscount" [ngModel]="applyDiscount()" (ngModelChange)="toggleDiscount($event)" [disabled]="saving() || (proposal.derogationRequired && !canDerogate() && !canRequestDerogation())">
                   <span><span class="font-semibold">Appliquer la remise « {{ proposal.label }} » : {{ money(proposal.amount) }}</span>
                     @if (proposal.validUntil) { <span class="block">Valable jusqu’au {{ proposal.validUntil | date:'dd/MM/yyyy' }}.</span> }
-                    @if (proposal.derogationRequired) { <span class="block">{{ canDerogate() ? 'Elle exige une dérogation motivée.' : 'Elle exige une dérogation que votre compte ne permet pas d’accorder.' }}</span> }</span>
+                    @if (proposal.derogationRequired) { <span class="block">{{ canDerogate() || canRequestDerogation() ? 'Elle exige une dérogation motivée.' : 'Elle exige une dérogation que votre compte ne permet pas d’accorder.' }}</span> }</span>
                 </label>
               }
             }
@@ -211,10 +211,11 @@
               @if (!paymentMethods().length) { <span class="form-error">Configurez au moins un moyen de paiement avant l’encaissement.</span> }
             </label>
             @if (needsDerogation()) {
-              @if (canDerogate()) {
+              @if (canDerogate() || canRequestDerogation()) {
                 <label class="form-field form-field-wide">
                   <span class="form-label is-required">Motif de la dérogation</span>
                   <textarea class="form-control min-h-20" name="derogationReason" required maxlength="1000" rows="3" [ngModel]="derogationReason()" (ngModelChange)="derogationReason.set($event)" [disabled]="saving()"></textarea>
+                  @if (canRequestDerogation()) { <span class="form-hint font-semibold">Si l’école exige une double validation, le versement ne sera enregistré et son reçu créé qu’après l’accord de l’administrateur ou de son délégué.</span> }
                   <span class="form-hint">Le motif vaut aussi approbation du report du solde lorsque le modèle de paiement l’exige. Le motif, votre compte et la date sont conservés dans l’historique de l’échéancier.</span>
                 </label>
               } @else {
@@ -228,7 +229,7 @@
             </label>
             @if (error()) { <p class="form-error form-field-wide" role="alert">{{ error() }}</p> }
             <div class="form-actions">
-              <button class="btn btn-primary" type="submit" [disabled]="saving() || loading() || refused() || (needsDerogation() && !canDerogate()) || !paymentMethods().length || !!option()?.paymentEligibility?.blocked">{{ saving() ? 'Enregistrement…' : 'Encaisser' }}</button>
+              <button class="btn btn-primary" type="submit" [disabled]="saving() || loading() || refused() || (needsDerogation() && !canDerogate() && !canRequestDerogation()) || !paymentMethods().length || !!option()?.paymentEligibility?.blocked">{{ saving() ? 'Enregistrement…' : needsDerogation() && canRequestDerogation() ? 'Demander la dérogation' : 'Encaisser' }}</button>
             </div>
           }
         </form>

@@ -17,6 +17,8 @@ export function apiError(error: unknown, licenseBlocked = false): string {
   if (!(error instanceof HttpErrorResponse)) return 'Une erreur est survenue. Réessayez.';
   if (error.error?.code === 'PAYMENT_DESCRIPTION_REQUIRED') return 'Renseignez une description de 1 à 500 caractères pour le moyen de paiement Autre.';
   if (error.error?.code === 'IDEMPOTENCY_KEY_REUSED') return 'Une opération différente a déjà été enregistrée avec cette saisie. Vérifiez l’historique, puis rouvrez le formulaire.';
+  if (error.error?.code === 'PAYMENT_CHANGE_PENDING') return 'Une demande est déjà en attente de validation pour cette opération. Consultez l’onglet « Validations ».';
+  if (error.error?.code === 'PAYMENT_CHANGE_SELF_APPROVAL') return 'Une autre personne doit valider votre demande.';
   if (error.error?.code === 'CLIENT_MESSAGE_ID_REUSED') return 'Ce message n’a pas pu être vérifié. Actualisez la conversation, puis renvoyez-le s’il n’y figure pas.';
   if (error.error?.code === 'STUDENT_REINTEGRATION_REQUIRED') return STUDENT_REINTEGRATION_MESSAGE;
   if (deferralApprovalNeeded(error)) return DEFERRAL_APPROVAL_MESSAGE;

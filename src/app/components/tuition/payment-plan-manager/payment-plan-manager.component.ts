@@ -6,15 +6,18 @@ import { FormsModule } from '@angular/forms';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import type { PaymentModelDraft, PaymentModelDue, PaymentModelRow } from '../../../models/payment-schedule/payment-model-draft.model';
 import { PAYMENT_MODE_LABELS, type PaymentPlan } from '../../../models/payment-schedule/payment-schedule.model';
+import { paymentChangeMessage } from '../../../models/payment-change/payment-change.model';
 import type { SchoolClass } from '../../../models/school-class/school-class.model';
 import type { Student } from '../../../models/student/student.model';
 import type { TuitionFee, TuitionFeeType } from '../../../models/tuition/tuition.model';
+import { PaymentChangeService } from '../../../service/payment-change-service/payment-change.service';
 import { PaymentScheduleService } from '../../../service/payment-schedule-service/payment-schedule.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { apiError } from '../../../shared/api-error';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import { FormModalComponent } from '../../../shared/form-modal/form-modal.component';
 import { duplicatePaymentModel, editPaymentModel, installmentRows, MAX_INSTALLMENTS, newPaymentModel, PARTIAL_PAYMENT_LABELS, paymentModelError, paymentModelRequest, paymentModelSummary } from '../../../shared/payment-model';
+import { PaymentOperation } from '../../../shared/payment-operation';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { StudentAutocompleteComponent } from '../../../shared/student-autocomplete/student-autocomplete.component';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
@@ -30,6 +33,8 @@ import { TableActionsComponent } from '../../../shared/table-actions/table-actio
 })
 export class PaymentPlanManagerComponent {
   private readonly api = inject(PaymentScheduleService);
+  private readonly changeApi = inject(PaymentChangeService);
+  private readonly changeOperation = new PaymentOperation();
   private readonly toast = inject(ToastService);
   private readonly confirmation = inject(ConfirmationDialogService);
   private readonly destroyRef = inject(DestroyRef);
@@ -54,6 +59,10 @@ export class PaymentPlanManagerComponent {
   protected readonly editedPlanId = signal<string | null>(null);
   /** Modèle repris par la copie en cours de saisie. */
   protected readonly sourcePlan = signal<PaymentPlan | null>(null);
+  /** Sans droit direct, la modification est proposée puis validée par une autre personne. */
+  protected readonly canPropose = computed(() => !this.access.hasPermission('can_payment_plan_create', this.establishmentId())
+    && this.access.hasPermission('can_payment_change_create', this.establishmentId()));
+  protected readonly changeReason = signal('');
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly disablingId = signal<string | null>(null);
@@ -84,8 +93,8 @@ export class PaymentPlanManagerComponent {
   }
 
   protected edit(plan: PaymentPlan): void {
-    if (!this.access.hasPermission('can_payment_plan_create', this.establishmentId())) return;
-    this.editedPlanId.set(plan.id); this.sourcePlan.set(null); this.error.set(null);
+    if (!this.canPropose() && !this.access.hasPermission('can_payment_plan_create', this.establishmentId())) return;
+    this.editedPlanId.set(plan.id); this.sourcePlan.set(null); this.error.set(null); this.changeReason.set('');
     this.draft.set(editPaymentModel(plan));
   }
 
@@ -152,10 +161,11 @@ export class PaymentPlanManagerComponent {
 
   protected save(): void {
     const draft = this.draft();
-    if (!draft || this.saving() || !this.access.hasPermission('can_payment_plan_create', this.establishmentId())) return;
+    const edited = this.editedPlanId();
+    if (!draft || this.saving() || !(edited && this.canPropose()) && !this.access.hasPermission('can_payment_plan_create', this.establishmentId())) return;
     const problem = paymentModelError(draft);
     if (problem) { this.error.set(problem); return; }
-    const edited = this.editedPlanId();
+    if (this.canPropose()) { this.propose(draft, edited); return; }
     this.saving.set(true); this.error.set(null);
     this.api.createPlan(this.establishmentId(), paymentModelRequest(draft, edited)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: plan => {
@@ -170,6 +180,25 @@ export class PaymentPlanManagerComponent {
         this.error.set((error as { status?: number }).status === 409
           ? 'Un modèle par défaut existe déjà pour cette portée, ou ce modèle vient d’être modifié. Actualisez la liste, ou décochez « Modèle par défaut ».'
           : apiError(error));
+      }
+    });
+  }
+
+  private propose(draft: PaymentModelDraft, edited: string | null): void {
+    const request = { plan: paymentModelRequest(draft, edited), reason: this.changeReason().trim() };
+    if (!request.reason) { this.error.set('Renseignez le motif de la modification.'); return; }
+    this.saving.set(true); this.error.set(null);
+    this.changeApi.requestPlan(this.establishmentId(), request, this.changeOperation.forRequest(request)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: change => {
+        this.changeOperation.complete();
+        this.saving.set(false);
+        this.close();
+        this.toast.success(paymentChangeMessage(change));
+        if (change.status === 'APPLIED') { this.changed.emit(); this.load(); }
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        this.error.set((error as { status?: number }).status === 400 ? 'Demande refusée : vérifiez que le modèle change réellement et que ses règles sont valides.' : apiError(error));
       }
     });
   }

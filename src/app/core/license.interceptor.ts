@@ -9,7 +9,7 @@ export class LicenseBlockedError extends Error {
   constructor() { super('Opération bloquée par la licence de l’établissement.'); }
 }
 
-const TUITION_ROUTES = /\/(?:tuition-fees|tuition-fee-types|fee-collections|payments|payment-batches|payment-schedules|payment-plans|payment-methods|payment-reminder-settings|credit-refunds|enrollment-finance|cancellation)(?:\/|$)/;
+const TUITION_ROUTES = /\/(?:tuition-fees|tuition-fee-types|fee-collections|payments|payment-batches|payment-schedules|payment-plans|payment-changes|payment-methods|payment-reminder-settings|credit-refunds|enrollment-finance|cancellation)(?:\/|$)/;
 
 /** Fonctionnalité vérifiée par le service backend pour chaque mutation d'établissement. */
 export function mutationFeature(path: string): LicenseFeature | null {

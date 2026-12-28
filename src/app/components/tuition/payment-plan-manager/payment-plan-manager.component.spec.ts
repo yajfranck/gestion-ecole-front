@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { paymentChange } from '../../../testing/payment-change-fixture';
 import { providePermissionFixture } from '../../../testing/permission-fixture';
 import { PaymentPlanManagerComponent } from './payment-plan-manager.component';
 
@@ -82,6 +83,24 @@ describe('PaymentPlanManagerComponent', () => {
     post().flush(null, { status: 409, statusText: 'Conflict' });
     expect(component['draft']()?.name).toBe('Doublon');
     expect(component['error']()).toContain('par défaut existe déjà');
+  });
+
+  it('propose une modification motivée à la caisse, sans toucher au modèle avant l’accord', () => {
+    const { fixture, component, http } = create(['can_payment_plan_read', 'can_payment_change_create']);
+    component['create'](); component['duplicate'](PLAN as never);
+    expect(component['draft']()).toBeNull();
+    component['edit'](PLAN as never); fixture.detectChanges();
+    component['patch']({ acceptPartial: true });
+    component['save']();
+    expect(component['error']()).toContain('motif');
+    component['changeReason'].set('Demande des parents');
+    component['save']();
+    const call = http.expectOne(request => request.method === 'POST' && request.url.endsWith('/payment-changes/payment-plans'));
+    expect(call.request.body.reason).toBe('Demande des parents');
+    expect(call.request.body.plan.replacesPlanId).toBe('plan');
+    call.flush(paymentChange());
+    expect(component['draft']()).toBeNull();
+    http.verify();
   });
 
   it('masque la création et la désactivation sans les droits', () => {
