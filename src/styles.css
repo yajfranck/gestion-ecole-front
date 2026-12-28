@@ -458,6 +458,8 @@ table,
 
     table:has(td > app-table-actions, td.cell-actions) > thead th:last-child {
       background: var(--color-subtle);
+      /* Colonne réduite aux trois points : l'intitulé reste lu par les lecteurs d'écran. */
+      font-size: 0;
     }
 
     .section tr:last-child > td:is(:has(> app-table-actions), .cell-actions) {

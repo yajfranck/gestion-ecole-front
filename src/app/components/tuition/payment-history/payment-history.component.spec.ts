@@ -94,8 +94,10 @@ describe('PaymentHistoryComponent', () => {
     fixture.detectChanges();
     const opened: Student[] = [];
     fixture.componentInstance.studentSelected.subscribe(student => opened.push(student));
-    root().querySelector<HTMLButtonElement>('tbody th button')!.click();
+    expect(root().querySelector('tbody th button')).toBeNull();
+    const items = [...root().querySelectorAll<HTMLButtonElement>('tbody [role="menu"] button')];
+    expect(items.map(item => item.textContent?.trim())).toEqual(['Voir le dossier de l’élève']);
+    items[0].click();
     expect(opened).toEqual([{ id: 'student-1', establishmentId: 'school-1', studentNumber: 'STU-1', firstName: 'Ada', lastName: 'Lovelace', enabled: true }]);
-    expect(root().querySelector('button[aria-label^="Voir le reçu"]')).toBeNull();
   });
 });

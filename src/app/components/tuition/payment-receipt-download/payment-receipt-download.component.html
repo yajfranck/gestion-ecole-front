@@ -1,5 +1,11 @@
 @if (allowed()) {
-  <button class="btn btn-secondary" type="button" [disabled]="loading()" [attr.aria-busy]="loading()" [attr.aria-label]="'Télécharger le reçu PDF ' + (receiptNumber() || paymentId())" (click)="download()">
-    {{ loading() ? 'Téléchargement…' : 'Télécharger le reçu PDF' }}
-  </button>
+  @if (menu()) {
+    <app-table-actions [label]="'Actions du reçu ' + (receiptNumber() || paymentId())">
+      <button type="button" [disabled]="loading()" (click)="download()" appTableAction="receipt">{{ loading() ? 'Téléchargement…' : 'Télécharger le reçu PDF' }}</button>
+    </app-table-actions>
+  } @else {
+    <button class="btn btn-secondary" type="button" [disabled]="loading()" [attr.aria-busy]="loading()" [attr.aria-label]="'Télécharger le reçu PDF ' + (receiptNumber() || paymentId())" (click)="download()">
+      {{ loading() ? 'Téléchargement…' : 'Télécharger le reçu PDF' }}
+    </button>
+  }
 }

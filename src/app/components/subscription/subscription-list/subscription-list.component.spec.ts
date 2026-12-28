@@ -38,6 +38,12 @@ describe('SubscriptionListComponent', () => {
     expect(component['selected']()?.status).toBe('ACTIVE');
   });
 
+  it('ouvre l’abonnement depuis le menu de sa ligne', async () => {
+    const { component, root } = await create();
+    root.querySelector<HTMLButtonElement>('tbody [role="menu"] button')!.click();
+    expect(component['selected']()?.id).toBe(subscriptionFixture().id);
+  });
+
   it('réserve la création aux droits nécessaires', async () => {
     expect((await create(['can_subscription_create'])).root.textContent).not.toContain('Nouvel abonnement');
     TestBed.resetTestingModule();

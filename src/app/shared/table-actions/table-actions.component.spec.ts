@@ -50,6 +50,15 @@ describe('TableActionsComponent', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('remplace le libellé par trois points verticaux sur téléphone', () => {
+    const { trigger } = create();
+    const phone = matchMedia('(max-width: 639px)').matches;
+    const visible = (selector: string) => getComputedStyle(trigger.querySelector(selector)!).display !== 'none';
+    expect(trigger.querySelectorAll('circle').length).toBe(3);
+    expect(visible('svg:has(circle)')).toBe(phone);
+    expect(visible('span')).toBe(!phone);
+  });
+
   it('parcourt les commandes au clavier en ignorant les actions désactivées puis restaure le focus', () => {
     const { fixture, trigger, menu } = create();
     trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
@@ -7,9 +7,12 @@ import { FileDownloadService } from '../../../service/file-download-service/file
 import { TuitionService } from '../../../service/tuition-service/tuition.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { apiError } from '../../../shared/api-error';
+import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
+import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 
 @Component({
   selector: 'app-payment-receipt-download',
+  imports: [TableActionDirective, TableActionsComponent],
   templateUrl: './payment-receipt-download.component.html',
   styleUrl: './payment-receipt-download.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -19,6 +22,8 @@ export class PaymentReceiptDownloadComponent {
   readonly academicYearId = input.required<string>();
   readonly paymentId = input.required<string>();
   readonly receiptNumber = input('');
+  /** Dans une ligne de tableau : la commande passe dans le menu d'actions commun. */
+  readonly menu = input(false, { transform: booleanAttribute });
   private readonly access = inject(WorkspaceAccessService);
   private readonly api = inject(TuitionService);
   private readonly files = inject(FileDownloadService);

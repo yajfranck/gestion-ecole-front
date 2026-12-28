@@ -20,7 +20,7 @@
             <tbody class="divide-y divide-line-soft">
               @for (item of result.content; track item.id) {
                 <tr><td class="max-w-xs break-words font-medium">{{ item.childFirstName }} {{ item.childLastName }}</td><td class="max-w-40 break-words">{{ item.requestedLevel }}</td><td class="max-w-xs break-words">{{ item.guardianName }}</td><td>{{ item.submittedAt | date:'dd/MM/yyyy' }}</td><td><span class="status-badge" [class]="labels[item.status].tone">{{ labels[item.status].school }}</span></td>
-                  <td class="cell-actions text-right"><button class="btn btn-secondary" type="button" aria-haspopup="dialog" [attr.aria-label]="'Ouvrir le dossier de ' + item.childFirstName + ' ' + item.childLastName" (click)="opened.set(item.id)">Ouvrir</button></td></tr>
+                  <td class="cell-actions text-right"><app-table-actions [label]="'Actions de ' + item.childFirstName + ' ' + item.childLastName"><button type="button" aria-haspopup="dialog" (click)="opened.set(item.id)" appTableAction="view">Ouvrir le dossier</button></app-table-actions></td></tr>
               }
             </tbody>
           </table></div>

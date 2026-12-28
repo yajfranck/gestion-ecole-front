@@ -11,12 +11,14 @@ import { apiError } from '../../../shared/api-error';
 import { DialogComponent } from '../../../shared/dialog/dialog.component';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { serverPages } from '../../../shared/pagination/server-pages';
+import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
+import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { SchoolModuleFormComponent } from '../school-module-form/school-module-form.component';
 
 /** Activation des modules par école, pour une ou plusieurs écoles à la fois. */
 @Component({
   selector: 'app-school-module-list',
-  imports: [FormsModule, DialogComponent, PaginationComponent, SchoolModuleFormComponent],
+  imports: [FormsModule, DialogComponent, PaginationComponent, TableActionDirective, TableActionsComponent, SchoolModuleFormComponent],
   templateUrl: './school-module-list.component.html',
   styleUrl: './school-module-list.component.css'
 })

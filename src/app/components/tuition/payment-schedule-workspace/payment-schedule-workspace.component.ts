@@ -14,9 +14,11 @@ import { INSTALLMENT_STATUS_LABELS, type InstallmentFilter, type InstallmentView
 import { PaymentScheduleService } from '../../../service/payment-schedule-service/payment-schedule.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { apiError } from '../../../shared/api-error';
+import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
+import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { StudentFinancialSummaryComponent } from '../student-financial-summary/student-financial-summary.component';
 
-@Component({selector:'app-payment-schedule-workspace',imports:[PaginationComponent,FormsModule,DatePipe,MoneyPipe,StudentFinancialSummaryComponent],changeDetection:ChangeDetectionStrategy.OnPush,
+@Component({selector:'app-payment-schedule-workspace',imports:[PaginationComponent,FormsModule,DatePipe,MoneyPipe,StudentFinancialSummaryComponent, TableActionDirective, TableActionsComponent],changeDetection:ChangeDetectionStrategy.OnPush,
   templateUrl:'./payment-schedule-workspace.component.html',styleUrl:'./payment-schedule-workspace.component.css'})
 export class PaymentScheduleWorkspaceComponent {
   readonly establishmentId=input.required<string>();readonly academicYearId=input.required<string>();

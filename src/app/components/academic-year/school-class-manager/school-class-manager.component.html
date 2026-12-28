@@ -68,8 +68,8 @@
               <td class="px-5 py-3 text-ink-4">{{ schoolClass.series || 'Non définie' }}</td>
               @if (classIndicators()[schoolClass.id]; as stats) {
                 <td data-label="Élèves inscrits" class="px-4 py-3 text-center font-semibold tabular-nums text-ink-2" title="Inscriptions de l’année, y compris les dossiers archivés qui restent comptabilisés dans la capacité.">
-                  @if (canReadStudents() && stats.enrolled) { <button class="btn btn-quiet tabular-nums" type="button" aria-haspopup="dialog" [attr.aria-label]="'Voir les élèves inscrits en ' + schoolClass.name + ' : ' + stats.enrolled" (click)="openManagement(schoolClass, 'students', $event)">{{ stats.enrolled }}</button> } @else { {{ stats.enrolled ?? '—' }} }
-                  @if (canAssign() && schoolClass.unassignedStudentCount; as count) { <button class="btn btn-quiet mx-auto block text-xs text-warning" type="button" aria-haspopup="dialog" [attr.aria-label]="'Rattacher à une salle : ' + count + ' élève' + (count > 1 ? 's' : '') + ' de ' + schoolClass.name" (click)="openManagement(schoolClass, 'students', $event, 'assign')">{{ count }} sans salle</button> }
+                  {{ stats.enrolled ?? '—' }}
+                  @if (canAssign() && schoolClass.unassignedStudentCount; as count) { <span class="block text-xs font-medium text-warning">{{ count }} sans salle</span> }
                 </td>
                 <td data-label="Salles actives" class="px-4 py-3 text-center font-semibold tabular-nums text-ink-2">{{ stats.activeRooms ?? '—' }}</td>
                 <td data-label="Places restantes" class="px-4 py-3 text-center" title="Capacité disponible des salles actives après déduction des inscriptions enregistrées.">
@@ -86,6 +86,7 @@
                     @if (access.hasPermission('can_class_subject_read', establishmentId())) { <button type="button" aria-haspopup="dialog" [attr.aria-label]="'Matières de ' + schoolClass.name" (click)="openManagement(schoolClass, 'subjects', $event)" appTableAction="book">Matières</button> }
                     <button type="button" aria-haspopup="dialog" [attr.aria-label]="'Salles de ' + schoolClass.name" (click)="openManagement(schoolClass, 'rooms', $event)" appTableAction="door">Salles</button>
                     @if (canReadStudents()) { <button type="button" aria-haspopup="dialog" [attr.aria-label]="'Voir les élèves de ' + schoolClass.name" (click)="openManagement(schoolClass, 'students', $event)" appTableAction="view">Voir les élèves</button> }
+                    @if (canAssign() && schoolClass.unassignedStudentCount; as count) { <button type="button" aria-haspopup="dialog" (click)="openManagement(schoolClass, 'students', $event, 'assign')" appTableAction="move">Rattacher à une salle ({{ count }})</button> }
                     @if (can('update') || can('delete')) { <div class="my-1 h-px bg-line-soft" role="separator"></div> }
                     @if (can('update')) { <button type="button" (click)="startEditing(schoolClass)" appTableAction="edit">Modifier</button> }
                     @if (can('delete')) { <button type="button" [disabled]="!!archivingId()" (click)="archive(schoolClass)" appTableAction="archive" actionDanger>{{ archivingId() === schoolClass.id ? 'Archivage…' : 'Archiver' }}</button> }

@@ -9,13 +9,15 @@ import { admissionError } from '../../../shared/admission-error';
 import { DialogComponent } from '../../../shared/dialog/dialog.component';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { serverPages } from '../../../shared/pagination/server-pages';
+import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
+import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { AdmissionReviewComponent } from '../admission-review/admission-review.component';
 import { AdmissionSettingsComponent } from '../admission-settings/admission-settings.component';
 
 /** Demandes reçues par l'école et réglage du dossier demandé. */
 @Component({
   selector: 'app-admission-list',
-  imports: [DatePipe, FormsModule, DialogComponent, PaginationComponent, AdmissionReviewComponent, AdmissionSettingsComponent],
+  imports: [DatePipe, FormsModule, DialogComponent, PaginationComponent, TableActionDirective, TableActionsComponent, AdmissionReviewComponent, AdmissionSettingsComponent],
   templateUrl: './admission-list.component.html',
   styleUrl: './admission-list.component.css'
 })

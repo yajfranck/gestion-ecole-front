@@ -25,7 +25,7 @@
                 <td>{{ item.price | money:item.currency }}<span class="block text-xs text-ink-4">{{ periods[item.billingPeriod] }}</span></td>
                 <td>{{ (item.currentPeriodEnd ?? item.trialEndsOn) ? ((item.currentPeriodEnd ?? item.trialEndsOn) | date:'dd/MM/yyyy') : '—' }}</td>
                 <td>{{ item.balanceDue | money:item.currency }}</td>
-                <td class="cell-actions text-right"><button class="btn btn-secondary" type="button" [attr.aria-label]="'Gérer l’abonnement de ' + item.establishmentName" [attr.aria-pressed]="selected()?.id === item.id" (click)="selected.set(item)">Gérer</button></td>
+                <td class="cell-actions text-right"><app-table-actions [label]="'Actions de ' + item.establishmentName"><button type="button" (click)="selected.set(item)" appTableAction="edit">Gérer l’abonnement</button></app-table-actions></td>
               </tr>
             }
           </tbody>

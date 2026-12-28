@@ -17,6 +17,8 @@ import { DialogComponent } from '../../../shared/dialog/dialog.component';
 import { paymentOrderError } from '../../../shared/payment-order-error';
 import { paymentRuleError } from '../../../shared/payment-rule-error';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
+import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
+import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { FeeCollectionComponent } from '../fee-collection/fee-collection.component';
 import { subscriptionError } from '../../../shared/subscription-error';
 
@@ -30,7 +32,7 @@ const SEARCH_DELAY_MS = 350;
  */
 @Component({
   selector: 'app-outstanding-charges',
-  imports: [CurrencyLabelPipe, DatePipe, DialogComponent, FeeCollectionComponent, FormsModule, MoneyPipe, PaginationComponent, PermissionDirective],
+  imports: [CurrencyLabelPipe, DatePipe, DialogComponent, FeeCollectionComponent, FormsModule, MoneyPipe, PaginationComponent, PermissionDirective, TableActionDirective, TableActionsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './outstanding-charges.component.html',
   styleUrl: './outstanding-charges.component.css'

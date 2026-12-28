@@ -54,6 +54,20 @@ describe('SchoolClassManagerComponent', () => {
     http.verify();
   });
 
+  it('propose le rattachement dans le menu, sans bouton dans les compteurs', () => {
+    TestBed.overrideProvider(WorkspaceAccessService, { useValue: { hasPermission: () => true } });
+    const http = TestBed.inject(HttpTestingController); const fixture = TestBed.createComponent(SchoolClassManagerComponent);
+    fixture.componentRef.setInput('establishmentId', 'school-1'); fixture.componentRef.setInput('academicYearId', 'year-1'); fixture.detectChanges();
+    flushClasses(http, [{ id: 'class', establishmentId: 'school-1', code: '6A', name: 'Sixième A', enabled: true, classroomCount: 1, totalCapacity: 40, enrolledStudentCount: 10, unassignedStudentCount: 2 }]); fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('td[data-label] button')).toBeNull();
+    expect(root.querySelector('td[data-label="Élèves inscrits"]')!.textContent).toContain('2 sans salle');
+    const assign = [...root.querySelectorAll<HTMLButtonElement>('[role="menu"] button')].find(button => button.textContent?.trim() === 'Rattacher à une salle (2)')!;
+    fixture.componentInstance['openManagement'] = jasmine.createSpy('openManagement');
+    assign.click();
+    expect(fixture.componentInstance['openManagement']).toHaveBeenCalledWith(jasmine.objectContaining({ id: 'class' }), 'students', jasmine.any(Event), 'assign');
+  });
+
   it('conserve uniquement Actions dans la ligne et ouvre les élèves depuis le menu', () => {
     TestBed.overrideProvider(WorkspaceAccessService, { useValue: { hasPermission: (_permission: string, establishmentId: string) => establishmentId === 'school-1' } });
     const http = TestBed.inject(HttpTestingController); const fixture = TestBed.createComponent(SchoolClassManagerComponent);

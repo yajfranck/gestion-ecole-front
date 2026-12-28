@@ -31,7 +31,7 @@
                 @if (canUpdate()) { <td><input type="checkbox" [attr.aria-label]="'Sélectionner ' + school.establishmentName" [checked]="selection().has(school.establishmentId)" (change)="select([school], $any($event.target).checked)"></td> }
                 <td class="max-w-xs break-words font-medium">{{ school.establishmentName }}<span class="block text-xs font-normal text-ink-4">{{ school.establishmentCode }}</span></td>
                 <td><div class="flex flex-wrap gap-1.5">@for (label of disabledLabels(school); track label) { <span class="status-badge status-neutral">{{ label }}</span> } @empty { <span class="status-badge status-success">Aucun</span> }</div></td>
-                @if (canUpdate()) { <td class="cell-actions text-right"><button class="btn btn-secondary" type="button" aria-haspopup="dialog" [attr.aria-label]="'Gérer les modules de ' + school.establishmentName" (click)="editing.set([school])">Gérer</button></td> }
+                @if (canUpdate()) { <td class="cell-actions text-right"><app-table-actions [label]="'Actions de ' + school.establishmentName"><button type="button" aria-haspopup="dialog" (click)="editing.set([school])" appTableAction="edit">Gérer les modules</button></app-table-actions></td> }
               </tr>
             }
           </tbody>

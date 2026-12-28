@@ -42,6 +42,13 @@ describe('SchoolModuleListComponent', () => {
     expect(component['editing']()?.map(school => school.establishmentId)).toEqual(['a', 'b', 'c']);
   });
 
+  it('règle les modules d’une école depuis le menu de sa ligne', async () => {
+    const { component, root } = await create();
+    expect(root.querySelectorAll('tbody td.cell-actions > button').length).toBe(0);
+    root.querySelector<HTMLButtonElement>('tbody [role="menu"] button')!.click();
+    expect(component['editing']()?.map(school => school.establishmentId)).toEqual(['a']);
+  });
+
   it('relit la liste et les droits du compte après un enregistrement', async () => {
     const { fixture, component } = await create();
     component['editing'].set([schoolModulesFixture('a')]);

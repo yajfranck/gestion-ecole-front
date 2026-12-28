@@ -22,7 +22,7 @@ describe('AdmissionListComponent', () => {
     await fixture.whenStable();
     expect(api.list).toHaveBeenCalledWith('school', 'SUBMITTED', '', 0);
     const root = fixture.nativeElement as HTMLElement;
-    root.querySelector<HTMLButtonElement>('tbody button')!.click();
+    root.querySelector<HTMLButtonElement>('tbody [role="menu"] button')!.click();
     await fixture.whenStable();
     expect(root.querySelector('dialog')?.textContent).toContain('acte.pdf');
     fixture.componentInstance['opened'].set(null);

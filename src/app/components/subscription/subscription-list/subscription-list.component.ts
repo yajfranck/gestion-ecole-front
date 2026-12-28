@@ -12,13 +12,15 @@ import { apiError } from '../../../shared/api-error';
 import { DialogComponent } from '../../../shared/dialog/dialog.component';
 import { MoneyPipe } from '../../../shared/money/money.pipe';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
+import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
+import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { SubscriptionDetailComponent } from '../subscription-detail/subscription-detail.component';
 import { SubscriptionFormComponent } from '../subscription-form/subscription-form.component';
 
 /** Abonnements des écoles au logiciel, gérés par la plateforme. */
 @Component({
   selector: 'app-subscription-list',
-  imports: [DatePipe, FormsModule, MoneyPipe, DialogComponent, PaginationComponent, SubscriptionDetailComponent, SubscriptionFormComponent],
+  imports: [DatePipe, FormsModule, MoneyPipe, DialogComponent, PaginationComponent, TableActionDirective, TableActionsComponent, SubscriptionDetailComponent, SubscriptionFormComponent],
   templateUrl: './subscription-list.component.html',
   styleUrl: './subscription-list.component.css'
 })

@@ -39,6 +39,14 @@ describe('PaymentReceiptDownloadComponent', () => {
     expect(files.save).toHaveBeenCalledOnceWith(PDF, 'recu-REC_001.pdf');
     expect(fixture.componentInstance['loading']()).toBeFalse();
   });
+  it('place la commande dans le menu d’actions d’un tableau', async () => {
+    const fixture = await create();
+    fixture.componentRef.setInput('menu', true); await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.btn')).toBeNull();
+    root.querySelector<HTMLButtonElement>('[role="menu"] button')!.click();
+    expect(files.save).toHaveBeenCalledTimes(1);
+  });
   it('masque la commande et interdit l’appel sans permission', async () => {
     allowed = false;
     const fixture = await create();

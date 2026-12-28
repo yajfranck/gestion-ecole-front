@@ -57,7 +57,7 @@
               <th scope="col" class="px-4 py-3 font-semibold">Frais</th>
               <th scope="col" class="px-4 py-3 font-semibold">Règlement</th>
               <th scope="col" class="px-4 py-3 text-right font-semibold">Montant</th>
-              @if (canReadReceipt()) { <th scope="col" class="px-4 py-3 text-right font-semibold sm:pr-6">Reçu</th> }
+              <th scope="col" class="px-4 py-3 text-right font-semibold sm:pr-6">Actions</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-line-soft">
@@ -65,15 +65,18 @@
               <tr class="hover:bg-subtle">
                 <td class="whitespace-nowrap px-4 py-3 text-ink-2 sm:pl-6"><time [attr.datetime]="payment.receivedAt">{{ payment.receivedAt | date: 'dd/MM/yyyy' }}<span class="block text-xs text-ink-4">{{ payment.receivedAt | date: 'HH:mm' }}</span></time></td>
                 <th scope="row" class="px-4 py-3 text-left font-semibold">
-                  <button class="min-h-11 text-left sm:min-h-6 font-semibold text-brand-500 hover:underline focus-visible:outline-2 focus-visible:outline-brand-500" type="button" [attr.aria-label]="'Voir le dossier de ' + payment.studentFirstName + ' ' + payment.studentLastName" (click)="openStudent(payment)">{{ payment.studentFirstName }} {{ payment.studentLastName }}</button>
+                  {{ payment.studentFirstName }} {{ payment.studentLastName }}
                   <span class="block text-xs font-normal text-ink-4">{{ payment.studentNumber }}{{ payment.schoolClassName ? ' · ' + payment.schoolClassName : '' }}</span>
                 </th>
                 <td class="px-4 py-3 text-ink-2">{{ payment.feeName }}@if (payment.feeTypeName !== payment.feeName) { <span class="block text-xs text-ink-4">{{ payment.feeTypeName }}</span> }</td>
-                <td class="px-4 py-3 text-ink-2">{{ payment.paymentMethodName }}@if (payment.reference) { <span class="block text-xs text-ink-4 [overflow-wrap:anywhere]">Réf. {{ payment.reference }}</span> }<span class="block text-xs text-ink-4">Reçu {{ payment.receiptNumber }}</span></td>
+                <td class="px-4 py-3 text-ink-2">{{ payment.paymentMethodName }}@if (payment.reference) { <span class="block text-xs text-ink-4 [overflow-wrap:anywhere]">Réf. {{ payment.reference }}</span> }<span class="block text-xs text-ink-4">Reçu {{ payment.receiptNumber }}</span>@if (loadingReceiptId() === payment.id) { <span class="block text-xs text-ink-4" role="status">Ouverture du reçu…</span> }</td>
                 <td class="px-4 py-3 text-right"><span class="block font-semibold whitespace-nowrap tabular-nums text-ink">{{ payment.amount | money: payment.currency }}</span><app-reversal-badge [amount]="payment.amount" [reversed]="payment.reversedAmount" [currency]="payment.currency" /></td>
-                @if (canReadReceipt()) {
-                  <td class="cell-actions px-4 py-3 text-right sm:pr-6"><button class="btn btn-quiet whitespace-nowrap" type="button" aria-haspopup="dialog" [disabled]="loadingReceiptId() !== null" [attr.aria-busy]="loadingReceiptId() === payment.id" [attr.aria-label]="'Voir le reçu ' + payment.receiptNumber" (click)="openReceipt(payment)">{{ loadingReceiptId() === payment.id ? 'Ouverture…' : 'Voir' }}</button></td>
-                }
+                <td class="cell-actions px-4 py-3 text-right sm:pr-6">
+                  <app-table-actions [label]="'Actions du paiement ' + payment.receiptNumber">
+                    <button type="button" (click)="openStudent(payment)" appTableAction="view">Voir le dossier de l’élève</button>
+                    @if (canReadReceipt()) { <button type="button" aria-haspopup="dialog" [disabled]="loadingReceiptId() !== null" (click)="openReceipt(payment)" appTableAction="receipt">Voir le reçu</button> }
+                  </app-table-actions>
+                </td>
               </tr>
             }
           </tbody>

@@ -13,12 +13,14 @@ import { CurrencyLabelPipe, MoneyPipe } from '../../../shared/money/money.pipe';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { serverPages } from '../../../shared/pagination/server-pages';
 import { ReversalBadgeComponent } from '../../../shared/reversal-badge/reversal-badge.component';
+import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
+import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { PaymentReceiptDialogComponent } from '../payment-receipt-dialog/payment-receipt-dialog.component';
 
 /** Paiements de l'année pour toute l'école, filtrés et paginés par le serveur. */
 @Component({
   selector: 'app-payment-history',
-  imports: [CurrencyLabelPipe, DatePipe, FormsModule, MoneyPipe, PaginationComponent, PaymentReceiptDialogComponent, ReversalBadgeComponent],
+  imports: [CurrencyLabelPipe, DatePipe, FormsModule, MoneyPipe, PaginationComponent, PaymentReceiptDialogComponent, ReversalBadgeComponent, TableActionDirective, TableActionsComponent],
   templateUrl: './payment-history.component.html',
   styleUrl: './payment-history.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush
