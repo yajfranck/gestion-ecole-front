@@ -11,7 +11,7 @@
     @if (canView('fees')) { <button class="tab" type="button" (click)="selectView('fees')" [attr.aria-pressed]="activeView() === 'fees'">Frais</button> }
     @if (canView('models')) { <button class="tab" type="button" (click)="selectView('models')" [attr.aria-pressed]="activeView() === 'models'">Modèles de paiement</button> }
     @if (canView('history')) { <button class="tab" type="button" (click)="selectView('history')" [attr.aria-pressed]="activeView() === 'history'">Historique</button> }
-    @if (canView('changes')) { <button class="tab" type="button" (click)="selectView('changes')" [attr.aria-pressed]="activeView() === 'changes'">Validations</button> }
+    @if (canView('changes')) { <button class="tab" type="button" (click)="selectView('changes')" [attr.aria-pressed]="activeView() === 'changes'">Validations{{ alerts.count() ? ' (' + alerts.count() + ')' : '' }}</button> }
     @if (canView('settings')) { <button class="tab" type="button" (click)="selectView('settings')" [attr.aria-pressed]="activeView() === 'settings'">Configuration</button> }
     @if (canView('installments')) { <button class="tab" type="button" (click)="selectView('installments')" [attr.aria-pressed]="activeView() === 'installments'">Échéances</button> }
   </nav>

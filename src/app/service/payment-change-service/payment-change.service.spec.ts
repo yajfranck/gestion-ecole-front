@@ -36,6 +36,8 @@ describe('PaymentChangeService', () => {
   it('liste, traite et règle la double validation', () => {
     api.search('school', 'PENDING', 2).subscribe();
     expect(http.expectOne(request => request.url === base).request.params.toString()).toBe('page=2&size=10&status=PENDING');
+    let count = 0; api.pendingCount('school').subscribe(value => count = value);
+    http.expectOne({ method: 'GET', url: `${base}/pending-count` }).flush({ count: 3 }); expect(count).toBe(3);
     api.approve('school', 'change').subscribe(); http.expectOne({ method: 'POST', url: `${base}/change/approval` });
     api.reject('school', 'change', 'Non').subscribe(); expect(http.expectOne(`${base}/change/rejection`).request.body).toEqual({ comment: 'Non' });
     api.settings('school').subscribe(); http.expectOne({ method: 'GET', url: `${base}/settings` });

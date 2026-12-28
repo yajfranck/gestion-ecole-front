@@ -1,0 +1,9 @@
+@if (workspace(); as current) {
+  <div class="space-y-5">
+    <header>
+      <h2 class="page-heading">Demandes de la caisse</h2>
+      <p class="section-hint">Opérations financières soumises à double validation.</p>
+    </header>
+    <app-payment-change-review [establishmentId]="current.establishmentId" />
+  </div>
+}

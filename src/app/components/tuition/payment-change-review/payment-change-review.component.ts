@@ -8,6 +8,7 @@ import type { Employee } from '../../../models/employee/employee.model';
 import type { Page } from '../../../models/page/page.model';
 import { PAYMENT_CHANGE_STATUS_LABELS, type PaymentChange, type PaymentChangeSettings, type PaymentChangeStatus } from '../../../models/payment-change/payment-change.model';
 import { EmployeeService } from '../../../service/employee-service/employee.service';
+import { PaymentChangeAlertService } from '../../../service/payment-change-alert-service/payment-change-alert.service';
 import { PaymentChangeService } from '../../../service/payment-change-service/payment-change.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { apiError } from '../../../shared/api-error';
@@ -26,6 +27,7 @@ import { serverPages } from '../../../shared/pagination/server-pages';
 })
 export class PaymentChangeReviewComponent {
   private readonly api = inject(PaymentChangeService);
+  private readonly alerts = inject(PaymentChangeAlertService);
   private readonly employeeApi = inject(EmployeeService);
   private readonly access = inject(WorkspaceAccessService);
   private readonly toast = inject(ToastService);
@@ -132,7 +134,7 @@ export class PaymentChangeReviewComponent {
   private process(change: PaymentChange, request: Observable<PaymentChange>, message: string, failed: (error: unknown) => void, done: () => void): void {
     this.processingId.set(change.id);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => { this.processingId.set(null); this.toast.success(message); done(); this.changes.reload(); },
+      next: () => { this.processingId.set(null); this.toast.success(message); done(); this.changes.reload(); this.alerts.refresh(); },
       error: (error: unknown) => { this.processingId.set(null); failed(error); this.changes.reload(); }
     });
   }

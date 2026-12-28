@@ -132,7 +132,7 @@ export const PAYMENT_MODE_LABELS: Record<PaymentMode, string> = { FULL: 'Paiemen
 /** Décisions tracées sur un échéancier. */
 export const FINANCIAL_EVENT_LABELS: Readonly<Record<string, string | undefined>> = {
   INITIALIZED: 'Échéancier créé', REOPENED: 'Échéancier rouvert par une nouvelle inscription', PLAN_CHANGED: 'Modèle de paiement choisi à l’encaissement', DEFER: 'Échéance reportée', RESCHEDULE: 'Solde rééchelonné',
-  DISCOUNT: 'Réduction accordée', WAIVE: 'Solde exonéré', CANCEL: 'Solde annulé', PARTIAL_PAYMENT_DEROGATION: 'Versement partiel accepté par dérogation',
+  DISCOUNT: 'Réduction accordée', WAIVE: 'Solde exonéré', CANCEL: 'Solde annulé', PARTIAL_PAYMENT_DEROGATION: 'Versement partiel accepté par dérogation', INSTALLMENT_ORDER_DEROGATION: 'Tranche réglée avant une précédente, par dérogation',
   REFUND: 'Paiement remboursé', VOID: 'Paiement annulé'
 };
 export const INSTALLMENT_STATUS_LABELS: Record<InstallmentStatus, string> = { PENDING: 'En attente', PARTIALLY_PAID: 'Partiellement réglée', PAID: 'Réglée', CANCELLED: 'Annulée', WAIVED: 'Exonérée' };

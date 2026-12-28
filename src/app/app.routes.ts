@@ -71,6 +71,7 @@ export const routes: Routes = [
 					{ path: 'referentials', title: 'Matières | Gestion École', loadComponent: () => import('./components/establishment/establishment-referentials/establishment-referentials.component').then(module => module.EstablishmentReferentialsComponent), data: { permissionRule: features.subjects } },
 					{ path: 'announcements', title: 'Annonces | Gestion École', loadComponent: () => import('./components/communication/announcement-list/announcement-list.component').then(module => module.AnnouncementListComponent), data: { permissionRule: features.announcements } },
 					{ path: 'conversations', title: 'Messages | Gestion École', loadComponent: () => import('./components/communication/conversation-workspace/conversation-workspace.component').then(module => module.ConversationWorkspaceComponent), data: { permissionRule: features.conversations } },
+					{ path: 'payment-changes', title: 'Demandes de la caisse | Gestion École', loadComponent: () => import('./components/tuition/payment-change-page/payment-change-page.component').then(module => module.PaymentChangePageComponent), data: { permissions: ['can_payment_change_read'] } },
 					{ path: 'subscription', title: 'Abonnement | Gestion École', loadComponent: () => import('./components/subscription/subscription-overview/subscription-overview.component').then(module => module.SubscriptionOverviewComponent), data: { permissionRule: features.subscription } },
 					{
 						path: 'school-years/:academicYearId',

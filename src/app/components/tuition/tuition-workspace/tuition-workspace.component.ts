@@ -40,6 +40,7 @@ import { PaymentPlanManagerComponent } from '../payment-plan-manager/payment-pla
 import { PaymentScheduleService } from '../../../service/payment-schedule-service/payment-schedule.service';
 import type { PaymentPlan } from '../../../models/payment-schedule/payment-schedule.model';
 import { PaymentChangeReviewComponent } from '../payment-change-review/payment-change-review.component';
+import { PaymentChangeAlertService } from '../../../service/payment-change-alert-service/payment-change-alert.service';
 import { TuitionFeeWizardComponent } from '../tuition-fee-wizard/tuition-fee-wizard.component';
 import { subscriptionError } from '../../../shared/subscription-error';
 
@@ -62,6 +63,7 @@ export class TuitionWorkspaceComponent implements OnInit {
   private readonly confirmation = inject(ConfirmationDialogService);
   protected readonly access = inject(WorkspaceAccessService);
   private readonly tuitionService = inject(TuitionService);
+  protected readonly alerts = inject(PaymentChangeAlertService);
   private readonly paymentSchedules = inject(PaymentScheduleService);
 
   readonly establishmentId = input.required<string>();

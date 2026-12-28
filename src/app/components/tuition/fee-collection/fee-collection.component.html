@@ -165,7 +165,7 @@
                 @if (items.length) {
                   <fieldset class="m-0 min-w-0 border-0 p-0 md:col-span-2" [disabled]="saving()" aria-describedby="tranches-hint">
                     <legend class="form-label">Tranches à encaisser</legend>
-                    <p id="tranches-hint" class="form-hint">Les tranches se règlent dans l’ordre des échéances : cocher une tranche coche aussi les précédentes. Le montant reçu se calcule tout seul et reste modifiable.</p>
+                    <p id="tranches-hint" class="form-hint">Cochez les tranches que la famille règle. Le montant reçu se calcule tout seul et reste modifiable. Régler une tranche avant une précédente non soldée demande une dérogation.</p>
                     <ul class="mt-2 divide-y divide-line-soft rounded-lg border border-line">
                       @for (item of items; track item.order) {
                         <li>
@@ -181,6 +181,7 @@
                         </li>
                       }
                     </ul>
+                    @if (outOfOrder()) { <p class="mt-2 text-sm font-semibold text-warning" role="status">{{ skippedLabels() }} : non soldé avant la tranche choisie. Une dérogation est nécessaire ; ce reste demeure dû à sa date.</p> }
                   </fieldset>
                 }
               }
@@ -199,8 +200,8 @@
             <label class="form-field">
               <span class="form-label is-required">Montant reçu</span>
               <input class="form-control" name="collectionAmount" required type="number" min="0.01" step="0.01" [ngModel]="amount()" (ngModelChange)="amount.set($event)" [disabled]="saving()">
-              @if (refused()) { <span class="form-error">Ce modèle n’accepte pas un versement inférieur à {{ money(expected()) }}.</span> }
-              @else if (belowExpected() && !needsDerogation()) { <span class="form-hint">Versement partiel accepté : {{ money(expected()) }} étaient attendus.</span> }
+              @if (refused()) { <span class="form-error">Ce modèle n’accepte pas un versement inférieur à {{ money(minimum()) }}.</span> }
+              @else if (belowExpected() && !needsDerogation()) { <span class="form-hint">Versement partiel accepté : {{ money(minimum()) }} étaient attendus.</span> }
             </label>
             <label class="form-field">
               <span class="form-label is-required">Moyen de paiement</span>
@@ -219,7 +220,7 @@
                   <span class="form-hint">Le motif vaut aussi approbation du report du solde lorsque le modèle de paiement l’exige. Le motif, votre compte et la date sont conservés dans l’historique de l’échéancier.</span>
                 </label>
               } @else {
-                <p class="form-error form-field-wide" role="alert">Une dérogation est nécessaire et votre compte ne permet pas de l’accorder. Encaissez au moins {{ money(expected()) }} ou adressez-vous à une personne habilitée.</p>
+                <p class="form-error form-field-wide" role="alert">Une dérogation est nécessaire et votre compte ne permet pas de l’accorder. {{ outOfOrder() ? 'Réglez d’abord ' + skippedLabels() : 'Encaissez au moins ' + money(minimum()) }} ou adressez-vous à une personne habilitée.</p>
               }
             }
             <app-other-payment-description [method]="method()" [(description)]="methodDescription" [disabled]="saving()" />

@@ -208,6 +208,7 @@ export const API_PERMISSIONS = [
   ["GET", "/establishments/{establishmentId}/school-years/{academicYearId}/fee-collections/form", "can_payment_record"],
   ["POST", "/establishments/{establishmentId}/school-years/{academicYearId}/fee-collections", "can_payment_record"],
   ["GET", "/establishments/{establishmentId}/payment-changes", "can_payment_change_read"],
+  ["GET", "/establishments/{establishmentId}/payment-changes/pending-count", "can_payment_change_review"],
   ["POST", "/establishments/{establishmentId}/payment-changes/payment-plans", "can_payment_change_create"],
   ["POST", "/establishments/{establishmentId}/payment-changes/school-years/{academicYearId}/fee-collections", "can_payment_change_create"],
   ["POST", "/establishments/{establishmentId}/payment-changes/school-years/{academicYearId}/students/{studentId}/payment-schedules/{chargeId}/adjustments", "can_payment_change_create"],

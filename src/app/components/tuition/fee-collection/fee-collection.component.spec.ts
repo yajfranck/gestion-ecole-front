@@ -176,20 +176,66 @@ describe('FeeCollectionComponent', () => {
     const boxes = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLInputElement>('input[name^="tranche-"]'));
     const checked = (root: HTMLElement) => boxes(root).map(box => box.checked);
 
-    it('coche la tranche attendue, puis suit les cases dans l’ordre des échéances', () => {
+    it('coche la tranche attendue, puis additionne les cases cochées dans l’ordre', () => {
       const { component, open, fixture, root, post } = create();
       open(form({ options: [option({ installments })] }));
       expect(boxes(root).map(box => box.name)).toEqual(['tranche-1', 'tranche-2', 'tranche-3']);
       expect(checked(root)).toEqual([true, false, false]);
+      boxes(root)[1].click(); fixture.detectChanges();
       boxes(root)[2].click(); fixture.detectChanges();
       expect(checked(root)).toEqual([true, true, true]);
       expect(component['amount']()).toBe(300);
-      boxes(root)[1].click(); fixture.detectChanges();
-      expect(checked(root)).toEqual([true, false, false]);
-      expect(component['amount']()).toBe(100);
-      boxes(root)[1].click(); fixture.detectChanges();
+      boxes(root)[2].click(); fixture.detectChanges();
       component['submit']();
-      expect(post().request.body).toEqual(jasmine.objectContaining({ amount: 200, paymentPlanId: 'plan' }));
+      const body = post().request.body;
+      expect(body).toEqual(jasmine.objectContaining({ amount: 200, paymentPlanId: 'plan' }));
+      expect(body.installmentOrders).toBeUndefined();
+    });
+
+    /** Décoche la première tranche et coche la deuxième. */
+    const pickSecond = ({ fixture, root }: ReturnType<typeof create>) => {
+      boxes(root)[0].click(); fixture.detectChanges();
+      boxes(root)[1].click(); fixture.detectChanges();
+    };
+
+    it('règle une tranche avant la précédente avec un motif de dérogation', () => {
+      const ctx = create([...CASHIER, 'can_payment_schedule_override']), { component, open, fixture, root, post, http } = ctx;
+      open(form({ options: [option({ installments })] }));
+      pickSecond(ctx);
+      expect(checked(root)).toEqual([false, true, false]);
+      expect(component['amount']()).toBe(100);
+      expect(root.textContent).toContain('« Tranche 1 » : non soldé');
+      component['submit']();
+      expect(component['error']()).toContain('motif');
+      component['derogationReason'].set('Accord');
+      component['amount'].set(150); component['submit']();
+      expect(component['error']()).toContain('dépasse les tranches cochées');
+      http.verify();
+      component['amount'].set(100); component['submit']();
+      expect(post().request.body).toEqual(jasmine.objectContaining({ amount: 100, installmentOrders: [2], derogationReason: 'Accord' }));
+      // Recocher la première tranche rétablit l'ordre.
+      boxes(root)[0].click(); fixture.detectChanges();
+      expect(component['needsDerogation']()).toBeFalse();
+      expect(component['amount']()).toBe(200);
+    });
+
+    it('envoie ce choix à la double validation pour la caisse', () => {
+      const ctx = create([...CASHIER, 'can_payment_change_create']), { component, open, root, http } = ctx;
+      open(form({ options: [option({ installments })] }));
+      pickSecond(ctx);
+      expect(root.textContent).toContain('Demander la dérogation');
+      component['derogationReason'].set('Demande des parents'); component['submit']();
+      const call = http.expectOne(request => request.url.endsWith('/payment-changes/school-years/year/fee-collections'));
+      expect(call.request.body).toEqual(jasmine.objectContaining({ amount: 100, installmentOrders: [2] }));
+    });
+
+    it('oriente vers la tranche précédente sans droit de dérogation', () => {
+      const ctx = create(), { component, open, root, http } = ctx;
+      open(form({ options: [option({ installments })] }));
+      pickSecond(ctx);
+      expect(root.textContent).toContain('Réglez d’abord « Tranche 1 »');
+      component['submit']();
+      http.verify();
     });
 
     it('signale une tranche entamée par un montant saisi à la main', () => {

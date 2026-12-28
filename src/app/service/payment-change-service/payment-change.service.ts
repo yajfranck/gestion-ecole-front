@@ -1,7 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { map, type Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SILENT_FORBIDDEN } from '../../core/permission.interceptor';
 import { DEFAULT_PAGE_SIZE, type Page } from '../../models/page/page.model';
 import type { PaymentChange, PaymentChangeSettings, PaymentChangeSettingsRequest, PaymentChangeStatus, PaymentPlanChangeRequest } from '../../models/payment-change/payment-change.model';
 import type { ScheduleAdjustment } from '../../models/payment-schedule/payment-schedule.model';
@@ -19,6 +20,10 @@ export class PaymentChangeService {
   }
   search(school: string, status: PaymentChangeStatus | '', page: number): Observable<Page<PaymentChange>> {
     return this.http.get<Page<PaymentChange>>(this.url(school), { params: { page, size: DEFAULT_PAGE_SIZE, ...(status ? { status } : {}) } });
+  }
+  /** Demandes que l'utilisateur peut traiter ; lecture d'arrière-plan, sans message en cas de refus. */
+  pendingCount(school: string): Observable<number> {
+    return this.http.get<{ count: number }>(this.url(school, 'pending-count'), { context: new HttpContext().set(SILENT_FORBIDDEN, true) }).pipe(map(result => result.count));
   }
   requestPlan(school: string, request: PaymentPlanChangeRequest, key: string): Observable<PaymentChange> {
     return this.request(this.url(school, 'payment-plans'), request, key);

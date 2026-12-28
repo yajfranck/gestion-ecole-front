@@ -5,6 +5,7 @@ import { of, throwError } from 'rxjs';
 import type { Employee } from '../../../models/employee/employee.model';
 import type { PaymentChange } from '../../../models/payment-change/payment-change.model';
 import { EmployeeService } from '../../../service/employee-service/employee.service';
+import { PaymentChangeAlertService } from '../../../service/payment-change-alert-service/payment-change-alert.service';
 import { PaymentChangeService } from '../../../service/payment-change-service/payment-change.service';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import { paymentChange } from '../../../testing/payment-change-fixture';
@@ -25,15 +26,16 @@ describe('PaymentChangeReviewComponent', () => {
     const employees = jasmine.createSpyObj<EmployeeService>('EmployeeService', ['getEmployees']);
     const employee = { firstName: 'Ada', lastName: 'Lovelace', positionName: 'Directrice', enabled: true, loginEnabled: true };
     employees.getEmployees.and.returnValue(of([{ ...employee, id: 'ada' }, { ...employee, id: 'off', firstName: 'Sans', loginEnabled: false }] as unknown as Employee[]));
+    const alerts = jasmine.createSpyObj<PaymentChangeAlertService>('PaymentChangeAlertService', ['refresh']);
     const confirm = jasmine.createSpy('confirm').and.callFake((_: string, accept: () => void) => accept());
     TestBed.configureTestingModule({ imports: [PaymentChangeReviewComponent], providers: [provideZonelessChangeDetection(), providePermissionFixture(permissions),
-      { provide: PaymentChangeService, useValue: api }, { provide: EmployeeService, useValue: employees }, { provide: ConfirmationDialogService, useValue: { confirm } }] });
+      { provide: PaymentChangeService, useValue: api }, { provide: PaymentChangeAlertService, useValue: alerts }, { provide: EmployeeService, useValue: employees }, { provide: ConfirmationDialogService, useValue: { confirm } }] });
     const fixture = TestBed.createComponent(PaymentChangeReviewComponent);
     fixture.componentRef.setInput('establishmentId', 'school');
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const button = (text: string) => Array.from(root.querySelectorAll('button')).find(item => item.textContent?.trim() === text);
-    return { fixture, component: fixture.componentInstance, root, api, employees, confirm, button };
+    return { fixture, component: fixture.componentInstance, root, api, employees, confirm, button, alerts };
   }
 
   it('montre à la caisse ses demandes, sans validation ni réglage', () => {
@@ -47,11 +49,12 @@ describe('PaymentChangeReviewComponent', () => {
   });
 
   it('valide la demande d’une autre personne et signale la modification', () => {
-    const { component, button, api } = create(REVIEWER);
+    const { component, button, api, alerts } = create(REVIEWER);
     let applied = 0; component.applied.subscribe(() => applied++);
     button('Valider')!.click();
     expect(api.approve).toHaveBeenCalledOnceWith('school', 'change');
     expect(applied).toBe(1);
+    expect(alerts.refresh).toHaveBeenCalledTimes(1);
     expect(api.search).toHaveBeenCalledTimes(2);
   });
 

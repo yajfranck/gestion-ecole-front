@@ -27,6 +27,8 @@ export interface CollectFeeRequest {
   readonly schoolClassId?: string; readonly paymentPlanId?: string;
   readonly amount: number; readonly paymentMethodCode: string; readonly reference?: string; readonly description?: string;
   readonly applyProposedDiscount?: boolean; readonly derogationReason?: string;
+  /** Rangs des tranches réglées, seulement si une tranche antérieure reste impayée. */
+  readonly installmentOrders?: readonly number[];
 }
 export interface FeeCollectionResult {
   readonly feeId: string; readonly chargeId: string; readonly discount: number; readonly net: number;

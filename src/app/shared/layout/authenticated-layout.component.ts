@@ -8,6 +8,7 @@ import { WorkspaceContextService } from '../workspace-context.service';
 import { PendingChangesService } from '../pending-changes.service';
 import { EstablishmentNavComponent } from '../../components/establishment/establishment-nav/establishment-nav.component';
 import { CommunicationIndicatorComponent, schoolInbox } from '../../components/communication/communication-indicator/communication-indicator.component';
+import { PaymentChangeIndicatorComponent } from '../../components/tuition/payment-change-indicator/payment-change-indicator.component';
 import { SubscriptionBannerComponent } from '../../components/subscription/subscription-banner/subscription-banner.component';
 import { LicenseAccessService } from '../../core/license-access.service';
 import { CommunicationSummaryService } from '../../service/communication-summary-service/communication-summary.service';
@@ -16,7 +17,7 @@ import { AppLogoComponent } from '../app-logo/app-logo.component';
 
 @Component({
   selector: 'app-authenticated-layout',
-  imports: [AppLogoComponent, PermissionDirective, RouterLink, RouterLinkActive, RouterOutlet, EstablishmentNavComponent, CommunicationIndicatorComponent, SubscriptionBannerComponent],
+  imports: [AppLogoComponent, PermissionDirective, RouterLink, RouterLinkActive, RouterOutlet, EstablishmentNavComponent, CommunicationIndicatorComponent, PaymentChangeIndicatorComponent, SubscriptionBannerComponent],
   templateUrl: './authenticated-layout.component.html',
   styleUrl: './authenticated-layout.component.css'
 })

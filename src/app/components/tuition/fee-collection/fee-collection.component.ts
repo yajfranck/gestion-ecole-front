@@ -83,6 +83,8 @@ export class FeeCollectionComponent {
   protected readonly schoolClassId = signal('');
   protected readonly choice = signal('');
   protected readonly amount = signal<number | null>(null);
+  /** Rangs cochés quand ils ne suivent pas l'ordre des échéances ; null : les tranches cochées se déduisent du montant. */
+  private readonly picked = signal<readonly number[] | null>(null);
   protected readonly method = signal('');
   protected readonly reference = signal('');
   protected readonly methodDescription = signal('');
@@ -119,9 +121,11 @@ export class FeeCollectionComponent {
   /** Montant maximal encaissable, remise choisie déduite. */
   protected readonly payable = computed(() => this.isCustom() ? Number(this.otherAmount() ?? 0) : Math.max(0, cents((this.option()?.balance ?? 0) - this.discount())));
   protected readonly expected = computed(() => this.isCustom() ? this.payable() : Math.min(this.payable(), this.option()?.expectedAmount ?? 0));
+  /** Seuil du versement partiel : la première tranche choisie quand l'ordre n'est pas suivi. */
+  protected readonly minimum = computed(() => this.outOfOrder() ? this.tranches().find(item => item.picked)!.due : this.expected());
   protected readonly belowExpected = computed(() => {
     const amount = Number(this.amount() ?? 0);
-    return !this.isCustom() && amount > 0 && amount < this.expected();
+    return !this.isCustom() && amount > 0 && amount < this.minimum();
   });
   /**
    * Tranches restantes, de la plus proche à la plus lointaine : l'ordre dans lequel le serveur affecte un versement.
@@ -131,18 +135,26 @@ export class FeeCollectionComponent {
     const option = this.option();
     if (!option || option.installments.length < 2 && !option.paid) return [];
     const sorted = [...option.installments].sort((a, b) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999') || a.order - b.order);
-    const payable = this.payable(), received = cents(Number(this.amount() ?? 0));
-    let total = 0;
+    const payable = this.payable(), received = cents(Number(this.amount() ?? 0)), picked = this.picked();
+    let owed = 0, total = 0;
     return sorted.map(item => {
-      const before = Math.min(total, payable);
-      total = cents(total + item.amount);
-      const upTo = Math.min(total, payable);
-      const due = cents(upTo - before);
-      return { ...item, due, before, upTo, selected: due > 0 && received >= upTo, partial: received > before && received < upTo ? cents(received - before) : 0 };
+      const due = cents(Math.min(cents(owed + item.amount), payable) - Math.min(owed, payable));
+      owed = cents(owed + item.amount);
+      if (picked && !picked.includes(item.order)) return { ...item, due, picked: false, selected: false, partial: 0 };
+      const before = total;
+      total = cents(total + due);
+      return { ...item, due, picked: due > 0 && received > before, selected: due > 0 && received >= total, partial: received > before && received < total ? cents(received - before) : 0 };
     });
   });
+  /** Tranches laissées impayées avant la dernière tranche réglée : elles exigent une dérogation. */
+  protected readonly skipped = computed<Tranche[]>(() => {
+    const items = this.tranches(), last = items.map(item => item.picked).lastIndexOf(true);
+    return items.slice(0, Math.max(0, last)).filter(item => item.due > 0 && !item.picked);
+  });
+  protected readonly outOfOrder = computed(() => this.skipped().length > 0);
+  protected readonly skippedLabels = computed(() => this.skipped().map(item => `« ${item.label} »`).join(', '));
   protected readonly refused = computed(() => this.belowExpected() && this.option()?.partialPaymentPolicy === 'REFUSED');
-  protected readonly needsDerogation = computed(() => this.derogationAsked()
+  protected readonly needsDerogation = computed(() => this.derogationAsked() || this.outOfOrder()
     || (this.belowExpected() && this.option()?.partialPaymentPolicy === 'DEROGATION_REQUIRED')
     || (this.applyDiscount() && !!this.option()?.discountProposal?.derogationRequired));
 
@@ -227,15 +239,20 @@ export class FeeCollectionComponent {
 
   protected selectFee(id: string): void {
     this.choice.set(id);
+    this.picked.set(null);
     this.applyDiscount.set(false);
     this.derogationAsked.set(false); this.derogationReason.set('');
     this.error.set(null);
     this.amount.set(id === CUSTOM_FEE ? this.otherAmount() : this.expected() || null);
   }
 
-  /** Cocher une tranche règle aussi les précédentes ; la décocher retire aussi les suivantes. */
+  /** Chaque tranche se coche librement ; en laisser une impayée avant une autre demande une dérogation. */
   protected toggleTranche(tranche: Tranche, box: HTMLInputElement): void {
-    this.amount.set((box.checked ? tranche.upTo : tranche.before) || null);
+    const chosen = new Set(this.picked() ?? this.tranches().filter(item => item.selected).map(item => item.order));
+    if (box.checked) chosen.add(tranche.order); else chosen.delete(tranche.order);
+    const open = this.tranches().filter(item => item.due > 0), kept = open.filter(item => chosen.has(item.order));
+    this.picked.set(kept.some((item, index) => item !== open[index]) ? kept.map(item => item.order) : null);
+    this.amount.set(cents(kept.reduce((total, item) => total + item.due, 0)) || null);
     this.error.set(null);
     // Une tranche encore entamée par le montant saisi n'est pas cochée : la case suit toujours le montant.
     box.checked = this.tranches().find(item => item.order === tranche.order)?.selected ?? false;
@@ -248,7 +265,9 @@ export class FeeCollectionComponent {
   }
 
   protected toggleDiscount(apply: boolean): void {
-    const untouched = this.amount() === this.expected();
+    const untouched = this.amount() === this.expected() || this.picked() !== null;
+    // La remise change le montant des tranches : le choix repart de la tranche attendue.
+    this.picked.set(null);
     this.applyDiscount.set(apply);
     if (untouched || Number(this.amount()) > this.payable()) this.amount.set(this.expected() || null);
   }
@@ -292,7 +311,8 @@ export class FeeCollectionComponent {
       ...(reference ? { reference } : {}),
       ...(this.method() === 'OTHER' ? { description: this.methodDescription().trim() } : {}),
       ...(this.applyDiscount() ? { applyProposedDiscount: true } : {}),
-      ...(this.needsDerogation() ? { derogationReason: this.derogationReason().trim() } : {})
+      ...(this.needsDerogation() ? { derogationReason: this.derogationReason().trim() } : {}),
+      ...(this.outOfOrder() ? { installmentOrders: this.tranches().filter(item => item.picked).map(item => item.order) } : {})
     };
     this.saving.set(true); this.error.set(null);
     if (this.needsDerogation() && this.canRequestDerogation()) { this.requestDerogation(request); return; }
@@ -309,7 +329,7 @@ export class FeeCollectionComponent {
       error: (error: unknown) => {
         this.saving.set(false);
         const code = paymentRuleCode(error);
-        if (code === 'PAYMENT_DEROGATION_REQUIRED' || code === 'DISCOUNT_DEROGATION_REQUIRED' || deferralApprovalNeeded(error)) this.derogationAsked.set(true);
+        if (code === 'PAYMENT_DEROGATION_REQUIRED' || code === 'DISCOUNT_DEROGATION_REQUIRED' || code === 'INSTALLMENT_ORDER_DEROGATION_REQUIRED' || deferralApprovalNeeded(error)) this.derogationAsked.set(true);
         this.error.set(apiError(error));
       }
     });
@@ -338,7 +358,9 @@ export class FeeCollectionComponent {
     const amount = Number(this.amount());
     if (!validTuitionAmount(amount)) return 'Saisissez un montant reçu positif, avec deux décimales au plus.';
     if (amount > this.payable()) return `Le montant reçu ne peut pas dépasser le solde de ${this.money(this.payable())}.`;
-    if (this.refused()) return `Le modèle de paiement n’accepte pas un versement inférieur à ${this.money(this.expected())}.`;
+    const chosen = this.tranches().filter(item => item.picked).reduce((total, item) => total + item.due, 0);
+    if (this.outOfOrder() && amount > cents(chosen)) return `Le montant reçu dépasse les tranches cochées (${this.money(cents(chosen))}). Cochez une autre tranche ou corrigez le montant.`;
+    if (this.refused()) return `Le modèle de paiement n’accepte pas un versement inférieur à ${this.money(this.minimum())}.`;
     if (this.needsDerogation()) {
       if (!this.canDerogate() && !this.canRequestDerogation()) return 'Cette opération exige une dérogation que votre compte ne permet pas d’accorder.';
       if (!this.derogationReason().trim()) return 'Renseignez le motif de la dérogation.';
@@ -373,6 +395,7 @@ export class FeeCollectionComponent {
   protected money(amount: number, currency = this.currency()): string { return formatMoney(amount, currency); }
 
   private resetPayment(): void {
+    this.picked.set(null);
     this.reference.set(''); this.methodDescription.set('');
     this.otherDescription.set(''); this.otherAmount.set(null); this.amount.set(null); this.choice.set('');
   }
@@ -392,8 +415,9 @@ export class FeeCollectionComponent {
 interface Tranche extends CollectionInstallment {
   /** Montant à régler, remise choisie déduite. */
   readonly due: number;
-  /** Cumul des tranches précédentes, puis cumul jusqu'à celle-ci incluse. */
-  readonly before: number; readonly upTo: number;
+  /** Réglée, même en partie, par ce versement. */
+  readonly picked: boolean;
+  /** Réglée en entier : la case est cochée. */
   readonly selected: boolean;
   /** Part couverte par le montant saisi quand il n'atteint pas la tranche entière. */
   readonly partial: number;
