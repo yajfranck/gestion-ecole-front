@@ -58,6 +58,9 @@ export class FeeCollectionComponent {
    * puis l'éligibilité de l'élève à ce type est expliquée avant tout formulaire.
    */
   readonly fixedStudent = input<Student | null>(null);
+  /** Type de frais et classe envisagée d'un élève venu d'une demande d'admission, pas encore inscrit. */
+  readonly initialFeeTypeId = input('');
+  readonly initialClassId = input('');
   /** Un versement ou une inscription a modifié les soldes de l'année. */
   readonly collected = output<void>();
   /** Type de frais choisi (vide à la réinitialisation) : la liste des créances s'y restreint. */
@@ -171,7 +174,8 @@ export class FeeCollectionComponent {
   constructor() {
     effect(() => {
       this.establishmentId(); this.academicYearId(); this.fixedStudent();
-      untracked(() => this.reset());
+      const feeType = this.initialFeeTypeId();
+      untracked(() => { this.reset(); if (feeType) this.selectType(feeType); });
     });
     effect(() => {
       const first = defaultPaymentMethod(this.paymentMethods());
@@ -183,7 +187,7 @@ export class FeeCollectionComponent {
     this.feeTypeId.set(id);
     this.feeTypeChange.emit(id);
     this.studentExists.set(null);
-    this.schoolClassId.set('');
+    this.schoolClassId.set(this.initialClassId());
     this.result.set(null); this.enrollment.set(null);
     this.load();
   }

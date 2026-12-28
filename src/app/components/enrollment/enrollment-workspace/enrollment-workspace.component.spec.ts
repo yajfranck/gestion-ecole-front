@@ -156,12 +156,12 @@ describe('EnrollmentWorkspaceComponent', () => {
     fixture.nativeElement.querySelector('app-student-form form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     const updated = { ...component['students']()[0], firstName: 'Augusta' };
     const patch = http.expectOne(`${base}/students/st-1`); expect(patch.request.method).toBe('PATCH'); patch.flush(updated); fixture.detectChanges();
-    http.expectOne(`${base}/students/st-1/guardians`).flush([]); fixture.detectChanges();
+    http.expectOne(`${base}/students/st-1/guardians`).flush([]); http.expectOne(`${base}/students/st-1/pending-admission`).flush({ awaitingPayment: false, guardianName: null }); fixture.detectChanges();
     component['journey']()!.saveAndClose(); fixture.detectChanges();
     expect(component['journeyOpen']()).toBeFalse();
     expect(component['students']().filter(student => student.id === 'st-1')).toEqual([updated]);
     component['startJourney'](new Event('click'), store.list('school-1', 'year-1')[0]); fixture.detectChanges();
-    http.expectOne(`${base}/students/st-1/guardians`).flush([]); fixture.detectChanges();
+    http.expectOne(`${base}/students/st-1/guardians`).flush([]); http.expectOne(`${base}/students/st-1/pending-admission`).flush({ awaitingPayment: false, guardianName: null }); fixture.detectChanges();
     expect(component['students']()[0].firstName).toBe('Augusta');
     expect(store.list('school-1', 'year-1')[0].identity.firstName).toBe('Augusta');
     http.expectNone(request => request.method === 'POST' || request.method === 'PATCH'); http.verify();

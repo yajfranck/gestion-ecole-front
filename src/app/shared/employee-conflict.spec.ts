@@ -8,6 +8,7 @@ describe('employeeConflict', () => {
     expect(conflict('Employee already has an active access')).toContain('accès actif');
     expect(conflict('Employee is already active')).toContain('déjà actif');
     expect(conflict('Email is shared with an active employment in another establishment')).toContain('autre établissement');
+    expect(conflict('Email is used by a guardian or platform account')).toContain('compte parent');
     expect(conflict()).toContain('e-mail ou ce matricule');
   });
 });

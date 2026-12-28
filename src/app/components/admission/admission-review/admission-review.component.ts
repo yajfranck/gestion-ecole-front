@@ -1,22 +1,27 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, DestroyRef, inject, input, OnInit, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Observable } from 'rxjs';
+import { Observable, switchMap } from 'rxjs';
+import { COLLECT_FEE_PERMISSION } from '../../../core/feature-permissions';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
-import { ADMISSION_STATUS, AdmissionDetail, AdmissionDocument } from '../../../models/admission/admission.model';
+import { ADMISSION_STATUS, AdmissionDetail, AdmissionDocument, AdmissionRequiredFee } from '../../../models/admission/admission.model';
 import { GUARDIAN_RELATIONSHIPS } from '../../../models/guardian/guardian.model';
 import { AdmissionService } from '../../../service/admission-service/admission.service';
 import { FileDownloadService } from '../../../service/file-download-service/file-download.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
+import { MoneyPipe } from '../../../shared/money/money.pipe';
 import { admissionError } from '../../../shared/admission-error';
+import { DocumentViewerComponent } from '../../../shared/document-viewer/document-viewer.component';
+
+type Decision = 'accept' | 'invite' | 'changes' | 'reject';
 
 /** Lecture d'un dossier par l'école et décision. */
 @Component({
   selector: 'app-admission-review',
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [DatePipe, DocumentViewerComponent, FormsModule, MoneyPipe, NgTemplateOutlet, RouterLink],
   templateUrl: './admission-review.component.html',
   styleUrl: './admission-review.component.css'
 })
@@ -34,18 +39,30 @@ export class AdmissionReviewComponent implements OnInit {
   protected readonly detail = signal<AdmissionDetail | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
-  protected readonly decision = signal<'accept' | 'changes' | 'reject' | null>(null);
+  /** Pièce ouverte dans la visionneuse. */
+  protected readonly viewed = signal<string | null>(null);
+  protected readonly openDocument = (id: string) => this.api.download(this.establishmentId(), this.requestId(), id);
+  protected readonly decision = signal<Decision | null>(null);
+  /** Choix de l'école à l'acceptation : attendre l'encaissement ou inviter tout de suite. */
+  protected readonly paymentRequired = signal<boolean | null>(null);
   protected message = '';
   protected readonly labels = ADMISSION_STATUS;
   protected readonly relationships = GUARDIAN_RELATIONSHIPS;
   protected readonly canReview = computed(() => this.access.hasPermission('can_admission_review', this.establishmentId()));
   protected readonly canAccept = computed(() => this.canReview() && this.access.hasPermission('can_student_create', this.establishmentId()));
   protected readonly canReadStudent = computed(() => this.access.hasPermission('can_student_read', this.establishmentId()));
-  /** L'inscription exige un tuteur rattaché : elle suit l'acceptation de l'invitation. */
+  protected readonly canEnroll = computed(() => this.access.hasPermission('can_enrollment_create', this.establishmentId()));
+  protected readonly canCollect = computed(() => this.access.allows(COLLECT_FEE_PERMISSION, this.establishmentId()));
+  /** Premier frais réglé, exonéré ou non demandé. */
+  protected readonly nothingDue = computed(() => {
+    const fees = this.detail()?.requiredFees ?? [];
+    return !fees.length || fees.some(fee => fees.filter(item => item.academicYearId === fee.academicYearId).every(item => item.settled));
+  });
+  /** Une fois le parent rattaché, l'inscription reprend la classe demandée. */
   protected readonly enrollmentLink = computed(() => {
     const [request, context, school] = [this.detail()?.request, this.workspace.current(), this.establishmentId()];
     return request?.status === 'JOINED' && request.studentId && context?.establishmentId === school && context.academicYearId
-      && this.access.hasPermission('can_enrollment_create', school) ? ['/establishments', school, 'school-years', context.academicYearId, 'enrollments'] : null;
+      && this.canEnroll() ? ['/establishments', school, 'school-years', context.academicYearId, 'enrollments'] : null;
   });
   protected readonly missing = computed(() => {
     const detail = this.detail();
@@ -69,34 +86,51 @@ export class AdmissionReviewComponent implements OnInit {
     });
   }
 
-  protected choose(decision: 'accept' | 'changes' | 'reject' | null): void {
+  protected choose(decision: Decision | null): void {
     this.decision.set(decision);
     this.message = '';
+    this.paymentRequired.set(null);
     this.error.set(null);
+  }
+
+  /** Un message, ou un choix de paiement quand un frais reste dû. */
+  protected ready(): boolean {
+    const decision = this.decision();
+    if (decision === 'accept') return this.nothingDue() || this.paymentRequired() !== null;
+    return decision === 'invite' || !!this.message.trim();
   }
 
   protected confirm(): void {
     const decision = this.decision();
     const message = this.message.trim();
-    if (!decision || (decision !== 'accept' && !message)) return;
+    if (!decision || !this.ready()) return;
     const [school, id] = [this.establishmentId(), this.requestId()];
-    if (decision === 'accept') this.run(this.api.accept(school, id), 'Fiche élève créée et invitation envoyée au parent.');
-    else if (decision === 'changes') this.run(this.api.requestChanges(school, id, message), 'Complément demandé au parent.');
-    else this.run(this.api.reject(school, id, message), 'Demande refusée. Le parent est informé.');
+    if (decision === 'accept') this.run(this.api.accept(school, id, this.paymentRequired() ?? true), detail => detail.request.status === 'INVITED'
+      ? 'Fiche élève créée et invitation envoyée au parent.' : 'Fiche élève créée. Le parent est informé du paiement attendu.');
+    else if (decision === 'invite') this.invite(false);
+    else if (decision === 'changes') this.run(this.api.requestChanges(school, id, message), () => 'Complément demandé au parent.');
+    else this.run(this.api.reject(school, id, message), () => 'Demande refusée. Le parent est informé.');
   }
 
-  protected resend(): void { this.run(this.api.resendInvitation(this.establishmentId(), this.requestId()), 'Invitation renvoyée.'); }
+  protected invite(paymentRequired = true): void {
+    const [school, id] = [this.establishmentId(), this.requestId()];
+    this.run(this.api.sendInvitation(school, id, paymentRequired).pipe(switchMap(() => this.api.find(school, id))), () => 'Invitation envoyée au parent.');
+  }
 
-  private run(call: Observable<AdmissionDetail | void>, success: string): void {
+  protected feeLink(fee: AdmissionRequiredFee): string[] {
+    return ['/establishments', this.establishmentId(), 'school-years', fee.academicYearId, fee.enrollmentRequired ? 'enrollments' : 'finance'];
+  }
+
+  private run(call: Observable<AdmissionDetail>, success: (detail: AdmissionDetail) => string): void {
     if (this.busy()) return;
     this.setBusy(true);
     this.error.set(null);
     call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: detail => {
         this.setBusy(false);
-        if (detail) this.detail.set(detail);
+        this.detail.set(detail);
         this.decision.set(null);
-        this.toast.success(success);
+        this.toast.success(success(detail));
         this.changed.emit();
       },
       error: (error: unknown) => { this.setBusy(false); this.error.set(admissionError(error)); }

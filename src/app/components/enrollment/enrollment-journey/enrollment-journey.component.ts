@@ -1,11 +1,13 @@
 import { STUDENT_REINTEGRATION_MESSAGE } from '../../../shared/api-error';
 import { Component, computed, DestroyRef, effect, HostListener, inject, input, OnDestroy, output, signal, untracked, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { EnrollmentDraft, EnrollmentIdentity } from '../../../models/enrollment/enrollment-draft.model';
 import { Enrollment, EnrollmentCreation, isActiveEnrollment } from '../../../models/enrollment/enrollment.model';
 import { Guardian, LinkGuardianRequest } from '../../../models/guardian/guardian.model';
 import { SchoolClass } from '../../../models/school-class/school-class.model';
 import { Student } from '../../../models/student/student.model';
+import { AdmissionService } from '../../../service/admission-service/admission.service';
 import { EnrollmentDraftService } from '../../../service/enrollment-draft-service/enrollment-draft.service';
 import { EnrollmentContextService } from '../../../service/enrollment-context-service/enrollment-context.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
@@ -28,6 +30,7 @@ export class EnrollmentJourneyComponent implements OnDestroy {
   protected readonly access = inject(WorkspaceAccessService);
   private readonly drafts = inject(EnrollmentDraftService);
   private readonly context = inject(EnrollmentContextService);
+  private readonly admissions = inject(AdmissionService);
   private readonly toast = inject(ToastService);
   private readonly pending = inject(PendingChangesService);
   private readonly destroyRef = inject(DestroyRef);
@@ -49,6 +52,8 @@ export class EnrollmentJourneyComponent implements OnDestroy {
   protected readonly mode = signal<'new' | 'existing'>('new');
   protected readonly guardianReady = signal(false);
   protected readonly guardianPending = signal(false);
+  /** Parent invité seulement après le premier paiement : l'inscription se fait alors sans tuteur rattaché. */
+  protected readonly awaitedParent = signal<string | null>(null);
   protected readonly identityPending = signal(false);
   protected readonly storageError = signal<string | null>(null);
   protected readonly identityInitial = signal<EnrollmentIdentity | null>(null);
@@ -154,8 +159,25 @@ export class EnrollmentJourneyComponent implements OnDestroy {
   }
 
   protected onGuardians(guardians: Guardian[]): void {
+    this.awaitedParent.set(null);
     this.guardianReady.set(guardians.length > 0);
-    if (this.restoreStep === 3 && guardians.length && !this.guardianPending()) {
+    if (guardians.length) { this.resumeFinalStep(); return; }
+    const student = this.student();
+    if (!student || !this.access.hasPermission('can_guardian_read', this.establishmentId())) return;
+    this.admissions.pending(this.establishmentId(), student.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: pending => {
+        if (!pending.awaitingPayment || this.student()?.id !== student.id || this.step() !== 2 || this.guardianReady()) return;
+        this.awaitedParent.set(pending.guardianName);
+        this.guardianReady.set(true);
+        this.resumeFinalStep();
+      },
+      // Sans réponse, la règle habituelle s'applique : un tuteur est demandé.
+      error: () => undefined
+    });
+  }
+
+  private resumeFinalStep(): void {
+    if (this.restoreStep === 3 && !this.guardianPending()) {
       this.restoreStep = 1;
       this.step.set(3);
       this.persist();
@@ -163,6 +185,7 @@ export class EnrollmentJourneyComponent implements OnDestroy {
   }
 
   protected onGuardianLinked(): void {
+    this.awaitedParent.set(null);
     this.guardianReady.set(true);
     this.guardianPending.set(false);
     this.persist();
@@ -192,7 +215,11 @@ export class EnrollmentJourneyComponent implements OnDestroy {
       if (this.identityForm()) this.identityForm()!.submit();
       else if (this.student()) this.navigate(2);
       else this.chooseExisting();
-    } else if (this.step() === 2) this.guardianForm()?.saveAndContinue();
+    } else if (this.step() === 2) {
+      this.persist();
+      if (this.awaitedParent() && !this.guardianPending()) this.navigate(3);
+      else this.guardianForm()?.saveAndContinue();
+    }
     else this.enrollmentForm()?.continue();
   }
 

@@ -70,6 +70,8 @@ export class TuitionWorkspaceComponent implements OnInit {
   readonly classes = input<SchoolClass[]>([]);
   readonly students = input<Student[]>([]);
   readonly initialStudentId = input<string | null>(null);
+  /** Ouvre directement l'encaissement de l'élève initial, pour ce type de frais et cette classe envisagée. */
+  readonly initialCollection = input<{ feeTypeId: string; classId: string } | null>(null);
   protected readonly availableClasses = computed(() => this.classes().filter((schoolClass) => schoolClass.enabled &&
     schoolClass.establishmentId === this.establishmentId()));
 
@@ -122,6 +124,8 @@ export class TuitionWorkspaceComponent implements OnInit {
   /** Encaissement sans passer par une créance : l'élève se choisit dans la fenêtre. */
   protected readonly collectPermission = COLLECT_FEE_PERMISSION;
   protected readonly collectionOpen = signal(false);
+  protected readonly collectionStudent = signal<Student | null>(null);
+  protected readonly collectionPrefill = computed(() => this.collectionStudent() ? this.initialCollection() : null);
   protected collectionTrigger: HTMLElement | null = null;
   protected collectedInDialog = false;
   private readonly outstanding = viewChild(OutstandingChargesComponent);
@@ -142,7 +146,10 @@ export class TuitionWorkspaceComponent implements OnInit {
     const views: FinanceView[] = ['collections', 'installments', 'fees', 'models', 'history', 'settings'];
     this.activeView.set(views.find((view) => this.canView(view)) ?? 'settings');
     const student = this.students().find((item) => item.id === this.initialStudentId());
-    if (student && this.canView('history')) {
+    if (student && this.initialCollection() && this.access.allows(COLLECT_FEE_PERMISSION, this.establishmentId())) {
+      this.collectionStudent.set(student);
+      this.collectionOpen.set(true);
+    } else if (student && this.canView('history')) {
       this.activeView.set('history');
       this.paymentsOpened.set(false);
       this.openStudentHistory(student);
@@ -178,6 +185,7 @@ export class TuitionWorkspaceComponent implements OnInit {
   protected closeCollection(): void {
     if (this.collection()?.saving()) return;
     this.collectionOpen.set(false);
+    this.collectionStudent.set(null);
     if (!this.collectedInDialog) return;
     this.outstanding()?.reload();
     this.loadFees();

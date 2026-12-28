@@ -66,6 +66,18 @@
     }
 
     @if (student() && form(); as currentForm) {
+      @if (currentForm.nextStep === 'COLLECT' && !currentForm.enrollmentId && classes().length) {
+        <div class="form-grid border-t border-line-soft">
+          <label class="form-field form-field-wide">
+            <span class="form-label">Classe envisagée</span>
+            <select class="form-control md:max-w-md" name="collectionClass" [ngModel]="schoolClassId()" (ngModelChange)="selectClass($event)" [disabled]="saving()">
+              <option value="">Non précisée</option>
+              @for (item of classes(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+            </select>
+            <span class="form-hint">Elle permet de retrouver les frais et le modèle propres à cette classe.</span>
+          </label>
+        </div>
+      }
       @if (currentForm.nextStep === 'ENROLL_STUDENT') {
         <div class="border-t border-line-soft px-5 py-5 text-sm sm:px-6" role="status">
           <div class="rounded-lg border border-warning-line bg-warning-soft px-4 py-3">
@@ -92,17 +104,6 @@
         </div>
       } @else {
         <form class="form-grid border-t border-line-soft" (ngSubmit)="submit()" [attr.aria-busy]="saving()">
-          @if (!currentForm.enrollmentId && classes().length) {
-            <label class="form-field form-field-wide">
-              <span class="form-label">Classe envisagée</span>
-              <select class="form-control md:max-w-md" name="collectionClass" [ngModel]="schoolClassId()" (ngModelChange)="selectClass($event)" [disabled]="saving()">
-                <option value="">Non précisée</option>
-                @for (item of classes(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }
-              </select>
-              <span class="form-hint">Elle permet de retrouver les frais et le modèle propres à cette classe.</span>
-            </label>
-          }
-
           @if (currentForm.options.length || canCreateOtherFee()) {
             <label class="form-field form-field-wide">
               <span class="form-label is-required">Frais à encaisser</span>

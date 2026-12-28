@@ -281,6 +281,6 @@
 
 @if (collectionOpen()) {
   <app-dialog title="Encaisser un frais" size="wide" [busy]="collection()?.saving() ?? false" [returnFocusTo]="collectionTrigger" (dismiss)="closeCollection()">
-    <app-fee-collection [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [students]="students()" [classes]="availableClasses()" [feeTypes]="feeTypes()" [paymentMethods]="paymentMethods()" (collected)="collectedInDialog = true" />
+    <app-fee-collection [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [fixedStudent]="collectionStudent()" [initialFeeTypeId]="collectionPrefill()?.feeTypeId ?? ''" [initialClassId]="collectionPrefill()?.classId ?? ''" [students]="students()" [classes]="availableClasses()" [feeTypes]="feeTypes()" [paymentMethods]="paymentMethods()" (collected)="collectedInDialog = true" />
   </app-dialog>
 }

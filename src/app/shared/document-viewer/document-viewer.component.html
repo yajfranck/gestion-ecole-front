@@ -1,0 +1,23 @@
+<app-dialog [title]="current().label" size="extra-wide" (dismiss)="dismiss.emit()">
+  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-4 py-2 sm:px-6">
+    <p class="min-w-0 break-all text-sm text-ink-3">{{ current().fileName }}</p>
+    <div class="flex flex-wrap items-center gap-2">
+      @if (kind() === 'image' && url()) { <button class="btn btn-quiet" type="button" [attr.aria-pressed]="enlarged()" (click)="enlarged.set(!enlarged())">{{ enlarged() ? 'Ajuster à la fenêtre' : 'Taille réelle' }}</button> }
+      <button class="btn btn-secondary" type="button" [disabled]="!blob()" (click)="download()">Télécharger</button>
+    </div>
+  </div>
+  <div class="h-[65dvh] overflow-auto bg-canvas" [attr.aria-busy]="!blob() && !failed()" [attr.tabindex]="enlarged() ? 0 : null">
+    @if (failed()) { <div class="state-error m-4" role="alert"><p>Ce document n’a pas pu être ouvert.</p><button class="state-retry" type="button" (click)="attempt.set(attempt() + 1)">Réessayer</button></div> }
+    @else if (!blob()) { <p class="state-loading" role="status">Chargement du document…</p> }
+    @else if (frame(); as source) { <iframe class="block h-full w-full border-0" [src]="source" [title]="current().fileName"></iframe> }
+    @else if (kind() === 'image' && url()) { <img class="mx-auto block" [class.h-full]="!enlarged()" [class.w-full]="!enlarged()" [class.object-contain]="!enlarged()" [class.max-w-none]="enlarged()" [src]="url()" [alt]="current().label + ' : ' + current().fileName" (error)="failed.set(true)"> }
+    @else { <p class="p-6 text-center text-sm leading-6 text-ink-2">Ce navigateur ne peut pas afficher ce document. Téléchargez-le pour le consulter.</p> }
+  </div>
+  @if (documents().length > 1) {
+    <nav class="flex items-center justify-between gap-3 border-t border-line px-4 py-3 sm:px-6" aria-label="Documents">
+      <button class="btn btn-secondary" type="button" [disabled]="index() === 0" (click)="move(-1)">Précédent</button>
+      <span class="text-sm text-ink-3" aria-live="polite">{{ index() + 1 }} sur {{ documents().length }}</span>
+      <button class="btn btn-secondary" type="button" [disabled]="index() === documents().length - 1" (click)="move(1)">Suivant</button>
+    </nav>
+  }
+</app-dialog>

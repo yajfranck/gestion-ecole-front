@@ -34,6 +34,6 @@
         @for (type of detail.file.documentTypes; track type.id) { <li>{{ type.label }} <span class="text-ink-4">({{ type.required ? 'obligatoire' : 'facultatif' }})</span>@if (type.instructions) { <span class="block text-ink-3">{{ type.instructions }}</span> }</li> }
       </ul>
     </div>
-    @if (canRequest()) { <app-admission-form [establishmentId]="detail.school.id" [classes]="detail.classes" (busyChange)="busy.set($event)" (saved)="created($event)" (cancelled)="selected.set(null)" /> }
+    @if (canRequest()) { <app-admission-form [establishmentId]="detail.school.id" [classes]="detail.classes" [defaultPhone]="detail.guardianPhone" (busyChange)="busy.set($event)" (saved)="created($event)" (cancelled)="selected.set(null)" /> }
   </app-dialog>
 }

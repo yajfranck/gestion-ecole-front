@@ -1,7 +1,7 @@
 import { EstablishmentType } from '../establishment/establishment.model';
 import { GuardianRelationship } from '../guardian/guardian.model';
 
-export type AdmissionStatus = 'DRAFT' | 'SUBMITTED' | 'CHANGES_REQUESTED' | 'REJECTED' | 'INVITED' | 'JOINED' | 'WITHDRAWN';
+export type AdmissionStatus = 'DRAFT' | 'SUBMITTED' | 'CHANGES_REQUESTED' | 'REJECTED' | 'AWAITING_PAYMENT' | 'INVITED' | 'JOINED' | 'WITHDRAWN';
 
 export interface AdmissionSchool {
   id: string;
@@ -36,6 +36,8 @@ export interface AdmissionSchoolDetail {
   school: AdmissionSchool;
   file: AdmissionFile;
   classes: AdmissionClass[];
+  /** Téléphone du compte parent, absent des comptes créés avant ce champ. */
+  guardianPhone: string | null;
 }
 
 export interface AdmissionDetails {
@@ -81,12 +83,36 @@ export interface AdmissionDetail {
   file: AdmissionFile;
   classes: AdmissionClass[];
   documents: AdmissionDocument[];
+  /** Premier frais de chaque année proposée ; côté parent, vide hors attente de paiement. */
+  requiredFees: AdmissionRequiredFee[];
+}
+
+/** Premier frais requis, à régler en principe avant l'invitation du parent. */
+export interface AdmissionRequiredFee {
+  academicYearId: string;
+  academicYearName: string;
+  feeTypeId: string;
+  feeTypeName: string;
+  name: string;
+  amount: number;
+  balance: number;
+  currency: string;
+  /** L'élève doit d'abord être inscrit en classe : le frais se règle pendant l'inscription. */
+  enrollmentRequired: boolean;
+  settled: boolean;
+}
+
+/** Parent d'un élève qui sera invité après le règlement du premier frais. */
+export interface PendingAdmission {
+  awaitingPayment: boolean;
+  guardianName: string | null;
 }
 
 export interface ParentRegistration {
   firstName: string;
   lastName: string;
   email: string;
+  phone: string;
 }
 
 interface StatusPresentation { parent: string; school: string; tone: string }
@@ -96,6 +122,7 @@ export const ADMISSION_STATUS: Readonly<Record<AdmissionStatus, StatusPresentati
   SUBMITTED: { parent: 'Envoyée', school: 'À traiter', tone: 'status-info' },
   CHANGES_REQUESTED: { parent: 'À compléter', school: 'Complément demandé', tone: 'status-warning' },
   REJECTED: { parent: 'Refusée', school: 'Refusée', tone: 'status-danger' },
+  AWAITING_PAYMENT: { parent: 'Paiement attendu', school: 'Paiement attendu', tone: 'status-warning' },
   INVITED: { parent: 'Invitation reçue', school: 'Parent invité', tone: 'status-success' },
   JOINED: { parent: 'École rejointe', school: 'Parent rattaché', tone: 'status-success' },
   WITHDRAWN: { parent: 'Retirée', school: 'Retirée', tone: 'status-neutral' }

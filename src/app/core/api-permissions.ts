@@ -22,6 +22,7 @@ export const API_PERMISSIONS = [
   ["POST", "/establishments/{establishmentId}/admissions/{requestId}/reject", "can_admission_review"],
   ["POST", "/establishments/{establishmentId}/admissions/{requestId}/accept", "can_admission_review"],
   ["POST", "/establishments/{establishmentId}/admissions/{requestId}/invitation", "can_admission_review"],
+  ["GET", "/establishments/{establishmentId}/students/{studentId}/pending-admission", "can_guardian_read"],
   ["GET", "/establishments/{establishmentId}/school-years/{academicYearId}/classes/{schoolClassId}/attendance", "can_attendance_read"],
   ["PUT", "/establishments/{establishmentId}/school-years/{academicYearId}/classes/{schoolClassId}/attendance/{date}", "can_attendance_write"],
   ["GET", "/establishments/{establishmentId}/school-years/{academicYearId}/students/{studentId}/attendance", "can_attendance_read"],

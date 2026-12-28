@@ -1,5 +1,5 @@
 import { OtherPaymentDescriptionComponent } from '../../tuition/other-payment-description/other-payment-description.component';
-import { paymentDescriptionError } from '../../../shared/payment-description';
+import { defaultPaymentMethod, paymentDescriptionError } from '../../../shared/payment-description';
 import { EnrollmentPaymentOptionsComponent, type EnrollmentFinanceState } from '../enrollment-payment-options/enrollment-payment-options.component';
 import type { EnrollmentFinancialSelection } from '../../../models/payment-schedule/payment-schedule.model';
 import { EnrollmentSelectionDraft } from '../../../models/enrollment/enrollment-draft.model';
@@ -220,7 +220,7 @@ export class EnrollmentFormComponent implements OnDestroy {
           // Une créance fermée par l'annulation de l'inscription est de nouveau due à la réinscription.
           const balance = Math.max(0, charge?.closedByCancellation ? fee.amount - charge.totalPaid : charge?.balance ?? fee.amount);
           const saved = previous.get(fee.id);
-          return { fee, balance, previouslyPaid: charge?.totalPaid ?? 0, amount: balance === 0 ? null : saved ? saved.amount : balance, method: saved?.method ?? methods[0]?.code ?? '', reference: saved?.reference ?? '', description: saved?.description ?? '' };
+          return { fee, balance, previouslyPaid: charge?.totalPaid ?? 0, amount: balance === 0 ? null : saved ? saved.amount : balance, method: saved?.method ?? defaultPaymentMethod(methods), reference: saved?.reference ?? '', description: saved?.description ?? '' };
         }));
         this.step.set(2); this.pending.dirty.set(true); this.loading.set(false);
       }, error: (error) => { if (version !== this.revision) return; this.error.set(apiError(error)); this.loading.set(false); }

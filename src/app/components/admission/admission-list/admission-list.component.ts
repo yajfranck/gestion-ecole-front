@@ -27,7 +27,7 @@ export class AdmissionListComponent {
   protected readonly status = signal<AdmissionStatus | ''>('');
   protected readonly search = signal('');
   protected readonly labels = ADMISSION_STATUS;
-  protected readonly statuses: AdmissionStatus[] = ['SUBMITTED', 'CHANGES_REQUESTED', 'INVITED', 'JOINED', 'REJECTED'];
+  protected readonly statuses: AdmissionStatus[] = ['SUBMITTED', 'CHANGES_REQUESTED', 'AWAITING_PAYMENT', 'INVITED', 'JOINED', 'REJECTED'];
   protected readonly pages = serverPages({
     scope: () => this.school() || null,
     filters: () => ({ status: this.status(), search: this.search().trim() }),

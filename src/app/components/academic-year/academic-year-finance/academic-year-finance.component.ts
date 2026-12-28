@@ -24,6 +24,9 @@ export class AcademicYearFinanceComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
 
   protected readonly initialStudentId = this.route.snapshot.queryParamMap.get('studentId');
+  private readonly feeTypeId = this.route.snapshot.queryParamMap.get('feeTypeId');
+  protected readonly initialCollection = this.feeTypeId
+    ? { feeTypeId: this.feeTypeId, classId: this.route.snapshot.queryParamMap.get('classId') ?? '' } : null;
   protected readonly year = this.workspaceContext.academicYear;
   protected readonly classes = signal<SchoolClass[]>([]);
   protected readonly students = signal<Student[]>([]);

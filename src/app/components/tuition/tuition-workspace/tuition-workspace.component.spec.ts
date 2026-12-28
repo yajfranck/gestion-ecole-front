@@ -241,6 +241,21 @@ describe('TuitionWorkspaceComponent', () => {
     });
   });
 
+  it('ouvre l’encaissement de l’élève venu d’une demande d’admission', () => {
+    const { fixture } = create();
+    const component = fixture.componentInstance;
+    const access = TestBed.inject(WorkspaceAccessService);
+    (access.authorities as unknown as { set(value: string[]): void }).set([...access.authorities(), 'can_payment_record', 'can_tuition_read', 'can_tuition_fee_type_read', 'can_student_read']);
+    fixture.componentRef.setInput('students', [{ id: 'student-1', firstName: 'Ada', lastName: 'Lovelace' }]);
+    fixture.componentRef.setInput('initialStudentId', 'student-1');
+    fixture.componentRef.setInput('initialCollection', { feeTypeId: 'type-1', classId: 'class-1' });
+    component.ngOnInit();
+    expect(component['collectionOpen']()).toBeTrue();
+    expect(component['collectionStudent']()?.id).toBe('student-1');
+    component['closeCollection']();
+    expect(component['collectionStudent']()).toBeNull();
+  });
+
   it('demande un motif lorsque l’application d’un frais exige l’approbation du report', () => {
     const { fixture, http } = create();
     const access = TestBed.inject(WorkspaceAccessService);

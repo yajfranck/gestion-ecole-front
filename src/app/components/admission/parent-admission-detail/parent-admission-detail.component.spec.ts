@@ -6,7 +6,7 @@ import { AuthService } from '../../../core/auth.service';
 import { AdmissionDetail } from '../../../models/admission/admission.model';
 import { AdmissionService } from '../../../service/admission-service/admission.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
-import { admissionDetailFixture } from '../../../testing/admission-fixture';
+import { admissionDetailFixture, requiredFeeFixture } from '../../../testing/admission-fixture';
 import { ParentAdmissionDetailComponent } from './parent-admission-detail.component';
 
 describe('ParentAdmissionDetailComponent', () => {
@@ -35,6 +35,12 @@ describe('ParentAdmissionDetailComponent', () => {
     const { button, root } = await create(admissionDetailFixture({ requestedClassId: null }, true));
     expect(button('Envoyer à l’école')?.disabled).toBeTrue();
     expect(root.textContent).toContain('Choisissez une classe de l’école');
+  });
+
+  it('annonce le frais à régler avant l’invitation', async () => {
+    const { root, button } = await create({ ...admissionDetailFixture({ status: 'AWAITING_PAYMENT' }), requiredFees: [requiredFeeFixture()] });
+    expect(root.textContent?.replace(/\s/g, ' ')).toContain('10 000 FCFA');
+    expect(button('Accepter l’invitation')).toBeUndefined();
   });
 
   it('envoie le dossier complet', async () => {

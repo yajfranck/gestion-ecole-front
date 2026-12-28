@@ -20,6 +20,8 @@ export class AdmissionFormComponent implements OnInit {
   readonly establishmentId = input.required<string>();
   readonly classes = input.required<AdmissionClass[]>();
   readonly request = input<Admission | null>(null);
+  /** Téléphone du compte, proposé pour une nouvelle demande et modifiable. */
+  readonly defaultPhone = input<string | null>(null);
   readonly saved = output<AdmissionDetail>();
   readonly cancelled = output<void>();
   readonly busyChange = output<boolean>();
@@ -40,6 +42,7 @@ export class AdmissionFormComponent implements OnInit {
     const item = this.request();
     if (item) this.draft = { childFirstName: item.childFirstName, childLastName: item.childLastName, childDateOfBirth: item.childDateOfBirth,
       requestedClassId: this.previousClass() ? '' : item.requestedClassId ?? '', relationship: item.relationship, phone: item.phone, message: item.message ?? '' };
+    else this.draft.phone = this.defaultPhone() ?? '';
   }
 
   protected save(): void {

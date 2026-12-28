@@ -18,6 +18,7 @@
             <label class="form-field"><span class="form-label">Nom</span><input class="form-control" name="lastName" autocomplete="family-name" maxlength="100" required [(ngModel)]="lastName"></label>
           </div>
           <label class="form-field"><span class="form-label">Adresse e-mail</span><input class="form-control" type="email" name="email" autocomplete="email" maxlength="100" required [(ngModel)]="email"></label>
+          <label class="form-field"><span class="form-label">Numéro de téléphone</span><input class="form-control" type="tel" name="phone" autocomplete="tel" maxlength="40" required aria-describedby="phone-hint" [(ngModel)]="phone"><span class="form-hint" id="phone-hint">Exemple : +237 6 00 00 00 00</span></label>
           @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
           <button class="btn btn-primary w-full" type="submit" [disabled]="saving()">{{ saving() ? 'Envoi…' : 'Recevoir le lien de confirmation' }}</button>
         </form>

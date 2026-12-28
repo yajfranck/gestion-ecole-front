@@ -9,12 +9,13 @@ import { AdmissionFormComponent } from './admission-form.component';
 
 describe('AdmissionFormComponent', () => {
   const api = jasmine.createSpyObj('AdmissionService', ['create', 'update']);
-  async function create(existing = false, changes: Partial<Admission> = {}) {
+  async function create(existing = false, changes: Partial<Admission> = {}, defaultPhone: string | null = null) {
     api.create.calls.reset(); api.update.calls.reset();
     TestBed.configureTestingModule({ imports: [AdmissionFormComponent], providers: [provideZonelessChangeDetection(), { provide: AdmissionService, useValue: api }] });
     const fixture = TestBed.createComponent(AdmissionFormComponent);
     fixture.componentRef.setInput('establishmentId', 'school');
     fixture.componentRef.setInput('classes', admissionDetailFixture().classes);
+    fixture.componentRef.setInput('defaultPhone', defaultPhone);
     if (existing) fixture.componentRef.setInput('request', admissionFixture(changes));
     await fixture.whenStable();
     return fixture;
@@ -26,6 +27,13 @@ describe('AdmissionFormComponent', () => {
     await fixture.whenStable();
     expect(api.create).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeTruthy();
+  });
+
+  it('propose le téléphone du compte pour une nouvelle demande seulement', async () => {
+    const fixture = await create(false, {}, '+237 611');
+    expect(fixture.componentInstance['draft'].phone).toBe('+237 611');
+    TestBed.resetTestingModule();
+    expect((await create(true, {}, '+237 611')).componentInstance['draft'].phone).toBe('600000000');
   });
 
   it('modifie la demande fournie', async () => {

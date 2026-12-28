@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { Admission, AdmissionDetail, AdmissionDetails, AdmissionDocument, AdmissionFile, AdmissionSchool, AdmissionSchoolDetail, AdmissionStatus, ParentRegistration } from '../../models/admission/admission.model';
+import { Admission, AdmissionDetail, AdmissionDetails, AdmissionDocument, AdmissionFile, AdmissionSchool, AdmissionSchoolDetail, AdmissionStatus, ParentRegistration, PendingAdmission } from '../../models/admission/admission.model';
 import { EstablishmentType } from '../../models/establishment/establishment.model';
 import { DEFAULT_PAGE_SIZE, Page } from '../../models/page/page.model';
 
@@ -44,8 +44,10 @@ export class AdmissionService {
   download(school: string, id: string, documentId: string) { return this.http.get(`${this.received(school)}/${id}/documents/${documentId}`, { responseType: 'blob' }); }
   requestChanges(school: string, id: string, message: string) { return this.http.post<AdmissionDetail>(`${this.received(school)}/${id}/request-changes`, { message }); }
   reject(school: string, id: string, message: string) { return this.http.post<AdmissionDetail>(`${this.received(school)}/${id}/reject`, { message }); }
-  accept(school: string, id: string) { return this.http.post<AdmissionDetail>(`${this.received(school)}/${id}/accept`, null); }
-  resendInvitation(school: string, id: string) { return this.http.post<void>(`${this.received(school)}/${id}/invitation`, null); }
+  accept(school: string, id: string, paymentRequired: boolean) { return this.http.post<AdmissionDetail>(`${this.received(school)}/${id}/accept`, { paymentRequired }); }
+  sendInvitation(school: string, id: string, paymentRequired = true) { return this.http.post<void>(`${this.received(school)}/${id}/invitation`, null, { params: { paymentRequired } }); }
+
+  pending(school: string, studentId: string) { return this.http.get<PendingAdmission>(`${this.api}/establishments/${school}/students/${studentId}/pending-admission`); }
 
   private received(school: string): string { return `${this.api}/establishments/${school}/admissions`; }
 }

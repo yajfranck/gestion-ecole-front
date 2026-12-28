@@ -249,6 +249,19 @@ describe('FeeCollectionComponent', () => {
       http.expectNone(r => r.url.endsWith('/fee-collections/form'));
     });
 
+    it('reprend le type et la classe d’une demande d’admission, puis laisse choisir une autre classe', () => {
+      const ctx = create(CASHIER);
+      for (const [name, value] of Object.entries({ initialFeeTypeId: 'type', initialClassId: 'class-1', classes: [{ id: 'class-1', name: 'Sixième' }, { id: 'class-2', name: 'Cinquième' }], fixedStudent: ADA })) ctx.fixture.componentRef.setInput(name, value);
+      ctx.fixture.detectChanges();
+      const requests = ctx.http.match(r => r.url.endsWith('/school-years/year/fee-collections/form'));
+      const request = requests.at(-1)!;
+      expect(request.request.params.get('schoolClassId')).toBe('class-1');
+      // Sans frais pour cette classe, le choix de la classe reste possible.
+      request.flush(form({ enrollmentId: null, options: [] })); ctx.fixture.detectChanges();
+      expect(ctx.root.textContent).toContain('Aucun frais à encaisser pour ce type');
+      expect(ctx.root.querySelector('select[name="collectionClass"]')).not.toBeNull();
+    });
+
     it('explique qu’une inscription est requise', () => {
       const ctx = fixed([...CASHIER, 'can_enrollment_create', 'can_school_class_read']);
       chooseType(ctx, form({ nextStep: 'ENROLL_STUDENT', enrollmentId: null, options: [] }));

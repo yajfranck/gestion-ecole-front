@@ -1,6 +1,17 @@
 @if (error()) { <div class="state-error" role="alert"><p>{{ error() }}</p>@if (!detail()) { <button class="state-retry" type="button" (click)="load()">Réessayer</button> }</div> }
 @else if (!detail()) { <p class="state-loading" role="status">Chargement du dossier…</p> }
 @if (detail(); as item) {
+  <ng-template #fees>
+    <ul class="mt-2 divide-y divide-line-soft">
+      @for (fee of item.requiredFees; track $index) {
+        <li class="flex flex-wrap items-center justify-between gap-3 py-2">
+          <div class="min-w-0 text-sm"><p class="break-words font-semibold text-ink">{{ fee.name }}</p><p class="text-ink-3">{{ fee.academicYearName }} · {{ fee.settled ? 'Réglé' : 'Reste ' + (fee.balance | money: fee.currency) }}</p></div>
+          @if (item.request.status === 'AWAITING_PAYMENT' && !fee.settled && fee.enrollmentRequired && canEnroll()) { <a class="btn btn-primary" [routerLink]="feeLink(fee)" [queryParams]="{ studentId: item.request.studentId, classId: item.request.requestedClassId }">Inscrire et encaisser</a> }
+          @else if (item.request.status !== 'SUBMITTED' && !fee.settled && !fee.enrollmentRequired && canCollect()) { <a class="btn btn-primary" [routerLink]="feeLink(fee)" [queryParams]="{ studentId: item.request.studentId, feeTypeId: fee.feeTypeId, classId: item.request.requestedClassId }">Encaisser</a> }
+        </li>
+      }
+    </ul>
+  </ng-template>
   <div class="section-body space-y-6" [attr.aria-busy]="busy()">
     <div class="flex flex-wrap items-center justify-between gap-3"><h3 class="section-title break-words">{{ item.request.childFirstName }} {{ item.request.childLastName }}</h3><span class="status-badge" [class]="labels[item.request.status].tone">{{ labels[item.request.status].school }}</span></div>
     <dl class="grid gap-4 text-sm sm:grid-cols-2">
@@ -13,9 +24,18 @@
     @if (item.request.schoolMessage) { <div><h4 class="meta-label">Votre réponse</h4><p class="mt-1 whitespace-pre-wrap break-words text-sm leading-6">{{ item.request.schoolMessage }}</p></div> }
     <div>
       <h4 class="meta-label">Pièces reçues</h4>
-      <ul class="mt-1 divide-y divide-line-soft text-sm">@for (document of item.documents; track document.id) { <li class="flex flex-wrap items-center justify-between gap-2 py-1"><span class="min-w-0 break-words">{{ document.label }}</span><button class="btn btn-quiet break-all text-left" type="button" [attr.aria-label]="'Télécharger ' + document.fileName" (click)="download(document)">{{ document.fileName }}</button></li> } @empty { <li class="py-2 text-ink-3">Aucune pièce.</li> }</ul>
+      <ul class="mt-1 divide-y divide-line-soft text-sm">@for (document of item.documents; track document.id) { <li class="flex flex-wrap items-center justify-between gap-2 py-1"><span class="min-w-0 break-words">{{ document.label }}</span><span class="flex min-w-0 flex-wrap items-center gap-2"><span class="min-w-0 break-all text-ink-3">{{ document.fileName }}</span><button class="btn btn-secondary" type="button" aria-haspopup="dialog" [attr.aria-label]="'Voir ' + document.fileName" (click)="viewed.set(document.id)">Voir</button><button class="btn btn-quiet" type="button" [attr.aria-label]="'Télécharger ' + document.fileName" (click)="download(document)">Télécharger</button></span></li> } @empty { <li class="py-2 text-ink-3">Aucune pièce.</li> }</ul>
       @if (item.request.status === 'SUBMITTED' && missing().length) { <p class="mt-2 text-sm text-warning">Non fournies : {{ missing().join(', ') }}.</p> }
     </div>
+    @if (item.request.status === 'AWAITING_PAYMENT' || (!nothingDue() && (item.request.status === 'INVITED' || item.request.status === 'JOINED'))) {
+      <div class="rounded-lg border border-line bg-subtle p-4">
+        @if (nothingDue()) { <p class="text-sm leading-6 text-ink-2">Aucun paiement n’est plus attendu. Envoyez l’invitation au parent.</p> }
+        @else {
+          <p class="text-sm leading-6 text-ink-2">{{ item.request.status === 'AWAITING_PAYMENT' ? 'L’invitation partira automatiquement après le paiement du premier frais :' : 'Le premier frais n’est pas encore encaissé. Si le parent a fourni un reçu, enregistrez ce versement :' }}</p>
+          <ng-container [ngTemplateOutlet]="fees" />
+        }
+      </div>
+    }
     @if (item.request.status === 'INVITED') { <p class="text-sm leading-6 text-ink-2">L’inscription en classe sera possible dès que le parent aura accepté l’invitation.</p> }
     @if (enrollmentLink(); as link) {
       <div class="rounded-lg border border-line bg-subtle p-4">
@@ -26,14 +46,28 @@
     @if (item.request.studentId && canReadStudent()) { <a class="inline-flex min-h-11 items-center text-sm font-semibold text-brand-500 underline" [routerLink]="['/establishments', establishmentId(), 'students']" [queryParams]="{ studentId: item.request.studentId }">Voir la fiche élève</a> }
     @if (decision(); as choice) {
       <form class="space-y-4 border-t border-line-soft pt-5" (ngSubmit)="confirm()">
-        @if (choice === 'accept') { <p class="text-sm leading-6 text-ink-2">Une fiche élève sera créée et le parent recevra une invitation. Il n’accédera à l’école qu’après l’avoir acceptée. L’inscription en classe reste à faire.</p> }
+        @if (choice === 'accept') {
+          @if (nothingDue()) { <p class="text-sm leading-6 text-ink-2">Une fiche élève sera créée. Aucun frais n’est requis : le parent recevra son invitation tout de suite.</p> }
+          @else {
+            <div><p class="text-sm leading-6 text-ink-2">Une fiche élève sera créée. Premier frais requis :</p><ng-container [ngTemplateOutlet]="fees" /></div>
+            <fieldset class="space-y-2 text-sm">
+              <legend class="form-label">Faut-il encaisser ce frais avant d’inviter le parent ?</legend>
+              <label class="flex min-h-11 items-start gap-3 py-2"><input class="mt-1" type="radio" name="paymentRequired" required [disabled]="busy()" [checked]="paymentRequired() === true" (change)="paymentRequired.set(true)"><span>Oui, attendre l’encaissement<span class="block text-ink-3">Le parent est informé du montant. Son invitation part après le paiement.</span></span></label>
+              <label class="flex min-h-11 items-start gap-3 py-2"><input class="mt-1" type="radio" name="paymentRequired" required [disabled]="busy()" [checked]="paymentRequired() === false" (change)="paymentRequired.set(false)"><span>Non, inviter le parent tout de suite<span class="block text-ink-3">Par exemple si un reçu de paiement est joint. Le frais reste dû jusqu’à l’enregistrement du versement.</span></span></label>
+            </fieldset>
+          }
+        }
+        @else if (choice === 'invite') { <p class="text-sm leading-6 text-ink-2">Le parent sera invité tout de suite. Le frais reste dû jusqu’à l’enregistrement du versement.</p> }
         @else { <label class="form-field"><span class="form-label">{{ choice === 'reject' ? 'Motif du refus' : 'Éléments à compléter' }}</span><textarea class="form-control min-h-24" name="decisionMessage" maxlength="1000" required [disabled]="busy()" [(ngModel)]="message"></textarea><span class="form-hint">Ce message sera envoyé au parent.</span></label> }
-        <div class="form-actions"><button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="choose(null)">Annuler</button><button class="btn" [class.btn-danger]="choice === 'reject'" [class.btn-primary]="choice !== 'reject'" type="submit" [disabled]="busy() || (choice !== 'accept' && !message.trim())">{{ busy() ? 'Envoi…' : choice === 'accept' ? 'Accepter et inviter' : choice === 'reject' ? 'Refuser la demande' : 'Demander le complément' }}</button></div>
+        <div class="form-actions"><button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="choose(null)">Annuler</button><button class="btn" [class.btn-danger]="choice === 'reject'" [class.btn-primary]="choice !== 'reject'" type="submit" [disabled]="busy() || !ready()">{{ busy() ? 'Envoi…' : choice === 'accept' ? 'Accepter la demande' : choice === 'invite' ? 'Inviter le parent' : choice === 'reject' ? 'Refuser la demande' : 'Demander le complément' }}</button></div>
       </form>
     } @else if (canReview() && item.request.status === 'SUBMITTED') {
       <div class="form-actions"><button class="btn btn-danger" type="button" (click)="choose('reject')">Refuser</button><button class="btn btn-secondary" type="button" (click)="choose('changes')">Demander un complément</button>@if (canAccept()) { <button class="btn btn-primary" type="button" (click)="choose('accept')">Accepter</button> }</div>
     } @else if (canReview() && item.request.status === 'INVITED') {
-      <div class="form-actions"><button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="resend()">Renvoyer l’invitation</button></div>
+      <div class="form-actions"><button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="invite()">Renvoyer l’invitation</button></div>
+    } @else if (canReview() && item.request.status === 'AWAITING_PAYMENT') {
+      <div class="form-actions">@if (nothingDue()) { <button class="btn btn-primary" type="button" [disabled]="busy()" (click)="invite()">Envoyer l’invitation</button> } @else { <button class="btn btn-secondary" type="button" (click)="choose('invite')">Inviter sans attendre le paiement</button> }</div>
     }
   </div>
+  @if (viewed(); as id) { <app-document-viewer [documents]="item.documents" [startId]="id" [load]="openDocument" (dismiss)="viewed.set(null)" /> }
 }

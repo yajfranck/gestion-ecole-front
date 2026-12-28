@@ -28,6 +28,7 @@
   }
   @if (step() === 2 && student(); as current) {
     <div class="section-body">
+      @if (awaitedParent(); as name) { <p class="mb-4 rounded-lg border border-line bg-subtle p-4 text-sm leading-6 text-ink-2" role="status">{{ name }} recevra son invitation après le paiement du premier frais. Continuez sans saisir de tuteur.</p> }
       <app-student-guardians [establishmentId]="establishmentId()" [studentId]="current.id" [embedded]="true" [initialGuardians]="guardiansInitial()" (guardiansLoaded)="onGuardians($event)" (guardianLinked)="onGuardianLinked()" (continued)="onGuardiansContinued()" (draftsChanged)="onProgress()" (busyChange)="onBusy($event)" />
     </div>
   }

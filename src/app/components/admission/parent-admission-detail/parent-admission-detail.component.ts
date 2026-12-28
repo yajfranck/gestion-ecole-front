@@ -8,6 +8,7 @@ import { ADMISSION_STATUS, AdmissionDetail, AdmissionDocument, AdmissionDocument
 import { AdmissionService } from '../../../service/admission-service/admission.service';
 import { FileDownloadService } from '../../../service/file-download-service/file-download.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
+import { MoneyPipe } from '../../../shared/money/money.pipe';
 import { ADMISSION_FILE_ACCEPT, admissionError, admissionFileError } from '../../../shared/admission-error';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import { DialogComponent } from '../../../shared/dialog/dialog.component';
@@ -16,7 +17,7 @@ import { AdmissionFormComponent } from '../admission-form/admission-form.compone
 /** Dossier d'un enfant : pièces, envoi, réponse de l'école et invitation. */
 @Component({
   selector: 'app-parent-admission-detail',
-  imports: [DatePipe, RouterLink, DialogComponent, AdmissionFormComponent],
+  imports: [DatePipe, RouterLink, DialogComponent, AdmissionFormComponent, MoneyPipe],
   templateUrl: './parent-admission-detail.component.html',
   styleUrl: './parent-admission-detail.component.css'
 })

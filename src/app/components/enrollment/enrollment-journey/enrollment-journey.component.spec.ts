@@ -43,8 +43,9 @@ describe('EnrollmentJourneyComponent', () => {
     fixture.detectChanges();
     return fixture;
   }
-  function guardians(list: unknown[] = []) {
+  function guardians(list: unknown[] = [], awaitedParent: string | null = null) {
     http.expectOne(`${base}/students/student/guardians`).flush(list);
+    if (!list.length) http.expectOne(`${base}/students/student/pending-admission`).flush({ awaitingPayment: !!awaitedParent, guardianName: awaitedParent });
   }
 
   it('sauvegarde une identité incomplète sans créer d’élève ni encaisser', async () => {
@@ -63,6 +64,21 @@ describe('EnrollmentJourneyComponent', () => {
     fixture.destroy();
     const resumed = setup(draft); await resumed.whenStable();
     expect((resumed.nativeElement.querySelector('input[name="studentFirstName"]') as HTMLInputElement).value).toBe('Ada');
+  });
+
+  it('laisse inscrire sans tuteur l’élève dont le parent sera invité après paiement', async () => {
+    const fixture = TestBed.createComponent(EnrollmentJourneyComponent);
+    for (const [name, value] of Object.entries({ establishmentId: 'school', academicYearId: 'year', students: [student], classes: [schoolClass], initialStudentId: 'student', initialClassId: 'class' })) fixture.componentRef.setInput(name, value);
+    fixture.detectChanges();
+    guardians([], 'Awa Exemple');
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('[role="status"]')?.textContent).toContain('Awa Exemple recevra son invitation');
+    [...root.querySelectorAll('button')].find(item => item.textContent?.includes('Enregistrer et continuer'))!.click();
+    fixture.detectChanges();
+    expect(root.querySelector('app-enrollment-form')).toBeTruthy();
+    http.expectNone(request => request.method === 'POST' && request.url.endsWith('/guardians'));
+    http.match(() => true);
   });
 
   it('enregistre l’élève dans le parcours puis reprend au tuteur sans recréer la fiche', async () => {
@@ -274,6 +290,7 @@ describe('EnrollmentJourneyComponent', () => {
   it('permet de corriger les liens de tuteurs avec confirmation et bloque la suite si le dernier lien est retiré', async () => {
     const draft = TestBed.inject(EnrollmentDraftService).create('school', 'year'); draft.studentId = student.id; draft.step = 2;
     const fixture = setup(draft); guardians([guardian]); fixture.detectChanges();
+    const pending = `${base}/students/student/pending-admission`;
     const confirmation = spyOn(TestBed.inject(ConfirmationDialogService), 'confirm').and.stub();
     fixture.nativeElement.querySelector('button[aria-label="Supprimer le tuteur 1"]').click();
     expect(confirmation).toHaveBeenCalled(); http.expectNone(request => request.method === 'DELETE');
@@ -281,12 +298,14 @@ describe('EnrollmentJourneyComponent', () => {
     expect(fixture.componentInstance.saving()).toBeTrue();
     fixture.componentInstance['navigate'](1); expect(fixture.componentInstance['step']()).toBe(2);
     http.expectOne(`${base}/students/student/guardians/guardian`).flush(null);
+    http.expectOne(pending).flush({ awaitingPayment: false, guardianName: null });
     fixture.detectChanges();
     expect(fixture.componentInstance.saving()).toBeFalse();
     expect(fixture.componentInstance['guardianReady']()).toBeFalse();
     fixture.componentInstance['navigate'](3); expect(fixture.componentInstance['step']()).toBe(2);
     fixture.componentInstance['navigate'](1); fixture.detectChanges();
     fixture.componentInstance['navigate'](2); fixture.detectChanges();
+    http.expectOne(pending).flush({ awaitingPayment: false, guardianName: null });
     expect(fixture.componentInstance['guardianReady']()).toBeFalse();
     http.expectNone(request => request.method === 'GET');
     http.expectNone(request => request.method === 'POST' || request.method === 'PATCH');

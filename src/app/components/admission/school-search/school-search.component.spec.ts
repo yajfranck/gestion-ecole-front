@@ -13,7 +13,7 @@ describe('SchoolSearchComponent', () => {
     const school = { id: 'school', name: 'École Exemple', city: 'Douala', types: ['LYCEE'] };
     const api = jasmine.createSpyObj('AdmissionService', ['schools', 'school', 'create']);
     api.schools.and.returnValue(of(pageOf([school])));
-    api.school.and.returnValue(of({ school, file: admissionDetailFixture().file, classes: admissionDetailFixture().classes }));
+    api.school.and.returnValue(of({ school, file: admissionDetailFixture().file, classes: admissionDetailFixture().classes, guardianPhone: '+237 611' }));
     TestBed.configureTestingModule({ imports: [SchoolSearchComponent], providers: [provideZonelessChangeDetection(), provideRouter([]), providePermissionFixture(['can_guardian_admission_read', 'can_guardian_admission_write']), { provide: AdmissionService, useValue: api }] });
     const fixture = TestBed.createComponent(SchoolSearchComponent);
     await fixture.whenStable();
@@ -25,6 +25,7 @@ describe('SchoolSearchComponent', () => {
     root.querySelector<HTMLButtonElement>('li button')!.click();
     await fixture.whenStable();
     expect(root.querySelector('dialog')?.textContent).toContain('Acte de naissance');
+    expect(root.querySelector<HTMLInputElement>('input[name="phone"]')?.value).toBe('+237 611');
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     fixture.componentInstance['created'](admissionDetailFixture());
     expect(navigate).toHaveBeenCalledOnceWith(['/parent/admissions', 'r1']);
