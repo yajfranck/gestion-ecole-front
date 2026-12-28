@@ -14,7 +14,7 @@ import { ToastService } from '../../../service/toast-service/toast.service';
 import { apiError } from '../../../shared/api-error';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import { FormModalComponent } from '../../../shared/form-modal/form-modal.component';
-import { editPaymentModel, installmentRows, MAX_INSTALLMENTS, newPaymentModel, PARTIAL_PAYMENT_LABELS, paymentModelError, paymentModelRequest, paymentModelSummary } from '../../../shared/payment-model';
+import { duplicatePaymentModel, editPaymentModel, installmentRows, MAX_INSTALLMENTS, newPaymentModel, PARTIAL_PAYMENT_LABELS, paymentModelError, paymentModelRequest, paymentModelSummary } from '../../../shared/payment-model';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { StudentAutocompleteComponent } from '../../../shared/student-autocomplete/student-autocomplete.component';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
@@ -52,6 +52,8 @@ export class PaymentPlanManagerComponent {
   protected readonly loadError = signal<string | null>(null);
   protected readonly draft = signal<PaymentModelDraft | null>(null);
   protected readonly editedPlanId = signal<string | null>(null);
+  /** Modèle repris par la copie en cours de saisie. */
+  protected readonly sourcePlan = signal<PaymentPlan | null>(null);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly disablingId = signal<string | null>(null);
@@ -77,17 +79,28 @@ export class PaymentPlanManagerComponent {
 
   protected create(): void {
     if (!this.access.hasPermission('can_payment_plan_create', this.establishmentId())) return;
-    this.editedPlanId.set(null); this.error.set(null);
+    this.editedPlanId.set(null); this.sourcePlan.set(null); this.error.set(null);
     this.draft.set({ ...newPaymentModel(), feeTypeId: this.feeTypes().length === 1 ? this.feeTypes()[0].id : '', academicYearId: this.academicYearId() });
   }
 
   protected edit(plan: PaymentPlan): void {
     if (!this.access.hasPermission('can_payment_plan_create', this.establishmentId())) return;
-    this.editedPlanId.set(plan.id); this.error.set(null);
+    this.editedPlanId.set(plan.id); this.sourcePlan.set(null); this.error.set(null);
     this.draft.set(editPaymentModel(plan));
   }
 
-  protected close(): void { this.draft.set(null); this.editedPlanId.set(null); this.error.set(null); }
+  /** Ouvre un nouveau modèle prérempli ; rien n'est créé avant l'enregistrement. */
+  protected duplicate(plan: PaymentPlan): void {
+    if (!this.access.hasPermission('can_payment_plan_create', this.establishmentId())) return;
+    const draft = duplicatePaymentModel(plan, this.academicYearId());
+    this.editedPlanId.set(null); this.sourcePlan.set(plan); this.error.set(null);
+    this.draft.set(this.feeTypes().some(type => type.id === draft.feeTypeId) ? draft : { ...draft, feeTypeId: '', feeId: null });
+  }
+
+  /** Un frais précis appartient à son type : changer de type lève cette restriction. */
+  protected setFeeType(feeTypeId: string): void { this.patch({ feeTypeId, feeId: null }); }
+
+  protected close(): void { this.draft.set(null); this.editedPlanId.set(null); this.sourcePlan.set(null); this.error.set(null); }
 
   protected patch(changes: Partial<PaymentModelDraft>): void { this.draft.update(draft => draft ? { ...draft, ...changes } : draft); }
 
@@ -134,8 +147,8 @@ export class PaymentPlanManagerComponent {
 
   protected removeStudent(id: string): void { this.patch({ studentIds: (this.draft()?.studentIds ?? []).filter(item => item !== id) }); }
 
-  /** Les classes et les dates fixes appartiennent à une année : le modèle ne peut alors pas être repris l'année suivante. */
-  protected yearRequired(draft: PaymentModelDraft): boolean { return draft.due === 'FIXED' || draft.schoolClassIds.length > 0; }
+  /** Le frais précis, les classes et les dates fixes appartiennent à une année : le modèle ne peut alors pas être repris l'année suivante. */
+  protected yearRequired(draft: PaymentModelDraft): boolean { return !!draft.feeId || draft.due === 'FIXED' || draft.schoolClassIds.length > 0; }
 
   protected save(): void {
     const draft = this.draft();
@@ -173,6 +186,7 @@ export class PaymentPlanManagerComponent {
   }
 
   protected typeName(id: string): string { return this.feeTypes().find(type => type.id === id)?.name ?? 'Type désactivé'; }
+  protected feeName(id: string): string { return this.fees().find(fee => fee.id === id)?.name ?? 'd’une autre année'; }
   protected className(id: string): string { return this.classes().find(item => item.id === id)?.name ?? 'Classe d’une autre année'; }
   protected studentName(id: string): string {
     const student = [...this.pickedStudents(), ...this.students()].find(item => item.id === id);
@@ -181,7 +195,7 @@ export class PaymentPlanManagerComponent {
 
   protected scope(plan: PaymentPlan): string {
     const parts: string[] = [];
-    if (plan.feeId) parts.push(`Frais « ${this.fees().find(fee => fee.id === plan.feeId)?.name ?? 'd’une autre année'} »`);
+    if (plan.feeId) parts.push(`Frais « ${this.feeName(plan.feeId)} »`);
     const classes = plan.schoolClassIds ?? (plan.schoolClassId ? [plan.schoolClassId] : []);
     if (classes.length) parts.push(classes.map(id => this.className(id)).join(', '));
     const students = plan.studentIds ?? [];

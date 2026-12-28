@@ -56,6 +56,26 @@ describe('PaymentPlanManagerComponent', () => {
     expect(body.terms.installments.map((item: { value: { percentage: number } }) => item.value.percentage)).toEqual([60, 40]);
   });
 
+  it('duplique un modèle vers un nouveau sans remplacer l’original', () => {
+    const { fixture, component, root, post } = create();
+    component['duplicate']({ ...PLAN, feeId: 'fee' } as never); fixture.detectChanges();
+    expect(root.textContent).toContain('Dupliquer le modèle de paiement');
+    expect(root.textContent).toContain('réservé au frais');
+    expect(component['draft']()?.name).toBe('Copie de Deux tranches');
+    component['patch']({ name: 'Cantine' }); component['setFeeType']('other');
+    component['save']();
+    const body = post().request.body;
+    expect(body).toEqual(jasmine.objectContaining({ name: 'Cantine', feeTypeId: 'other', feeId: null, schoolClassIds: ['class'], defaultPlan: false, replacesPlanId: null }));
+    expect(body.terms.partialPaymentPolicy).toBe('REFUSED');
+    expect(body.terms.installments.map((item: { value: { percentage: number } }) => item.value.percentage)).toEqual([60, 40]);
+  });
+
+  it('refuse la duplication sans le droit de création', () => {
+    const { component } = create(['can_payment_plan_read']);
+    component['duplicate'](PLAN as never);
+    expect(component['draft']()).toBeNull();
+  });
+
   it('garde la saisie et explique un conflit de modèle par défaut', () => {
     const { component, post } = create();
     component['create'](); component['patch']({ name: 'Doublon' }); component['save']();

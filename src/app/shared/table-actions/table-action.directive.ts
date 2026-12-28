@@ -2,6 +2,7 @@ import { booleanAttribute, Directive, ElementRef, inject, input, OnInit, Rendere
 
 const paths = {
   edit: ['m16 3 5 5M3 21l5-1L21 7a2 2 0 0 0-5-5L3 16v5Z'],
+  copy: ['M9 9h12v12H9z', 'M5 15H3V3h12v2'],
   archive: ['M3 3h18v4H3zM5 7v14h14V7M10 11h4'],
   trash: ['M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7'],
   view: ['M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z', 'M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z'],

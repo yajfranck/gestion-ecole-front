@@ -1,5 +1,5 @@
 import type { PaymentPlan, PaymentPlanTerms } from '../models/payment-schedule/payment-schedule.model';
-import { editPaymentModel, equalPercentages, installmentRows, newPaymentModel, paymentModelError, paymentModelRequest } from './payment-model';
+import { duplicatePaymentModel, editPaymentModel, equalPercentages, installmentRows, newPaymentModel, paymentModelError, paymentModelRequest } from './payment-model';
 
 describe('modèle de paiement', () => {
   const plan = (terms: PaymentPlanTerms, changes: Partial<PaymentPlan> = {}): PaymentPlan => ({
@@ -32,6 +32,22 @@ describe('modèle de paiement', () => {
   it('laisse la date du frais s’appliquer à un règlement en une fois', () => {
     const request = paymentModelRequest({ ...newPaymentModel(), name: 'Simple', feeTypeId: 'type', acceptPartial: false }, null);
     expect(request.terms).toEqual(jasmine.objectContaining({ mode: 'FULL', installments: [], fullPaymentBeforeConfirmation: true, partialPaymentPolicy: 'REFUSED', discountOffer: null }));
+  });
+
+  it('duplique les règles et la portée sans reprendre le statut par défaut', () => {
+    const terms: PaymentPlanTerms = { mode: 'PERIODIC', chargeMode: 'RECURRING', periodicity: 'MONTHLY', partialPaymentPolicy: 'REFUSED' };
+    const draft = duplicatePaymentModel(plan(terms, { academicYearId: 'year', feeId: 'fee', schoolClassIds: ['c1'], studentIds: ['s1'], enrollmentType: 'NEW' }), 'year');
+    expect(draft).toEqual(jasmine.objectContaining({ name: 'Copie de Modèle', defaultPlan: false, keptTerms: terms, acceptPartial: false,
+      academicYearId: 'year', feeId: 'fee', schoolClassIds: ['c1'], studentIds: ['s1'], enrollmentType: 'NEW' }));
+    expect(duplicatePaymentModel(plan(terms, { name: 'x'.repeat(120) }), 'year').name.length).toBe(120);
+    expect(duplicatePaymentModel(plan(terms), 'year').academicYearId).toBeNull();
+  });
+
+  it('rattache la copie d’un modèle d’une autre année à l’année affichée', () => {
+    const terms: PaymentPlanTerms = { mode: 'FULL', chargeMode: 'ANNUAL', installments: [{ label: 'Solde', due: { anchor: 'FIXED', date: '2025-10-01' } }] };
+    const draft = duplicatePaymentModel(plan(terms, { academicYearId: 'old', feeId: 'fee', schoolClassIds: ['c1'] }), 'year');
+    expect(draft).toEqual(jasmine.objectContaining({ academicYearId: 'year', feeId: null, schoolClassIds: [], due: 'FIXED' }));
+    expect(paymentModelError(draft)).toContain('date');
   });
 
   it('refuse des tranches incomplètes ou désordonnées', () => {

@@ -28,6 +28,7 @@
               <td class="px-4 py-3 text-right sm:pr-6">
                 <app-table-actions [label]="'Actions du modèle ' + plan.name">
                   <button *appPermission="'can_payment_plan_create'" type="button" appTableAction="edit" (click)="edit(plan)">Modifier</button>
+                  <button *appPermission="'can_payment_plan_create'" type="button" appTableAction="copy" (click)="duplicate(plan)">Dupliquer</button>
                   <button *appPermission="'can_payment_plan_delete'" type="button" appTableAction="power" actionDanger [disabled]="!!disablingId()" (click)="disable(plan)">Désactiver</button>
                 </app-table-actions>
               </td>
@@ -41,21 +42,27 @@
 </section>
 
 @if (draft()) {
-  <app-form-modal [title]="editedPlanId() ? 'Modifier le modèle de paiement' : 'Créer un modèle de paiement'" [open]="true" [showTrigger]="false" [busy]="saving()" [error]="error()" (closed)="close()"><ng-template>
+  <app-form-modal [title]="editedPlanId() ? 'Modifier le modèle de paiement' : sourcePlan() ? 'Dupliquer le modèle de paiement' : 'Créer un modèle de paiement'" [open]="true" [showTrigger]="false" [busy]="saving()" [error]="error()" (closed)="close()"><ng-template>
     @if (draft(); as model) {
       <form class="form-grid" (ngSubmit)="save()" [attr.aria-busy]="saving()" novalidate>
         @if (editedPlanId()) { <p class="form-hint form-field-wide">Les échéanciers déjà créés gardent leurs règles. La modification vaut pour les prochains encaissements et inscriptions.</p> }
+        @if (sourcePlan(); as source) {
+          <p class="form-hint form-field-wide">Les règles de « {{ source.name }} » sont reprises et l’original reste inchangé. Vérifiez le nom, le type de frais et les élèves concernés.@if (source.academicYearId && source.academicYearId !== academicYearId()) { Ce modèle vient d’une autre année : ses classes et ses dates fixes sont à choisir de nouveau.}</p>
+        }
         <label class="form-field">
           <span class="form-label is-required">Nom du modèle</span>
           <input class="form-control" name="modelName" required maxlength="120" placeholder="Ex. Scolarité en 3 tranches" [ngModel]="model.name" (ngModelChange)="patch({ name: $event })">
         </label>
         <label class="form-field">
           <span class="form-label is-required">Type de frais</span>
-          <select class="form-control" name="modelFeeType" required [disabled]="!!editedPlanId()" [ngModel]="model.feeTypeId" (ngModelChange)="patch({ feeTypeId: $event })">
+          <select class="form-control" name="modelFeeType" required [disabled]="!!editedPlanId()" [ngModel]="model.feeTypeId" (ngModelChange)="setFeeType($event)">
             <option value="" disabled>Choisir un type</option>
             @for (type of feeTypes(); track type.id) { <option [value]="type.id">{{ type.name }}</option> }
           </select>
         </label>
+        @if (sourcePlan() && model.feeId; as feeId) {
+          <p class="form-hint form-field-wide">Ce modèle est réservé au frais « {{ feeName(feeId) }} ». <button class="font-semibold text-brand-500 underline" type="button" (click)="patch({ feeId: null })">L’appliquer à tous les frais de ce type</button></p>
+        }
 
         <p class="form-title md:col-span-2">Tranches et délais</p>
         @if (model.keptTerms; as kept) {
@@ -191,7 +198,7 @@
           <select class="form-control" name="modelYear" [disabled]="!!editedPlanId() || yearRequired(model)" [ngModel]="!!model.academicYearId" (ngModelChange)="patch({ academicYearId: $event ? academicYearId() : null })">
             <option [ngValue]="true">{{ model.academicYearId && model.academicYearId !== academicYearId() ? 'Année d’origine du modèle' : 'Cette année scolaire' }}</option><option [ngValue]="false">Toutes les années</option>
           </select>
-          @if (yearRequired(model)) { <span class="form-hint">Les classes et les dates fixes sont propres à une année.</span> }
+          @if (yearRequired(model)) { <span class="form-hint">Un frais précis, les classes et les dates fixes sont propres à une année.</span> }
         </label>
         <label class="form-field-wide flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" name="modelDefault" [ngModel]="model.defaultPlan" (ngModelChange)="patch({ defaultPlan: $event })">Modèle par défaut : appliqué sans demander de choix à la caisse</label>
 

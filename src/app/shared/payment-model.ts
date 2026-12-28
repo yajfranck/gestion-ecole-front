@@ -5,6 +5,7 @@ export const PARTIAL_PAYMENT_LABELS: Record<PartialPaymentPolicy, string> = {
   ALLOWED: 'Versement partiel accepté', DEROGATION_REQUIRED: 'Versement partiel sur dérogation', REFUSED: 'Versement partiel refusé'
 };
 export const MAX_INSTALLMENTS = 24;
+const MAX_NAME_LENGTH = 120;
 const MAX_TARGET_CLASSES = 200;
 const MAX_TARGET_STUDENTS = 500;
 
@@ -54,6 +55,16 @@ export function editPaymentModel(plan: PaymentPlan): PaymentModelDraft {
   return simple ? { ...base, ...simple } : { ...base, keptTerms: terms };
 }
 
+/**
+ * Reprend un modèle comme point de départ d'un nouveau. La copie n'est pas « par défaut » : l'original l'est peut-être déjà pour la même portée.
+ * Le frais, les classes et les dates fixes d'une autre année ne sont pas repris, car ils n'existent que dans celle-ci.
+ */
+export function duplicatePaymentModel(plan: PaymentPlan, academicYearId: string): PaymentModelDraft {
+  const draft: PaymentModelDraft = { ...editPaymentModel(plan), name: `Copie de ${plan.name}`.slice(0, MAX_NAME_LENGTH).trim(), defaultPlan: false };
+  if (!draft.academicYearId || draft.academicYearId === academicYearId) return draft;
+  return { ...draft, academicYearId, feeId: null, schoolClassIds: [], rows: draft.rows.map(row => ({ ...row, date: '' })) };
+}
+
 function positive(value: PlanValue | null | undefined): boolean { return Number(value?.amount ?? 0) > 0 || Number(value?.percentage ?? 0) > 0; }
 
 function simpleRules(terms: PaymentPlanTerms): Pick<PaymentModelDraft, 'inInstallments' | 'unit' | 'due' | 'rows' | 'graceDays'> | null {
@@ -90,7 +101,7 @@ function decimals(value: number | null, scale: number): value is number {
 
 /** Premier problème de saisie, ou `null` si le modèle peut être envoyé. */
 export function paymentModelError(draft: PaymentModelDraft): string | null {
-  if (!draft.name.trim() || draft.name.trim().length > 120) return 'Donnez au modèle un nom de 120 caractères maximum.';
+  if (!draft.name.trim() || draft.name.trim().length > MAX_NAME_LENGTH) return 'Donnez au modèle un nom de 120 caractères maximum.';
   if (!draft.feeTypeId) return 'Choisissez le type de frais concerné.';
   if (draft.schoolClassIds.length > MAX_TARGET_CLASSES) return `Un modèle cible ${MAX_TARGET_CLASSES} classes au plus.`;
   if (draft.studentIds.length > MAX_TARGET_STUDENTS) return `Un modèle cible ${MAX_TARGET_STUDENTS} élèves au plus.`;
