@@ -175,6 +175,9 @@
             } @empty { <p class="form-hint">Aucune classe active cette année.</p> }
           </div>
         </fieldset>
+        @if (addedToFee(model); as added) { @if (added.length) {
+          <p class="form-field-wide rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" role="status">Le frais « {{ feeName(model.feeId!) }} » sera étendu à : {{ added.join(', ') }}. Les élèves déjà inscrits dans ces classes le devront dès l’enregistrement.</p>
+        } }
         <div>
           @if (access.hasPermission('can_student_read', establishmentId())) {
             <app-student-autocomplete label="Ajouter un élève" [establishmentId]="establishmentId()" [clearOnSelect]="true" (selected)="addStudent($event)" />

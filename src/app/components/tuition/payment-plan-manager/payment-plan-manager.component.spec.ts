@@ -46,6 +46,18 @@ describe('PaymentPlanManagerComponent', () => {
     expect(body).toEqual(jasmine.objectContaining({ feeTypeId: 'type', academicYearId: 'year', schoolClassIds: ['class'], replacesPlanId: null }));
   });
 
+  it('annonce les classes que le modèle ajoutera au frais lié', () => {
+    const { fixture, component, root } = create();
+    fixture.componentRef.setInput('classes', [{ id: 'class', name: 'Cinquième' }, { id: 'other', name: 'Sixième' }]);
+    fixture.componentRef.setInput('fees', [{ id: 'fee', name: 'Inscription', scope: 'SCHOOL_CLASS', schoolClassIds: ['class'] }]);
+    component['edit']({ ...PLAN, feeId: 'fee' } as never); fixture.detectChanges();
+    expect(root.textContent).not.toContain('sera étendu');
+    component['toggleClass']('other', true); fixture.detectChanges();
+    expect(root.textContent).toContain('Le frais « Inscription » sera étendu à : Sixième.');
+    component['patch']({ feeId: null });
+    expect(component['addedToFee'](component['draft']()!)).toEqual([]);
+  });
+
   it('enregistre une modification comme nouvelle version', () => {
     const { component, post } = create();
     component['edit'](PLAN as never);

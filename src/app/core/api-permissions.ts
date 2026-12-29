@@ -315,6 +315,7 @@ export const API_PERMISSIONS = [
   ["PUT", "/establishments/{establishmentId}/tuition-fee-types/{feeTypeId}/certificate-requirement", "can_tuition_fee_type_update"],
   ["DELETE", "/establishments/{establishmentId}/tuition-fee-types/{feeTypeId}", "can_tuition_fee_type_delete"],
   ["POST", "/establishments/{establishmentId}/school-years/{academicYearId}/tuition-fees", "can_tuition_create"],
+  ["POST", "/establishments/{establishmentId}/school-years/{academicYearId}/tuition-fees/{feeId}/classes", "can_tuition_create"],
   ["POST", "/establishments/{establishmentId}/school-years/{academicYearId}/tuition-fees/{feeId}/apply", "can_tuition_apply"],
   ["GET", "/establishments/{establishmentId}/school-years/{academicYearId}/tuition-fees/outstanding", "can_tuition_outstanding_read"],
   ["GET", "/establishments/{establishmentId}/school-years/{academicYearId}/payments", "can_tuition_read"],

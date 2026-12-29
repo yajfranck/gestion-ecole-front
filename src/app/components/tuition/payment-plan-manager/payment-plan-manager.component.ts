@@ -214,6 +214,14 @@ export class PaymentPlanManagerComponent {
     }, 'Désactiver le modèle');
   }
 
+  /** Classes cochées que le frais lié ne couvre pas encore : l'enregistrement les lui ajoute et facture leurs élèves. */
+  protected addedToFee(draft: PaymentModelDraft): string[] {
+    const fee = draft.feeId ? this.fees().find(item => item.id === draft.feeId) : undefined;
+    if (fee?.scope !== 'SCHOOL_CLASS') return [];
+    const current = fee.schoolClassIds ?? (fee.schoolClassId ? [fee.schoolClassId] : []);
+    return draft.schoolClassIds.filter(id => !current.includes(id)).map(id => this.className(id));
+  }
+
   protected typeName(id: string): string { return this.feeTypes().find(type => type.id === id)?.name ?? 'Type désactivé'; }
   protected feeName(id: string): string { return this.fees().find(fee => fee.id === id)?.name ?? 'd’une autre année'; }
   protected className(id: string): string { return this.classes().find(item => item.id === id)?.name ?? 'Classe d’une autre année'; }

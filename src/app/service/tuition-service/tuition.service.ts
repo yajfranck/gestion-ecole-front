@@ -123,6 +123,14 @@ export class TuitionService {
     );
   }
 
+  /** Ajoute des classes à un frais de classes ; leurs élèves inscrits sont facturés aussitôt. */
+  addTuitionFeeClasses(establishmentId: string, academicYearId: string, feeId: string, schoolClassIds: string[], deferralApprovalReason = ''): Observable<FeeCreationResponse> {
+    return this.http.post<FeeCreationResponse>(
+      `${this.apiUrl}/establishments/${establishmentId}/school-years/${academicYearId}/tuition-fees/${feeId}/classes`,
+      { schoolClassIds, ...(deferralApprovalReason ? { deferralApprovalReason } : {}) }
+    );
+  }
+
   /** Créances impayées, filtrées, triées et paginées par le serveur (100 lignes au plus). */
   getOutstandingCharges(establishmentId: string, academicYearId: string, query: OutstandingChargesQuery = {}): Observable<OutstandingChargesPage> {
     let params = new HttpParams().set('page', query.page ?? 0).set('size', query.size ?? DEFAULT_PAGE_SIZE);

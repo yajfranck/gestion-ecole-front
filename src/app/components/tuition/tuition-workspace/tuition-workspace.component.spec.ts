@@ -272,4 +272,32 @@ describe('TuitionWorkspaceComponent', () => {
     approved.flush({ chargesCreated: 2 });
     expect(fixture.componentInstance['deferralFee']()).toBeNull();
   });
+
+  it('ajoute des classes à un frais existant sans en créer un second', () => {
+    const classes = ['Cinquième', 'Sixième'].map((name, index) => ({ id: `class-${index}`, name, enabled: true, establishmentId: 'school-1' }));
+    const { fixture, http } = create(classes);
+    const component = fixture.componentInstance;
+    const fee = { id: 'fee-1', name: 'Inscription', amount: 100000, currency: 'XAF', dueDate: '2026-12-12', scope: 'SCHOOL_CLASS', schoolClassIds: ['class-0'] } as TuitionFee;
+    expect(component['missingClasses']({ ...fee, scope: 'ACADEMIC_YEAR', schoolClassIds: [] })).toEqual([]);
+    expect(component['missingClasses'](fee).map(item => item.id)).toEqual(['class-1']);
+
+    component['openClassExtension'](fee);
+    fixture.detectChanges();
+    const url = (request: { url: string }) => request.url.endsWith('/tuition-fees/fee-1/classes');
+    component['addClasses'](fee);
+    http.expectNone(url);
+    (fixture.nativeElement.querySelector('app-dialog input[type="checkbox"]') as HTMLInputElement).click();
+    component['addClasses'](fee);
+    const refused = http.expectOne(url);
+    expect(refused.request.body).toEqual({ schoolClassIds: ['class-1'] });
+    refused.flush({ detail: 'This deferral requires approval by an authorized user and a reason' }, { status: 400, statusText: 'Bad Request' });
+    expect(component['extensionDeferral']()).toBeTrue();
+    component['extensionReason'].set('Accord');
+    component['addClasses'](fee);
+    const accepted = http.expectOne(url);
+    expect(accepted.request.body).toEqual({ schoolClassIds: ['class-1'], deferralApprovalReason: 'Accord' });
+    accepted.flush({ fee, chargesCreated: 26 });
+    expect(component['extensionFee']()).toBeNull();
+    http.expectOne(request => request.url.endsWith('/year-1/tuition-fees')).flush([]);
+  });
 });

@@ -113,6 +113,13 @@ export class TuitionWorkspaceComponent implements OnInit {
   /** Frais dont l'application attend l'approbation d'un report. */
   protected readonly deferralFee = signal<TuitionFee | null>(null);
   protected readonly deferralReason = signal('');
+  /** Frais auquel des classes sont en cours d'ajout. */
+  protected readonly extensionFee = signal<TuitionFee | null>(null);
+  protected readonly addedClassIds = signal<readonly string[]>([]);
+  protected readonly extending = signal(false);
+  protected readonly extensionError = signal<string | null>(null);
+  protected readonly extensionDeferral = signal(false);
+  protected readonly extensionReason = signal('');
   protected readonly feesError = signal<string | null>(null);
 
   /** Frais lus avec succès ; null sans droit de lecture, pendant le chargement ou après une erreur. */
@@ -504,6 +511,42 @@ export class TuitionWorkspaceComponent implements OnInit {
         if (deferralApprovalNeeded(error)) { this.deferralReason.set(deferralReason); this.deferralFee.set(fee); return; }
         this.deferralFee.set(null);
         this.toast.error(this.errorFor(error, 'Impossible d’appliquer ce frais.'));
+      }
+    });
+  }
+
+  /** Seul un frais de classes s'étend : un frais annuel vaut déjà pour toutes, un frais individuel pour un élève. */
+  protected missingClasses(fee: TuitionFee): SchoolClass[] {
+    if (fee.scope !== 'SCHOOL_CLASS') return [];
+    const current = fee.schoolClassIds ?? (fee.schoolClassId ? [fee.schoolClassId] : []);
+    return this.availableClasses().filter(item => !current.includes(item.id));
+  }
+
+  protected openClassExtension(fee: TuitionFee): void {
+    this.addedClassIds.set([]); this.extensionError.set(null); this.extensionDeferral.set(false); this.extensionReason.set('');
+    this.extensionFee.set(fee);
+  }
+
+  protected closeClassExtension(): void { if (!this.extending()) this.extensionFee.set(null); }
+
+  protected toggleAddedClass(id: string): void {
+    this.addedClassIds.update(ids => ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id]);
+  }
+
+  protected addClasses(fee: TuitionFee): void {
+    if (this.extending() || !this.addedClassIds().length || !this.access.hasPermission('can_tuition_create', this.establishmentId())) return;
+    this.extending.set(true); this.extensionError.set(null); this.successMessage.set(null);
+    this.tuitionService.addTuitionFeeClasses(this.establishmentId(), this.academicYearId(), fee.id, [...this.addedClassIds()], this.extensionReason().trim()).subscribe({
+      next: ({ chargesCreated }) => {
+        this.extending.set(false);
+        this.extensionFee.set(null);
+        this.successMessage.set(`Classes ajoutées au frais « ${fee.name} » ; ${chargesCreated} créance(s) générée(s).`);
+        this.loadFees();
+      },
+      error: (error: unknown) => {
+        this.extending.set(false);
+        if (deferralApprovalNeeded(error)) { this.extensionDeferral.set(true); return; }
+        this.extensionError.set(this.errorFor(error, 'Impossible d’ajouter ces classes au frais.'));
       }
     });
   }
