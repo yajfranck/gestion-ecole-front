@@ -4,7 +4,7 @@
       <h3 id="payment-changes-title" class="section-title">{{ canReview() ? 'Suivi des demandes' : 'Mes demandes' }}</h3>
       <p class="section-hint">@if (settings()?.approvalRequired === false) { La double validation est désactivée : les nouvelles demandes s’appliquent aussitôt. } @else { Une demande ne modifie rien tant qu’elle est en attente. }</p>
     </div>
-    <button class="btn btn-secondary" type="button" [disabled]="changes.loading()" (click)="changes.reload()">Actualiser</button>
+    <button class="btn btn-secondary icon-refresh" type="button" [disabled]="changes.loading()" (click)="changes.reload()">Actualiser</button>
   </div>
   <div class="tab-bar px-3 sm:px-4" role="group" aria-label="Filtrer par état">
     @for (option of statusFilters; track option.value) {
@@ -30,8 +30,8 @@
             <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: change }" />
             @if (reviewable(change)) {
               <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <button class="btn btn-secondary" type="button" aria-haspopup="dialog" [disabled]="!!processingId()" [attr.aria-label]="'Refuser : ' + change.title" (click)="openRejection(change)">Refuser</button>
-                <button class="btn btn-primary" type="button" [disabled]="!!processingId()" [attr.aria-label]="'Valider : ' + change.title" (click)="approve(change)">{{ processingId() === change.id ? 'Traitement…' : 'Valider' }}</button>
+                <button class="btn btn-secondary icon-ban" type="button" aria-haspopup="dialog" [disabled]="!!processingId()" [attr.aria-label]="'Refuser : ' + change.title" (click)="openRejection(change)">Refuser</button>
+                <button class="btn btn-primary icon-check" type="button" [disabled]="!!processingId()" [attr.aria-label]="'Valider : ' + change.title" (click)="approve(change)">{{ processingId() === change.id ? 'Traitement…' : 'Valider' }}</button>
               </div>
             } @else if (canReview()) { <p class="form-hint">Vous êtes l’auteur de cette demande : une autre personne doit la valider.</p> }
           } @else {
@@ -88,7 +88,7 @@
             <span class="form-hint">Elle valide en plus de l’administrateur, jamais ses propres demandes. Ses droits apparaissent à sa prochaine connexion.</span>
           </label>
         }
-        <div class="form-actions"><button class="btn btn-primary" type="submit" [disabled]="savingSettings()">{{ savingSettings() ? 'Enregistrement…' : 'Enregistrer le réglage' }}</button></div>
+        <div class="form-actions"><button class="btn btn-primary icon-save" type="submit" [disabled]="savingSettings()">{{ savingSettings() ? 'Enregistrement…' : 'Enregistrer le réglage' }}</button></div>
       </form>
     } @else if (!settingsError()) { <p class="state-loading" aria-live="polite">Chargement du réglage…</p> }
   </details>
@@ -99,7 +99,7 @@
     <form class="form-grid" (ngSubmit)="reject()">
       <p class="form-hint form-field-wide">{{ change.title }}</p>
       <label class="form-field form-field-wide"><span class="form-label is-required">Motif du refus</span><textarea class="form-control min-h-20" name="rejectionComment" required maxlength="1000" rows="3" [ngModel]="comment()" (ngModelChange)="comment.set($event)" [disabled]="!!processingId()"></textarea></label>
-      <div class="form-actions"><button class="btn btn-secondary" type="button" [disabled]="!!processingId()" (click)="rejected.set(null)">Annuler</button><button class="btn btn-primary" type="submit" [disabled]="!!processingId()">Refuser la demande</button></div>
+      <div class="form-actions"><button class="btn btn-secondary icon-x" type="button" [disabled]="!!processingId()" (click)="rejected.set(null)">Annuler</button><button class="btn btn-primary icon-ban" type="submit" [disabled]="!!processingId()">Refuser la demande</button></div>
     </form>
   </ng-template></app-form-modal>
 }

@@ -260,7 +260,7 @@ export class EnrollmentJourneyComponent implements OnDestroy {
     if (!this.currentDraft || this.destroyRef.destroyed) return false;
     if (this.step() === 1) this.currentDraft.identity = this.identityForm()?.snapshot() ?? this.currentDraft.identity;
     const student = this.student();
-    this.identityPending.set(!!student && (this.currentDraft.identity.firstName.trim() !== student.firstName || this.currentDraft.identity.lastName.trim() !== student.lastName || this.currentDraft.identity.healthNotes != null));
+    this.identityPending.set(!!student && (this.currentDraft.identity.firstName.trim() !== student.firstName || this.currentDraft.identity.lastName.trim() !== student.lastName || this.currentDraft.identity.healthNotes != null || this.currentDraft.identity.gender != null));
     const guardians = this.step() === 2 ? this.guardianForm()?.snapshots() : undefined;
     if (guardians) {
       this.currentDraft.guardians = guardians;

@@ -6,7 +6,7 @@ import { FeeCollectionComponent } from '../fee-collection/fee-collection.compone
 import { PaymentHistoryComponent } from '../payment-history/payment-history.component';
 import { StudentPaymentHistoryComponent } from '../student-payment-history/student-payment-history.component';
 import { PaymentScheduleWorkspaceComponent } from '../payment-schedule-workspace/payment-schedule-workspace.component';
-import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
+import { TableActionDirective, TableActionIcon } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { DialogComponent } from '../../../shared/dialog/dialog.component';
@@ -19,9 +19,9 @@ import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, OnInit, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, OnInit, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { LucidePlus } from '@lucide/angular';
+import { LucideArrowLeft, LucidePlus } from '@lucide/angular';
 import { SchoolClass } from '../../../models/school-class/school-class.model';
 import { Student } from '../../../models/student/student.model';
 import {
@@ -48,10 +48,27 @@ import { subscriptionError } from '../../../shared/subscription-error';
 
 type FinanceView = 'collections' | 'models' | 'fees' | 'history' | 'settings' | 'installments' | 'changes' | 'closings' | 'online';
 
+/** Onglets de la page : seulement le travail quotidien. */
+const DAILY_TABS: readonly { view: FinanceView; label: string }[] = [
+  { view: 'collections', label: 'Encaissement' },
+  { view: 'installments', label: 'Échéances' },
+  { view: 'history', label: 'Historique' }
+];
+
+/** Rubriques moins fréquentes, ouvertes depuis le menu « Gérer ». */
+const MANAGED_VIEWS: readonly { view: FinanceView; label: string; hint: string; group: string; icon: TableActionIcon }[] = [
+  { view: 'changes', label: 'Validations', hint: 'Demandes de la caisse à approuver ou à suivre.', group: 'Caisse', icon: 'check' },
+  { view: 'closings', label: 'Clôture de caisse', hint: 'Comptage et signature de la caisse.', group: 'Caisse', icon: 'receipt' },
+  { view: 'online', label: 'Paiement en ligne', hint: 'Compte de l’école et versements des parents.', group: 'Caisse', icon: 'pay' },
+  { view: 'fees', label: 'Frais', hint: 'Tarifs de l’année et élèves concernés.', group: 'Tarifs et réglages', icon: 'book' },
+  { view: 'models', label: 'Modèles de paiement', hint: 'Tranches, versements partiels et remises.', group: 'Tarifs et réglages', icon: 'copy' },
+  { view: 'settings', label: 'Configuration', hint: 'Types de frais, ordre et moyens de paiement.', group: 'Tarifs et réglages', icon: 'edit' }
+];
+
 @Component({
   selector: 'app-tuition-workspace',
   standalone: true,
-  imports: [CashClosingComponent, OnlinePaymentsComponent, PaginationComponent, DialogComponent, DeferralApprovalComponent, OutstandingChargesComponent, PaymentPlanManagerComponent, PaymentChangeReviewComponent, PaymentOrderSettingsComponent, FeeCollectionComponent, PaymentHistoryComponent, StudentPaymentHistoryComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucidePlus, TuitionFeeWizardComponent, PaymentScheduleWorkspaceComponent],
+  imports: [CashClosingComponent, OnlinePaymentsComponent, PaginationComponent, DialogComponent, DeferralApprovalComponent, OutstandingChargesComponent, PaymentPlanManagerComponent, PaymentChangeReviewComponent, PaymentOrderSettingsComponent, FeeCollectionComponent, PaymentHistoryComponent, StudentPaymentHistoryComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucideArrowLeft, LucidePlus, TuitionFeeWizardComponent, PaymentScheduleWorkspaceComponent],
   templateUrl: './tuition-workspace.component.html',
   styleUrl: './tuition-workspace.component.css'
 })
@@ -150,6 +167,14 @@ export class TuitionWorkspaceComponent implements OnInit {
   protected newPaymentMethodName = '';
   protected paymentMethodEditName = '';
 
+  protected readonly tabs = computed(() => DAILY_TABS.filter(tab => this.canView(tab.view)));
+  protected readonly managed = computed(() => MANAGED_VIEWS.filter(item => this.canView(item.view))
+    .map((item, index, items) => ({ ...item, startsGroup: item.group !== items[index - 1]?.group })));
+  /** Rubrique de « Gérer » affichée à la place des onglets ; `null` sur un onglet. */
+  protected readonly managedView = computed(() => this.managed().find(item => item.view === this.activeView()) ?? null);
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  private readonly injector = inject(Injector);
+
   protected canView(view: FinanceView): boolean {
     return this.access.allows(FINANCE_VIEW_PERMISSIONS[view], this.establishmentId());
   }
@@ -174,6 +199,12 @@ export class TuitionWorkspaceComponent implements OnInit {
   protected selectView(view: FinanceView): void {
     if (!this.canView(view)) return;
     this.activeView.set(view);
+  }
+
+  /** Le bouton de retour disparaît avec sa rubrique : le focus passe au titre affiché. */
+  protected backTo(view: FinanceView): void {
+    this.selectView(view);
+    afterNextRender(() => this.heading()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected openPaymentHistory(): void {

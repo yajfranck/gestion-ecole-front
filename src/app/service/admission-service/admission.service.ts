@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { Admission, AdmissionDetail, AdmissionDetails, AdmissionDocument, AdmissionFile, AdmissionSchool, AdmissionSchoolDetail, AdmissionStatus, ParentRegistration, PendingAdmission } from '../../models/admission/admission.model';
@@ -37,8 +37,8 @@ export class AdmissionService {
 
   file(school: string) { return this.http.get<AdmissionFile>(`${this.api}/establishments/${school}/admission-settings`); }
   saveFile(school: string, file: AdmissionFile) { return this.http.put<AdmissionFile>(`${this.api}/establishments/${school}/admission-settings`, file); }
-  list(school: string, status: AdmissionStatus | '', search: string, page = 0) {
-    return this.http.get<Page<Admission>>(this.received(school), { params: { ...(status ? { status } : {}), ...(search ? { search } : {}), page, size: DEFAULT_PAGE_SIZE } });
+  list(school: string, status: AdmissionStatus | '', search: string, page = 0, context = new HttpContext()) {
+    return this.http.get<Page<Admission>>(this.received(school), { context, params: { ...(status ? { status } : {}), ...(search ? { search } : {}), page, size: DEFAULT_PAGE_SIZE } });
   }
   find(school: string, id: string) { return this.http.get<AdmissionDetail>(`${this.received(school)}/${id}`); }
   download(school: string, id: string, documentId: string) { return this.http.get(`${this.received(school)}/${id}/documents/${documentId}`, { responseType: 'blob' }); }

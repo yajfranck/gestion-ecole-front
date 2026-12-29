@@ -15,7 +15,7 @@
       <label class="form-field"><span class="form-label">Relation avec l’élève</span><select class="form-control" name="relationship" [(ngModel)]="relationship"><option value="">Non renseignée</option>@for (item of relationships; track item[0]) { <option [value]="item[0]">{{ item[1] }}</option> }</select></label>
       <p class="form-hint md:col-span-2">Le téléphone, l’adresse et la relation ne concernent que cet élève ; les vider les efface.</p>
     </fieldset>
-    <div class="form-actions"><button class="btn btn-primary" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button></div>
+    <div class="form-actions"><button class="btn btn-primary icon-save" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button></div>
   </form>
   @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
 </details>

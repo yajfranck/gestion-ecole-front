@@ -3,9 +3,9 @@
     <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="retry()">Réessayer</button></div>
   } @else if (week(); as current) {
     <div class="flex flex-wrap items-center gap-2">
-      <button class="btn btn-secondary" type="button" (click)="go(-1)" [disabled]="loading() || !neighbour(-1)">Semaine précédente</button>
+      <button class="btn btn-secondary icon-back" type="button" (click)="go(-1)" [disabled]="loading() || !neighbour(-1)">Semaine précédente</button>
       <h2 class="section-title min-w-0 flex-1 text-center" aria-live="polite">Du {{ current.startsOn | date:'dd/MM/yyyy' }} au {{ current.endsOn | date:'dd/MM/yyyy' }}@if (current.classroomName) { · {{ current.classroomName }} }</h2>
-      <button class="btn btn-secondary" type="button" (click)="go(1)" [disabled]="loading() || !neighbour(1)">Semaine suivante</button>
+      <button class="btn btn-secondary icon-next" type="button" (click)="go(1)" [disabled]="loading() || !neighbour(1)">Semaine suivante</button>
     </div>
     @if (!current.classroomName) {
       <p class="state-empty">Votre enfant n’est pas encore affecté à une salle. Son emploi du temps s’affichera ensuite.</p>

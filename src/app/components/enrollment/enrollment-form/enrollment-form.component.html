@@ -17,7 +17,7 @@
       @if (loadingRooms()) { <output class="state-loading">Chargement des salles…</output> }
       @if (roomError()) { <div class="state-error" role="alert"><p>{{ roomError() }}</p><button type="button" class="state-retry" (click)="loadRooms()">Réessayer</button></div> }
       @if (schoolClassId && !loadingRooms() && !roomError() && !rooms().length) { <p class="form-error">Cette classe ne possède aucune salle active. Créez une salle dans la gestion des classes.</p> }
-      @if (!embedded()) { <div class="form-actions sm:col-span-2"><button class="btn btn-primary" [disabled]="loading() || loadingRooms() || !studentId || !schoolClassId || !classroomId">{{ loading() ? 'Chargement des frais…' : 'Continuer vers le règlement' }}</button></div> }
+      @if (!embedded()) { <div class="form-actions sm:col-span-2"><button class="btn btn-primary icon-next" [disabled]="loading() || loadingRooms() || !studentId || !schoolClassId || !classroomId">{{ loading() ? 'Chargement des frais…' : 'Continuer vers le règlement' }}</button></div> }
     </form>
   }
   @if (step() === 2) {
@@ -43,7 +43,7 @@
         <label class="flex items-start gap-3 text-sm"><input class="mt-0.5" name="acceptAdvance" type="checkbox" [(ngModel)]="acceptAdvance"><span>J’accepte une avance et le suivi du solde restant.</span></label>
       }
       @if (!canPay() && lines().length) { <p class="form-hint">Pour encaisser un règlement, votre compte doit disposer de la permission d’enregistrer les paiements.</p> }
-      @if (!embedded()) { <div class="form-actions"><button class="btn btn-secondary" type="button" (click)="back()">Retour à l’affectation</button><button class="btn btn-primary" [disabled]="loading()">Vérifier l’inscription</button></div> }
+      @if (!embedded()) { <div class="form-actions"><button class="btn btn-secondary icon-back" type="button" (click)="back()">Retour à l’affectation</button><button class="btn btn-primary icon-check" [disabled]="loading()">Vérifier l’inscription</button></div> }
     </form>
   }
   @if (step() === 3) {
@@ -57,6 +57,6 @@
     <ul class="my-4 space-y-2 text-sm">@for (line of lines(); track line.fee.id) { <li>{{ line.fee.name }} : {{ (line.amount || 0) | money: line.fee.currency }} versés · Reste {{ (line.balance - (line.amount || 0)) | money: line.fee.currency }}@if (line.amount && line.amount > 0) { <span class="block">{{ methodName(line.method) }} @if (line.method === 'OTHER') { · {{ line.description }} } · {{ line.reference || 'Sans référence' }}</span> }</li> } @empty { <li>Aucun frais applicable.</li> }</ul>
     }
     @if (!embedded()) { <p class="form-hint">La confirmation enregistre l’inscription et ses paiements ensemble. Un refus annule l’ensemble de cette tentative.</p> }
-      @if (!embedded()) { <div class="form-actions mt-4"><button class="btn btn-secondary" type="button" (click)="back()" [disabled]="saving()">Modifier le règlement</button><button class="btn btn-primary" type="button" (click)="confirm()" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Confirmer l’inscription et les paiements' }}</button></div> }
+      @if (!embedded()) { <div class="form-actions mt-4"><button class="btn btn-secondary icon-edit" type="button" (click)="back()" [disabled]="saving()">Modifier le règlement</button><button class="btn btn-primary icon-pay" type="button" (click)="confirm()" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Confirmer l’inscription et les paiements' }}</button></div> }
   }
 </section>

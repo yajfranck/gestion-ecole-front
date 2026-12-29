@@ -1,10 +1,15 @@
 @if (actions().length) {
-<button #trigger class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 max-sm:min-w-11 max-sm:px-0 text-sm font-semibold text-brand-500 transition-colors hover:bg-brand-50 hover:text-brand-700 aria-expanded:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
-  type="button" aria-haspopup="menu" [attr.aria-label]="label()" [attr.aria-expanded]="expanded()" [attr.aria-controls]="menuId"
+<button #trigger [class]="text() ? 'btn btn-secondary aria-expanded:bg-brand-50' : 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 max-sm:min-w-11 max-sm:px-0 text-sm font-semibold text-brand-500 transition-colors hover:bg-brand-50 hover:text-brand-700 aria-expanded:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500'"
+  type="button" aria-haspopup="menu" [attr.aria-label]="text() ? null : label()" [attr.aria-expanded]="expanded()" [attr.aria-controls]="menuId"
   (click)="toggle()" (keydown)="triggerKeydown($event)">
+  @if (text()) {
+    <span>{{ text() }}</span>
+    @if (badge()) { <span class="inline-flex min-w-5 items-center justify-center rounded-full bg-brand-700 px-1.5 text-xs leading-5 font-semibold text-white tabular-nums">{{ badge() }}</span> }
+  } @else {
   <span class="max-sm:hidden">Actions</span>
   <svg class="sm:hidden" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
-  <svg class="transition-transform max-sm:hidden" [class.rotate-180]="expanded()" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+  }
+  <svg class="transition-transform" [class.max-sm:hidden]="!text()" [class.rotate-180]="expanded()" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
 </button>
 }
 <div #menu [id]="menuId" popover="auto" role="menu" [attr.aria-label]="label()"

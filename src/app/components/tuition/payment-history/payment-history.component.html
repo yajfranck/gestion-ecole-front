@@ -29,7 +29,7 @@
     <label class="form-field"><span class="form-label">Au</span>
       <input class="form-control" type="date" name="paymentTo" [min]="from()" [ngModel]="to()" (ngModelChange)="to.set($event ?? '')" [attr.aria-invalid]="invalidPeriod() || null" [attr.aria-describedby]="invalidPeriod() ? 'payments-period-error' : null">
     </label>
-    @if (hasFilters()) { <button type="button" class="btn btn-quiet justify-self-start" (click)="clearFilters()">Effacer les filtres</button> }
+    @if (hasFilters()) { <button type="button" class="btn btn-quiet justify-self-start icon-x" (click)="clearFilters()">Effacer les filtres</button> }
   </form>
 
   @if (invalidPeriod()) {

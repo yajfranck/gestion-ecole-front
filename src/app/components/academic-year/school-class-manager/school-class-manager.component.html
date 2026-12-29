@@ -6,8 +6,8 @@
       <p class="page-subtitle">Les classes sont permanentes dans l’établissement. Les salles, effectifs et places affichés concernent l’année {{ academicYearName() }}.</p>
     </div>
     @if (can('create')) {
-      <button #createTrigger class="btn btn-primary w-full shrink-0 sm:w-auto" type="button" (click)="openCreate()">
-        <span aria-hidden="true" class="text-lg leading-none">+</span> Nouvelle classe
+      <button #createTrigger class="btn btn-primary w-full shrink-0 sm:w-auto icon-plus" type="button" (click)="openCreate()">
+        Nouvelle classe
       </button>
     }
   </header>
@@ -26,7 +26,7 @@
         <span class="mb-4 flex size-14 items-center justify-center rounded-full bg-brand-50 text-2xl text-brand-500" aria-hidden="true">⌂</span>
         <h3 class="text-base font-semibold text-ink">Aucune classe pour cette année</h3>
         <p class="mt-2 max-w-md text-sm leading-6 text-ink-4">Créez vos classes, puis ajoutez leurs salles depuis le bouton Salles pour organiser les inscriptions.</p>
-        @if (can('create')) { <button class="btn btn-primary mt-5" type="button" (click)="openCreate()">Créer la première classe</button> }
+        @if (can('create')) { <button class="btn btn-primary mt-5 icon-plus" type="button" (click)="openCreate()">Créer la première classe</button> }
       </div>
     </section>
   } @else {
@@ -44,10 +44,10 @@
               @for (series of seriesOptions(); track series) { <option [value]="series">{{ series }}</option> }
             </select>
           </label>
-          @if (hasFilters()) { <button class="btn btn-quiet" type="button" (click)="clearFilters()">Effacer les filtres</button> }
+          @if (hasFilters()) { <button class="btn btn-quiet icon-x" type="button" (click)="clearFilters()">Effacer les filtres</button> }
         </div>
         <div class="flex shrink-0 items-center gap-3">
-          <button class="btn btn-secondary" type="button" (click)="refreshCapacity()" [disabled]="isLoading()">{{ isLoading() ? 'Chargement des indicateurs…' : 'Actualiser les indicateurs' }}</button>
+          <button class="btn btn-secondary icon-refresh" type="button" (click)="refreshCapacity()" [disabled]="isLoading()">{{ isLoading() ? 'Chargement des indicateurs…' : 'Actualiser les indicateurs' }}</button>
           <p class="text-sm text-ink-4" aria-live="polite">{{ classPages.info().totalElements }} classe{{ (classPages.info().totalElements ?? 0) > 1 ? 's' : '' }}</p>
         </div>
       </div>
@@ -126,8 +126,8 @@
                     <footer class="sticky bottom-0 z-10 flex flex-col gap-3 border-t border-line-soft bg-subtle px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                       <p class="text-xs text-ink-4">* Champs obligatoires</p>
                       <div class="flex flex-col-reverse gap-2 sm:flex-row">
-                        <button class="btn btn-secondary" type="button" (click)="cancelEditing()" [disabled]="isSaving()">Annuler</button>
-                        <button class="btn btn-primary" type="submit" [disabled]="isSaving()">{{ isSaving() ? 'Enregistrement…' : 'Enregistrer' }}</button>
+                        <button class="btn btn-secondary icon-x" type="button" (click)="cancelEditing()" [disabled]="isSaving()">Annuler</button>
+                        <button class="btn btn-primary icon-save" type="submit" [disabled]="isSaving()">{{ isSaving() ? 'Enregistrement…' : 'Enregistrer' }}</button>
                       </div>
                     </footer>
                   </form>

@@ -8,7 +8,7 @@
   <label class="form-field"><span class="form-label">Référence</span><input class="form-control" name="reference" maxlength="100" [(ngModel)]="reference" [disabled]="saving()"><span class="form-hint">Numéro de virement ou de transaction.</span></label>
   @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
   <div class="form-actions">
-    <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
-    <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer le paiement' }}</button>
+    <button class="btn btn-secondary icon-x" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
+    <button class="btn btn-primary icon-pay" type="submit" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer le paiement' }}</button>
   </div>
 </form>

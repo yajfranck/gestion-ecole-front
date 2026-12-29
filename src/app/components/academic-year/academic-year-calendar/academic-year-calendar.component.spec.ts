@@ -29,7 +29,7 @@ describe('AcademicYearCalendarComponent', () => {
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent;
-    expect(text).toContain('Informations de l’année scolaire');
+    expect(text).toContain('Calendrier 2026-2027');
     expect(text).toContain('Périodes');
     http.verify();
   });
@@ -50,7 +50,7 @@ describe('AcademicYearCalendarComponent', () => {
     context.selectAcademicYear(year);
     const fixture = TestBed.createComponent(AcademicYearCalendarComponent);
     fixture.detectChanges();
-    const button = ([...fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[]).find(item => item.textContent?.includes('Préparer la reprise'))!;
+    const button = ([...fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[]).find(item => item.textContent?.includes('Reprendre l’année précédente'))!;
     button.click(); fixture.detectChanges();
     http.expectOne(`${environment.apiUrl}/establishments/school-1/school-years/year-1/classrooms/rollover`).flush({ targetYear: year, sourceYear: null, classrooms: [], financeAvailable: false, fees: [], feeTypes: [], paymentMethods: [] });
     fixture.detectChanges();

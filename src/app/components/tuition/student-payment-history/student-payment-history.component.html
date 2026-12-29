@@ -73,7 +73,7 @@
                 </div>
                 <div class="self-start text-right sm:self-auto"><p class="font-semibold whitespace-nowrap text-ink tabular-nums">{{ payment.amount | money: payment.currency }}</p><app-reversal-badge [amount]="payment.amount" [reversed]="payment.reversedAmount" [currency]="payment.currency" /></div>
                 @if (canReadReceipt()) {
-                  <button class="btn btn-quiet order-4 justify-self-end sm:order-none" type="button" [disabled]="loadingReceiptId() !== null" [attr.aria-busy]="loadingReceiptId() === payment.id" [attr.aria-label]="'Voir le reçu ' + payment.receiptNumber" (click)="openReceipt(payment)">{{ loadingReceiptId() === payment.id ? 'Ouverture…' : 'Voir le reçu' }}</button>
+                  <button class="btn btn-quiet order-4 justify-self-end sm:order-none icon-eye" type="button" [disabled]="loadingReceiptId() !== null" [attr.aria-busy]="loadingReceiptId() === payment.id" [attr.aria-label]="'Voir le reçu ' + payment.receiptNumber" (click)="openReceipt(payment)">{{ loadingReceiptId() === payment.id ? 'Ouverture…' : 'Voir le reçu' }}</button>
                 }
               </li>
             }

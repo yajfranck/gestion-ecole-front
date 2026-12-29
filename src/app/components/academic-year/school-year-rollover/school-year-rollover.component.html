@@ -14,7 +14,7 @@
     </div>
     @if (done.skippedSubjectIds.length) { <p class="form-hint">{{ done.skippedSubjectIds.length }} matière(s) archivée(s) n’ont pas été reprises.</p> }
     <div class="form-actions">
-      <a class="btn btn-primary" [routerLink]="['/establishments', establishmentId(), 'school-years', academicYearId(), 'classes']" (click)="closed.emit()">Voir les classes</a>
+      <a class="btn btn-primary icon-eye" [routerLink]="['/establishments', establishmentId(), 'school-years', academicYearId(), 'classes']" (click)="closed.emit()">Voir les classes</a>
     </div>
   </div>
 } @else if (preview(); as data) {
@@ -59,8 +59,8 @@
         @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
       </fieldset>
       <div class="form-footer">
-        <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="closed.emit()">Annuler</button>
-        <button class="btn btn-primary" type="submit" [disabled]="!canSubmit()">{{ saving() ? 'Reprise en cours…' : 'Reprendre ' + selected().size + ' salle(s)' }}</button>
+        <button class="btn btn-secondary icon-x" type="button" [disabled]="saving()" (click)="closed.emit()">Annuler</button>
+        <button class="btn btn-primary icon-door" type="submit" [disabled]="!canSubmit()">{{ saving() ? 'Reprise en cours…' : 'Reprendre ' + selected().size + ' salle(s)' }}</button>
       </div>
     </form>
   }

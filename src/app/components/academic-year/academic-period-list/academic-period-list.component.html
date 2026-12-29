@@ -1,12 +1,11 @@
 <section class="section" aria-labelledby="periods-title">
   <div class="section-header">
     <div>
-      <h2 id="periods-title" class="section-title">Périodes</h2>
-      <p class="section-hint">Dans l’année scolaire, sans chevauchement.</p>
+      <h2 id="periods-title" class="section-title">Périodes de l’année</h2>
+      <p class="section-hint">Trimestres, semestres ou séquences qui découpent l’année scolaire.</p>
     </div>
+    <button *appPermission="'can_academic_period_create'" class="btn btn-primary icon-plus" type="button" aria-haspopup="dialog" (click)="startCreating($event)">Ajouter une période</button>
   </div>
-
-
 
   @if (!access.hasPermission('can_academic_period_read', establishmentId())) {
     <p class="state-empty">La consultation de cette liste n’est pas autorisée pour votre compte.</p>
@@ -18,40 +17,52 @@
     <p class="state-empty">Aucune période configurée pour cette année.</p>
   } @else {
     <div class="table-wrap">
-      <table class="w-full min-w-xl text-left text-sm">
+      <table class="w-full min-w-2xl text-left text-sm">
         <thead class="table-head">
-          <tr><th class="px-5 py-3 sm:px-6">Nom</th><th class="px-4 py-3">Début</th><th class="px-4 py-3">Fin</th><th class="px-5 py-3 text-right sm:px-6">Actions</th></tr>
+          <tr><th class="px-5 py-3 sm:px-6">Période</th><th class="px-4 py-3">Dates</th><th class="px-4 py-3">Durée</th><th class="px-4 py-3">État</th><th class="px-5 py-3 text-right sm:px-6">Actions</th></tr>
         </thead>
         <tbody class="divide-y divide-line-soft">
-          @for (period of pages.rows(); track period.id) {
-            <tr>
-              <td class="px-5 py-3 font-medium text-ink sm:px-6">{{ period.name }}</td>
-              <td class="px-4 py-3 text-ink-3">{{ period.startsOn | date:'dd/MM/yyyy' }}</td>
-              <td class="px-4 py-3 text-ink-3">{{ period.endsOn | date:'dd/MM/yyyy' }}</td>
-              <td class="whitespace-nowrap px-5 py-3 text-right sm:px-6">
-<app-table-actions [label]="'Actions de la période ' + period.name">
-                <button *appPermission="'can_academic_period_update'" type="button" (click)="startEditing(period)" appTableAction="edit">Modifier</button>
-                <button *appPermission="'can_academic_period_delete'" type="button" [disabled]="archivingId() === period.id" (click)="archive(period)" appTableAction="archive" actionDanger>{{ archivingId() === period.id ? 'Archivage…' : 'Archiver' }}</button>
-              </app-table-actions>
-</td>
-            </tr>
+          @for (row of rows(); track row.id) {
+            @if (row.period; as period) {
+              <tr>
+                <td class="px-5 py-3 font-semibold text-ink sm:px-6"><span class="flex items-center gap-3"><span class="period-swatch" [class]="tone(row.index)" aria-hidden="true"></span><span translate="no">{{ period.name }}</span></span></td>
+                <td class="px-4 py-3 text-ink-2">{{ row.startsOn | date:'d MMMM y' }} – {{ row.endsOn | date:'d MMMM y' }}</td>
+                <td class="px-4 py-3 text-ink-3">{{ duration(row.days) }}</td>
+                <td class="px-4 py-3">
+                  @switch (row.state) {
+                    @case ('CURRENT') { <span class="status-badge status-success">En cours</span> }
+                    @case ('UPCOMING') { <span class="status-badge status-info">À venir</span> }
+                    @default { <span class="status-badge status-neutral">Terminée</span> }
+                  }
+                </td>
+                <td class="whitespace-nowrap px-5 py-3 text-right sm:px-6">
+                  <app-table-actions [label]="'Actions de la période ' + period.name">
+                    <button *appPermission="'can_academic_period_update'" type="button" (click)="startEditing(period)" appTableAction="edit">Modifier</button>
+                    <button *appPermission="'can_academic_period_delete'" type="button" [disabled]="archivingId() === period.id" (click)="archive(period)" appTableAction="archive" actionDanger>{{ archivingId() === period.id ? 'Archivage…' : 'Archiver' }}</button>
+                  </app-table-actions>
+                </td>
+              </tr>
+            } @else {
+              <tr class="bg-subtle text-ink-3">
+                <td class="px-5 py-2.5 sm:px-6"><span class="flex items-center gap-3"><span class="period-swatch" aria-hidden="true"></span>Hors période</span></td>
+                <td class="px-4 py-2.5">{{ row.startsOn | date:'d MMMM y' }} – {{ row.endsOn | date:'d MMMM y' }}</td>
+                <td class="px-4 py-2.5">{{ duration(row.days) }}</td>
+                <td class="px-4 py-2.5">@if (row.state === 'CURRENT') { <span class="status-badge status-warning">En ce moment</span> }</td>
+                <td></td>
+              </tr>
+            }
           }
         </tbody>
       </table>
     </div>
-    <app-pagination [page]="pages.info()" noun="périodes" (pageChange)="pages.go($event)" />
   }
 
-
-    <app-form-modal [title]="editingId() ? 'Modifier la période' : 'Ajouter une période'" [busy]="isSaving()" *appPermission="editingId() ? 'can_academic_period_update' : 'can_academic_period_create'" [completed]="successMessage()" [open]="!!editingId()" (closed)="cancelEditing()" (opened)="successMessage.set(null); formError.set(null)"><ng-template>
+    <app-form-modal [showTrigger]="false" [returnFocusTo]="trigger" [title]="editingId() ? 'Modifier la période' : 'Ajouter une période'" [busy]="isSaving()" *appPermission="editingId() ? 'can_academic_period_update' : 'can_academic_period_create'" [completed]="successMessage()" [open]="formOpen()" (closed)="cancelEditing()"><ng-template>
 <form *appPermission="editingId() ? 'can_academic_period_update' : 'can_academic_period_create'" class="form-grid" (ngSubmit)="save()" [attr.aria-busy]="isSaving()">
-      @if (editingId()) {
-        <p class="form-title"><span>Modification de la période</span><span class="form-mode">Modification</span></p>
-      }
       <label class="form-field form-field-wide">
         <span class="form-label is-required">Nom</span>
         <input class="form-control md:max-w-md" id="period-name" name="periodName" [(ngModel)]="name" maxlength="100" required>
-        <span class="form-hint">Exemple : Période 1.</span>
+        <span class="form-hint">Exemple : Trimestre 1.</span>
       </label>
       <div class="form-row">
         <label class="form-field form-field-compact">
@@ -61,7 +72,7 @@
         <label class="form-field form-field-compact">
           <span class="form-label is-required">Date de fin</span>
           <input class="form-control" id="period-end" name="periodEndsOn" type="date" [(ngModel)]="endsOn" [min]="startsOn || yearStartsOn()" [max]="yearEndsOn()" required>
-          <span class="form-hint">Dans l’année, du {{ yearStartsOn() }} au {{ yearEndsOn() }}.</span>
+          <span class="form-hint">Dans l’année, du {{ yearStartsOn() | date:'dd/MM/yyyy' }} au {{ yearEndsOn() | date:'dd/MM/yyyy' }}.</span>
         </label>
       </div>
       @if (formError()) {
@@ -69,12 +80,37 @@
       }
       <p class="form-legend">* Champ obligatoire</p>
       <div class="form-actions">
-        @if (editingId()) {
-          <button class="btn btn-secondary" type="button" [disabled]="isSaving()" (click)="cancelEditing()">Annuler</button>
-        }
-        <button class="btn btn-primary" type="submit" [disabled]="isSaving()">{{ isSaving() ? 'Enregistrement…' : (editingId() ? 'Enregistrer' : 'Créer la période') }}</button>
+        <button class="btn btn-secondary icon-x" type="button" [disabled]="isSaving()" (click)="cancelEditing()">Annuler</button>
+        <button class="btn btn-primary icon-save" type="submit" [disabled]="isSaving()">{{ isSaving() ? 'Enregistrement…' : (editingId() ? 'Enregistrer' : 'Créer la période') }}</button>
       </div>
     </form>
 </ng-template></app-form-modal>
 
 </section>
+
+@if (!isLoading() && !loadError() && periods().length) {
+  <section class="section" aria-labelledby="year-view-title">
+    <div class="section-header">
+      <h2 id="year-view-title" class="section-title">Vue de l’année</h2>
+      <ul class="flex flex-wrap gap-x-4 gap-y-2 text-sm text-ink-2">
+        @for (row of rows(); track row.id) { @if (row.period; as period) { <li class="flex items-center gap-2"><span class="period-swatch" [class]="tone(row.index)" aria-hidden="true"></span><span translate="no">{{ period.name }}</span></li> } }
+        <li class="flex items-center gap-2"><span class="period-swatch" aria-hidden="true"></span>Hors période</li>
+        <li class="flex items-center gap-2"><span class="period-swatch is-today" aria-hidden="true"></span>Aujourd’hui</li>
+      </ul>
+    </div>
+    <!-- Repère visuel : le tableau des périodes donne les mêmes dates aux lecteurs d'écran. -->
+    <div class="section-body grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" aria-hidden="true">
+      @for (month of months(); track month.startsOn) {
+        <div>
+          <p class="mb-2 text-sm font-semibold text-ink first-letter:uppercase">{{ month.startsOn | date:'MMMM y' }}</p>
+          <div class="month-grid">
+            @for (weekday of weekdays; track weekday) { <span class="text-ink-4">{{ weekday | date:'EEEEE' }}</span> }
+            @for (day of month.days; track day.date) {
+              <span class="month-day" [class]="tone(day.index)" [class.is-outside]="!day.inYear" [class.is-today]="day.date === today" [style.grid-column-start]="day.day === 1 ? month.offset + 1 : null">{{ day.day }}</span>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+}

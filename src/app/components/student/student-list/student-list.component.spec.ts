@@ -13,6 +13,7 @@ import { WorkspaceContextService } from '../../../shared/workspace-context.servi
 import { StudentFormComponent } from '../student-form/student-form.component';
 import { StudentListComponent } from './student-list.component';
 import { flushStudentsPage, pageOf } from '../../../testing/page-fixture';
+import type { Student } from '../../../models/student/student.model';
 import { ToastService } from '../../../service/toast-service/toast.service';
 
 describe('StudentListComponent', () => {
@@ -38,7 +39,7 @@ describe('StudentListComponent', () => {
     context.current.set({ establishmentId: 'school-1', establishmentName: 'École', academicYearId: 'year-1', academicYearName: '2026-2027' });
   }
 
-  function create(students = [student]) {
+  function create(students: Student[] = [student]) {
     const fixture = TestBed.createComponent(StudentListComponent); fixture.detectChanges();
     flushStudentsPage(TestBed.inject(HttpTestingController), base, students); fixture.detectChanges(); return fixture;
   }
@@ -273,6 +274,12 @@ describe('StudentListComponent', () => {
       http().expectOne(`${environment.apiUrl}/establishments/school-1/school-years/year-2/enrollments`).flush([]);
       flushStudentsPage(http(), base, [student]);
     });
+  });
+
+  it('affiche le sexe dans la liste, ou un tiret s’il n’est pas renseigné', () => {
+    const fixture = create([{ ...student, gender: 'FEMALE' }, { ...student, id: 'st-2', gender: null }]);
+    const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr')].map(row => row.textContent!);
+    expect(rows[0]).toContain('Féminin'); expect(rows[1]).toContain('—');
   });
 
   it('affiche l’identité et les tuteurs en modale sans mutation possible', () => {

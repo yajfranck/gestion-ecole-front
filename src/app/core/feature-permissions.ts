@@ -104,14 +104,3 @@ export const FINANCE_VIEW_PERMISSIONS = {
   history: { all: ['can_tuition_read', 'can_student_read'] },
   settings: ['can_tuition_fee_type_read', 'can_tuition_fee_type_create', 'can_tuition_read']
 } as const satisfies Record<string, PermissionRequirement>;
-
-/** Rubrique d'une URL d'établissement, avec le libellé de la navigation ; `null` sur la page de configuration. */
-export function establishmentSection(url: string): { label: string; year: boolean } | null {
-  const [, , , ...path] = url.split(/[?#]/)[0].split('/');
-  if (path[0] === 'school-years') {
-    const item = YEAR_NAVIGATION.find((entry) => entry.path[0] === path[2]);
-    return item ? { label: item.label, year: true } : null;
-  }
-  const item = ESTABLISHMENT_NAVIGATION.flatMap((group): PermissionNavItem[] => group.items).find((entry) => entry.path.every((part, index) => path[index] === part));
-  return item ? { label: item.label, year: false } : null;
-}

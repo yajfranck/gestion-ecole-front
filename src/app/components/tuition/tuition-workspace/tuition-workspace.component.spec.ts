@@ -41,14 +41,16 @@ describe('TuitionWorkspaceComponent', () => {
   const payments = (http: HttpTestingController) => http.expectOne(request => request.url.endsWith('/school-years/year-1/payments'));
 
   function openTab(fixture: ComponentFixture<TuitionWorkspaceComponent>, label: string) {
-    (Array.from(fixture.nativeElement.querySelectorAll('nav[aria-label="Rubriques financières"] button')) as HTMLButtonElement[]).find(tab => tab.textContent?.trim() === label)!.click();
+    (Array.from(fixture.nativeElement.querySelectorAll('nav[aria-label="Rubriques financières"] button, [role="menu"][aria-label="Autres rubriques financières"] button')) as HTMLButtonElement[]).find(tab => tab.textContent?.trim() === label)!.click();
     fixture.detectChanges();
   }
 
   it('ouvre Finances sur l’encaissement, avec les soldes à régler', () => {
     const { fixture, http } = create([], '');
     const tabs = Array.from(fixture.nativeElement.querySelectorAll('nav[aria-label="Rubriques financières"] button') as NodeListOf<HTMLButtonElement>);
-    expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Encaissement', 'Frais', 'Modèles de paiement', 'Historique', 'Paiement en ligne', 'Configuration']);
+    expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Encaissement', 'Historique']);
+    const managed = Array.from(fixture.nativeElement.querySelectorAll('[role="menu"][aria-label="Autres rubriques financières"] button') as NodeListOf<HTMLButtonElement>);
+    expect(managed.map(item => item.textContent?.trim())).toEqual(['Paiement en ligne', 'Frais', 'Modèles de paiement', 'Configuration']);
     // Le formulaire d'encaissement ne s'ouvre qu'à la demande.
     expect(fixture.nativeElement.querySelector('app-fee-collection')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Encaisser un frais');
@@ -123,14 +125,14 @@ describe('TuitionWorkspaceComponent', () => {
     const { fixture, http } = create();
     expect(fixture.nativeElement.querySelector('app-outstanding-charges')).toBeNull();
 
-    expect(fixture.nativeElement.textContent).toContain('Définir un frais scolaire');
+    expect(fixture.nativeElement.textContent).toContain('Frais de l’année');
     expect(fixture.nativeElement.textContent).toContain('Nouveau frais');
     expect(fixture.nativeElement.querySelector('app-tuition-fee-wizard')).toBeNull();
 
-    openTab(fixture, 'Historique');
+    fixture.componentInstance['selectView']('history'); fixture.detectChanges();
     payments(http).flush(NO_PAYMENTS);
     expect(fixture.nativeElement.textContent).toContain('Paiements de l’année');
-    expect(fixture.nativeElement.textContent).not.toContain('Définir un frais scolaire');
+    expect(fixture.nativeElement.textContent).not.toContain('Frais de l’année');
 
     openTab(fixture, 'Configuration');
     http.expectOne(request => request.url.endsWith('/tuition-fee-types/payment-order')).flush({enabled:false,mode:'FULL_PAYMENT',version:0,feeTypes:[{feeTypeId:FEE_TYPE.id,name:FEE_TYPE.name,priority:1,blocking:true}]});
@@ -139,8 +141,20 @@ describe('TuitionWorkspaceComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Moyens de paiement');
     expect(fixture.nativeElement.textContent).toContain('Types de frais');
     expect(fixture.nativeElement.textContent).toContain('TUITION');
-    expect(fixture.nativeElement.textContent).not.toContain('Définir un frais scolaire');
+    expect(fixture.nativeElement.textContent).not.toContain('Frais de l’année');
     http.verify();
+  });
+
+  it('ouvre une rubrique de « Gérer » comme une page et revient aux onglets', () => {
+    const { fixture } = create([], 'Frais');
+    const root = fixture.nativeElement as HTMLElement;
+    const tabs = () => root.querySelector('nav[aria-label="Rubriques financières"]');
+    expect(root.querySelector('h2')!.textContent).toBe('Frais');
+    expect(tabs()).toBeNull();
+    [...root.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Retour aux finances')!.click();
+    fixture.detectChanges();
+    expect(root.querySelector('h2')!.textContent).toBe('Finances');
+    expect(tabs()!.querySelector('[aria-pressed="true"]')!.textContent).toBe('Encaissement');
   });
 
   it('ouvre l’assistant de création depuis « Nouveau frais » et le referme à l’annulation', () => {
@@ -207,14 +221,15 @@ describe('TuitionWorkspaceComponent', () => {
       name: 'Scolarité T1', amount: 100, currency: 'XAF', dueDate: '2027-01-15', totalPaid: 30, balance: 70, overdue: false, payments: [] };
 
     it('garde l’élève choisi en changeant d’onglet et relit ses paiements au retour', () => {
-      const { fixture, http } = create(); openTab(fixture, 'Historique');
+      const { fixture, http } = create(); fixture.componentInstance['selectView']('history'); fixture.detectChanges();
       payments(http).flush(NO_PAYMENTS);
       const charges = (r: { url: string }) => r.url.endsWith('/school-years/year-1/students/student-1/tuition-fees');
       fixture.componentInstance['openStudentHistory'](ada);
       fixture.detectChanges();
       http.expectOne(charges).flush([charge]);
       openTab(fixture, 'Frais');
-      openTab(fixture, 'Historique');
+      fixture.componentInstance['backTo']('history');
+      fixture.detectChanges();
       payments(http).flush(NO_PAYMENTS);
       http.expectOne(charges).flush([{ ...charge, name: 'Scolarité relue' }]);
       fixture.detectChanges();

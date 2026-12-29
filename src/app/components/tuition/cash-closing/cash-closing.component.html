@@ -36,7 +36,7 @@
             <label class="form-field form-field-wide"><span class="form-label" [class.is-required]="hasDifference()">Commentaire{{ hasDifference() ? ' sur l’écart' : ' (facultatif)' }}</span>
               <textarea class="form-control" name="closingComment" rows="2" maxlength="1000" [ngModel]="comment()" (ngModelChange)="comment.set($event)" [disabled]="busy()"></textarea></label>
             @if (formError()) { <p class="state-error form-field-wide" role="alert">{{ formError() }}</p> }
-            <div class="form-actions"><button class="btn btn-primary" type="submit" [disabled]="busy() || !allCounted()">{{ busy() ? 'Signature…' : 'Signer et clôturer' }}</button></div>
+            <div class="form-actions"><button class="btn btn-primary icon-sign" type="submit" [disabled]="busy() || !allCounted()">{{ busy() ? 'Signature…' : 'Signer et clôturer' }}</button></div>
           </div>
         </form>
       }
@@ -68,7 +68,7 @@
           </dl>
           @if (closing.comment) { <p class="text-ink-2 [overflow-wrap:anywhere]"><span class="meta-label">Commentaire : </span>{{ closing.comment }}</p> }
           <p class="text-xs text-ink-4 [overflow-wrap:anywhere]">Signée par {{ closing.cashier }} le {{ closing.closedAt | date: 'dd/MM/yyyy HH:mm' }}@if (closing.verifiedAt) { · contresignée par {{ closing.verifiedBy }} le {{ closing.verifiedAt | date: 'dd/MM/yyyy HH:mm' }} }</p>
-          @if (verifiable(closing)) { <button class="btn btn-secondary" type="button" [disabled]="busy()" [attr.aria-label]="'Contresigner la clôture de ' + closing.cashier" (click)="verify(closing)">Contresigner</button> }
+          @if (verifiable(closing)) { <button class="btn btn-secondary icon-sign" type="button" [disabled]="busy()" [attr.aria-label]="'Contresigner la clôture de ' + closing.cashier" (click)="verify(closing)">Contresigner</button> }
         </li>
       } @empty { <li class="state-empty">Aucune clôture.</li> }
     </ul>

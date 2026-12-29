@@ -1,12 +1,10 @@
-import { PictureEditorComponent } from '../../../shared/picture-editor/picture-editor.component';
-import { PictureService } from '../../../service/picture-service/picture.service';
+import { StudentRecordComponent } from '../student-record/student-record.component';
 import { DEFAULT_PAGE_SIZE } from '../../../models/page/page.model';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { Component, computed, DestroyRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
-import { EnrollmentCertificateComponent } from '../../enrollment/enrollment-certificate/enrollment-certificate.component';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -17,7 +15,7 @@ import { FEATURE_PERMISSIONS } from '../../../core/feature-permissions';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import type { Enrollment } from '../../../models/enrollment/enrollment.model';
 import type { SchoolClass } from '../../../models/school-class/school-class.model';
-import { Student } from '../../../models/student/student.model';
+import { Student, STUDENT_GENDER_LABELS } from '../../../models/student/student.model';
 import { STUDENT_STATUS_LABELS, StudentStatus } from '../../../models/student/student-status.model';
 import { AcademicYearService } from '../../../service/academic-year-service/academic-year.service';
 import { EnrollmentService } from '../../../service/enrollment-service/enrollment.service';
@@ -29,18 +27,17 @@ import { WorkspaceContextService } from '../../../shared/workspace-context.servi
 import { StudentFormComponent } from '../student-form/student-form.component';
 import { StudentStatusBadgeComponent } from '../student-status-badge/student-status-badge.component';
 import { StudentStatusFormComponent } from '../student-status-form/student-status-form.component';
-import { StudentStatusHistoryComponent } from '../student-status-history/student-status-history.component';
-import { StudentGuardiansComponent } from '../student-guardians/student-guardians.component';
 import { ClassroomAssignmentComponent } from '../../enrollment/classroom-assignment/classroom-assignment.component';
 
 
 @Component({
   selector: 'app-student-list',
-  imports: [PictureEditorComponent, PaginationComponent, RouterLink, PermissionDirective, TableActionDirective, TableActionsComponent, FormsModule, DialogComponent, StudentFormComponent, StudentGuardiansComponent, StudentStatusBadgeComponent, StudentStatusFormComponent, StudentStatusHistoryComponent, ClassroomAssignmentComponent, EnrollmentCertificateComponent],
+  imports: [StudentRecordComponent, PaginationComponent, RouterLink, PermissionDirective, TableActionDirective, TableActionsComponent, FormsModule, DialogComponent, StudentFormComponent, StudentStatusBadgeComponent, StudentStatusFormComponent, ClassroomAssignmentComponent],
   templateUrl: './student-list.component.html',
   styleUrl: './student-list.component.css'
 })
 export class StudentListComponent {
+  protected readonly genderLabels = STUDENT_GENDER_LABELS;
   protected readonly access = inject(WorkspaceAccessService);
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(StudentService);
@@ -82,6 +79,10 @@ export class StudentListComponent {
   private readonly enrollments = signal<Enrollment[]>([]);
   protected readonly placementError = signal<string | null>(null);
   private placementRevision = 0;
+  private readonly placementsLoaded = signal(false);
+  protected readonly currentYear = computed(() => { const year = this.workspaceContext.academicYear(); return year?.id === this.academicYear() ? year : null; });
+  /** Motif affiché dans le dossier quand la classe ne peut pas être lue. */
+  protected readonly placementsDenied = computed(() => this.canFilterByClass() ? this.placementError() : 'La consultation des inscriptions n’est pas autorisée pour votre compte.');
 
   /** Classe de chaque élève inscrit pour l'année affichée. */
   protected readonly classNames = computed(() => {
@@ -118,7 +119,6 @@ export class StudentListComponent {
   protected readonly canEnroll = computed(() => !!this.academicYear() && this.access.allows(FEATURE_PERMISSIONS.enroll, this.establishmentId()));
   private lastYear: string | null = null;
 
-  protected readonly photoPath = PictureService.studentPhotoPath;
 
   constructor() {
     // Changement d'année : la sélection et la fenêtre de rattachement appartiennent à l'ancien contexte.
@@ -208,6 +208,7 @@ export class StudentListComponent {
     const version = ++this.placementRevision;
     this.classes.set([]);
     this.enrollments.set([]);
+    this.placementsLoaded.set(false);
     this.placementError.set(null);
     const school = this.establishmentId();
     const year = this.academicYear();
@@ -223,6 +224,7 @@ export class StudentListComponent {
         this.classes.set(classes.filter((item) => item.establishmentId === school));
         this.enrollments.set(enrollments.filter((item) =>
           item.status !== 'CANCELLED' && item.establishmentId === school && item.academicYearId === year));
+        this.placementsLoaded.set(true);
       },
       error: () => { if (version === this.placementRevision) this.placementError.set('Classes indisponibles. Actualisez la liste pour réessayer.'); }
     });
@@ -265,6 +267,11 @@ export class StudentListComponent {
   }
 
   /** Certificat proposé pour un élève inscrit cette année, ou si le compte ne peut pas lire les inscriptions. */
+  /** `undefined` tant que les inscriptions de l'année ne sont pas lues. */
+  protected enrollmentOf(studentId: string): Enrollment | null | undefined {
+    return this.placementsLoaded() ? this.enrollments().find(item => item.studentId === studentId) ?? null : undefined;
+  }
+
   protected canCertify(student: Student): boolean {
     const school = this.establishmentId();
     return !!this.academicYear()

@@ -1,12 +1,12 @@
 <section class="page">
-  <header class="page-header"><div><h1 class="page-heading">Tableau de bord</h1><p class="page-subtitle">@if (data()?.establishment; as school) { {{ school.name }} · {{ school.academicYear?.name || 'Aucune année scolaire' }} } @else { Vue d’ensemble de votre périmètre. }</p></div><button type="button" class="btn btn-secondary" (click)="load(!!data())" [disabled]="isLoading()">Actualiser</button></header>
+  <header class="page-header"><div><h1 class="page-heading">Tableau de bord</h1><p class="page-subtitle">@if (data()?.establishment; as school) { {{ school.name }} · {{ school.academicYear?.name || 'Aucune année scolaire' }} } @else { Vue d’ensemble de votre périmètre. }</p></div><button type="button" class="btn btn-secondary icon-refresh" (click)="load(!!data())" [disabled]="isLoading()">Actualiser</button></header>
   @if (canSwitch()) {
     <div class="flex flex-wrap gap-2" role="group" aria-label="Périmètre du tableau de bord">
       <button type="button" class="btn btn-secondary" [attr.aria-pressed]="!platformView()" [disabled]="isLoading()" (click)="show(false)">Établissement ouvert</button>
       <button type="button" class="btn btn-secondary" [attr.aria-pressed]="platformView()" [disabled]="isLoading()" (click)="show(true)">Plateforme</button>
     </div>
   }
-  @if (contextMissing()) { <div class="state-empty"><p>Ouvrez un établissement et choisissez une année scolaire pour consulter son tableau de bord.</p><a class="btn btn-primary mt-4" routerLink="/establishments">Choisir un établissement</a></div> }
+  @if (contextMissing()) { <div class="state-empty"><p>Ouvrez un établissement et choisissez une année scolaire pour consulter son tableau de bord.</p><a class="btn btn-primary mt-4 icon-school" routerLink="/establishments">Choisir un établissement</a></div> }
   @if (isLoading()) { <p class="state-loading" role="status">Chargement du tableau de bord…</p> }
   @if (errorMessage()) { <div class="state-error" role="alert"><p>{{ errorMessage() }}</p><button type="button" class="state-retry" (click)="load()">Réessayer</button></div> }
   @if (data(); as dashboard) {
@@ -16,14 +16,14 @@
         <dl class="stat-grid mt-4">
           <div><dt>Établissements</dt><dd>{{ platform.totalEstablishments }}</dd></div><div><dt>Actifs</dt><dd>{{ platform.activeEstablishments }}</dd></div><div><dt>Désactivés</dt><dd>{{ platform.disabledEstablishments }}</dd></div>
           <div><dt>Licences actives</dt><dd>{{ platform.activeLicenses }}</dd></div><div><dt>Licences suspendues</dt><dd>{{ platform.suspendedLicenses }}</dd></div><div><dt>Licences expirées</dt><dd>{{ platform.expiredLicenses }}</dd></div><div><dt>Licences à venir</dt><dd>{{ platform.upcomingLicenses }}</dd></div><div><dt>Établissements sans licence active</dt><dd>{{ platform.establishmentsWithoutActiveLicense }}</dd></div>
-        </dl><a class="btn btn-secondary mt-4" routerLink="/establishments">Gérer les établissements</a>
+        </dl><a class="btn btn-secondary mt-4 icon-school" routerLink="/establishments">Gérer les établissements</a>
       </section>
     }
     @if (dashboard.establishment; as school) {
       <form class="flex flex-wrap items-end gap-3" (ngSubmit)="load(true)">
         <label class="form-field"><span class="form-label">Année scolaire</span><select class="form-control" name="year" [(ngModel)]="yearId" (ngModelChange)="date = ''" [disabled]="isLoading() || !years().length"><option value="" disabled>Choisir une année</option>@for (year of years(); track year.id) { <option [value]="year.id">{{ year.name }}</option> }</select></label>
         <label class="form-field"><span class="form-label">Date de référence</span><input class="form-control" name="date" type="date" [(ngModel)]="date" [min]="selectedYear()?.startsOn" [max]="selectedYear()?.endsOn" [disabled]="isLoading() || !yearId"></label>
-        <button class="btn btn-secondary" [disabled]="isLoading() || !yearId">Appliquer</button>
+        <button class="btn btn-secondary icon-filter" [disabled]="isLoading() || !yearId">Appliquer</button>
       </form>
       @if (yearsError()) { <p class="form-hint">{{ yearsError() }} <button type="button" class="state-retry" (click)="loadYears()">Réessayer</button></p> }
       @if (!school.academicYear) { <p class="state-empty">Aucune année scolaire disponible. Les compteurs annuels sont vides.</p> }

@@ -1,11 +1,6 @@
 <section class="page">
   @if (registrationMode) {
     <div class="mx-auto w-full min-w-0 max-w-2xl">
-      <nav class="mb-5 text-sm text-ink-4" aria-label="Fil d’Ariane">
-        <a class="text-brand-500 hover:text-brand-700" routerLink="/establishments">Établissements</a>
-        <span class="px-2" aria-hidden="true">/</span>
-        <span>Enregistrement de la licence</span>
-      </nav>
       <header class="mb-6">
         <h1 class="page-heading">Enregistrer la licence</h1>
       </header>
@@ -22,7 +17,7 @@
       <h1 class="page-heading">Portail des établissements</h1>
       <p class="page-subtitle">Gérez vos établissements scolaires depuis un espace centralisé</p>
     </div>
-    <button *appPermission="'can_establishment_onboard'; global: true" class="btn btn-primary w-full shrink-0 sm:w-auto" type="button" aria-haspopup="dialog" (click)="openCreationForm($event)">
+    <button *appPermission="'can_establishment_onboard'; global: true" class="btn btn-primary w-full shrink-0 sm:w-auto icon-plus" type="button" aria-haspopup="dialog" (click)="openCreationForm($event)">
       Créer un établissement
     </button>
   </header>
@@ -53,7 +48,7 @@
         <strong>{{ pendingLicenseEstablishments()[0].name }}</strong>{{ pendingLicenseEstablishments().length > 1 ? ' et ' + (pendingLicenseEstablishments().length - 1) + ' autre(s)' : '' }}.
         L’enregistrement de la licence est nécessaire pour poursuivre la configuration.
       </p>
-      <button class="btn btn-primary shrink-0" type="button" aria-haspopup="dialog" (click)="startLicenseRegistration(pendingLicenseEstablishments()[0], $event.currentTarget)">Reprendre l’enregistrement</button>
+      <button class="btn btn-primary shrink-0 icon-refresh" type="button" aria-haspopup="dialog" (click)="startLicenseRegistration(pendingLicenseEstablishments()[0], $event.currentTarget)">Reprendre l’enregistrement</button>
     </aside>
   }
 
@@ -75,7 +70,7 @@
         @if (access.has('can_establishment_onboard')) {
           <h2 class="text-base font-semibold text-ink">Aucun établissement pour le moment</h2>
           <p class="mt-2 max-w-md text-sm leading-6 text-ink-4">Créez votre premier établissement pour commencer.</p>
-          <button class="btn btn-primary mt-5" type="button" aria-haspopup="dialog" (click)="openCreationForm($event)">Créer mon premier établissement</button>
+          <button class="btn btn-primary mt-5 icon-plus" type="button" aria-haspopup="dialog" (click)="openCreationForm($event)">Créer mon premier établissement</button>
         } @else {
           <h2 class="text-base font-semibold text-ink">Aucun établissement accessible</h2>
           <p class="mt-2 max-w-md text-sm leading-6 text-ink-4">Demandez à un administrateur de vérifier les autorisations associées à votre compte.</p>

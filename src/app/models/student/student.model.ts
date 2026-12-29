@@ -2,6 +2,8 @@ import type { StudentStatus } from './student-status.model';
 
 export type StudentGender = 'MALE' | 'FEMALE';
 
+export const STUDENT_GENDER_LABELS: Readonly<Record<StudentGender, string>> = { FEMALE: 'Féminin', MALE: 'Masculin' };
+
 /** Champs de la fiche modifiables par l'école. */
 export type StudentProfile = Pick<Student, 'firstName' | 'lastName' | 'healthNotes' | 'dateOfBirth' | 'gender' | 'placeOfBirth' | 'nationalStudentNumber'>;
 

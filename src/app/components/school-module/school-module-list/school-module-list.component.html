@@ -10,8 +10,8 @@
       @if (canUpdate()) {
         <div class="flex flex-wrap items-center gap-3">
           <p class="text-sm text-ink-3" aria-live="polite">{{ selection().size }} école{{ selection().size > 1 ? 's' : '' }} sélectionnée{{ selection().size > 1 ? 's' : '' }}</p>
-          @if (selection().size) { <button class="btn btn-quiet" type="button" (click)="clearSelection()">Tout désélectionner</button> }
-          <button class="btn btn-primary" type="button" aria-haspopup="dialog" [disabled]="!selection().size || tooMany()" (click)="editSelection()">Gérer la sélection</button>
+          @if (selection().size) { <button class="btn btn-quiet icon-x" type="button" (click)="clearSelection()">Tout désélectionner</button> }
+          <button class="btn btn-primary icon-settings" type="button" aria-haspopup="dialog" [disabled]="!selection().size || tooMany()" (click)="editSelection()">Gérer la sélection</button>
         </div>
       }
     </div>

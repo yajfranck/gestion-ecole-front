@@ -1,4 +1,5 @@
 import type { EnrollmentFinancialSelection } from '../payment-schedule/payment-schedule.model';
+import type { StudentGender } from '../student/student.model';
 import { LinkGuardianRequest } from '../guardian/guardian.model';
 
 export interface EnrollmentIdentity {
@@ -6,6 +7,8 @@ export interface EnrollmentIdentity {
   healthNotes?: string | null;
   firstName: string;
   lastName: string;
+  /** Choix pas encore enregistré sur la fiche. */
+  gender?: StudentGender | null;
 }
 
 export interface EnrollmentSelectionDraft {

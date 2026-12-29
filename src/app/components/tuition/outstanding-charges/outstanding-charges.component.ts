@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { LucideLock } from '@lucide/angular';
 import type { Subscription } from 'rxjs';
 import { COLLECT_FEE_PERMISSION } from '../../../core/feature-permissions';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
@@ -17,8 +18,6 @@ import { DialogComponent } from '../../../shared/dialog/dialog.component';
 import { paymentOrderError } from '../../../shared/payment-order-error';
 import { paymentRuleError } from '../../../shared/payment-rule-error';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
-import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
-import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { FeeCollectionComponent } from '../fee-collection/fee-collection.component';
 import { subscriptionError } from '../../../shared/subscription-error';
 
@@ -32,7 +31,7 @@ const SEARCH_DELAY_MS = 350;
  */
 @Component({
   selector: 'app-outstanding-charges',
-  imports: [CurrencyLabelPipe, DatePipe, DialogComponent, FeeCollectionComponent, FormsModule, MoneyPipe, PaginationComponent, PermissionDirective, TableActionDirective, TableActionsComponent],
+  imports: [CurrencyLabelPipe, DatePipe, DialogComponent, FeeCollectionComponent, FormsModule, MoneyPipe, PaginationComponent, PermissionDirective, LucideLock],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './outstanding-charges.component.html',
   styleUrl: './outstanding-charges.component.css'

@@ -18,7 +18,7 @@
       <label class="form-field"><span class="form-label">Compte</span><input class="form-control" type="search" name="auditActor" autocomplete="off" maxlength="254" placeholder="E-mail, même partiel" [(ngModel)]="draft.actor"></label>
       <label class="form-field"><span class="form-label">Opération</span><select class="form-control" name="auditAction" [(ngModel)]="draft.action"><option value="">Toutes</option>@for (option of actions; track option.code) { <option [value]="option.code">{{ option.label }}</option> }</select></label>
       <label class="form-field"><span class="form-label">Résultat</span><select class="form-control" name="auditOutcome" [(ngModel)]="draft.outcome"><option value="">Tous</option>@for (option of outcomes; track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }</select></label>
-      <div class="flex flex-wrap items-end gap-3"><button class="btn btn-secondary" type="submit" [disabled]="loading()">Filtrer</button>@if (filtered()) { <button class="btn btn-quiet" type="button" (click)="clear()">Effacer les filtres</button> }</div>
+      <div class="flex flex-wrap items-end gap-3"><button class="btn btn-secondary icon-filter" type="submit" [disabled]="loading()">Filtrer</button>@if (filtered()) { <button class="btn btn-quiet icon-x" type="button" (click)="clear()">Effacer les filtres</button> }</div>
       @if (dateError()) { <p class="form-error sm:col-span-full" role="alert">{{ dateError() }}</p> }
     </form>
     @if (error()) {

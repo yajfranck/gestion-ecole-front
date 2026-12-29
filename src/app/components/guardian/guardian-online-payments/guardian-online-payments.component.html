@@ -15,8 +15,8 @@
           <div class="flex flex-wrap items-center gap-3">
             <span class="status-badge" [class]="tones[item.status]">{{ labels[item.status] }}</span>
             @if (item.status === 'PENDING' && canPay()) {
-              @if (item.authorizationUrl) { <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="resume(item)">Continuer</button> }
-              <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="cancel(item)">Annuler</button>
+              @if (item.authorizationUrl) { <button class="btn btn-secondary icon-next" type="button" [disabled]="busy()" (click)="resume(item)">Continuer</button> }
+              <button class="btn btn-secondary icon-x" type="button" [disabled]="busy()" (click)="cancel(item)">Annuler</button>
             }
           </div>
         </li>
@@ -32,8 +32,8 @@
           <p>Un paiement de {{ waiting.amount | money: waiting.currency }} est déjà en attente pour ce frais. Terminez-le ou annulez-le.</p>
           @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
           <div class="flex flex-wrap gap-3">
-            @if (waiting.authorizationUrl) { <button class="btn btn-primary" type="button" [disabled]="busy()" (click)="resume(waiting)">Continuer le paiement</button> }
-            <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="cancel(waiting)">Annuler ce paiement</button>
+            @if (waiting.authorizationUrl) { <button class="btn btn-primary icon-next" type="button" [disabled]="busy()" (click)="resume(waiting)">Continuer le paiement</button> }
+            <button class="btn btn-secondary icon-undo" type="button" [disabled]="busy()" (click)="cancel(waiting)">Annuler ce paiement</button>
           </div>
         </div>
       } @else if (!choice.available) {
@@ -56,8 +56,8 @@
           </label>
           @if (error()) { <p class="state-error form-field-wide" role="alert">{{ error() }}</p> }
           <div class="form-actions">
-            <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="closed.emit()">Fermer</button>
-            <button class="btn btn-primary" type="submit" [disabled]="busy()">{{ busy() ? 'Ouverture…' : 'Continuer vers le paiement' }}</button>
+            <button class="btn btn-secondary icon-x" type="button" [disabled]="busy()" (click)="closed.emit()">Fermer</button>
+            <button class="btn btn-primary icon-next" type="submit" [disabled]="busy()">{{ busy() ? 'Ouverture…' : 'Continuer vers le paiement' }}</button>
           </div>
         </form>
       }

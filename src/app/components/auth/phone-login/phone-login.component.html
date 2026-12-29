@@ -8,17 +8,17 @@
         <form class="mt-7 space-y-5" (ngSubmit)="requestCode()" [attr.aria-busy]="busy()">
           <label class="form-field"><span class="form-label">Numéro de mobile</span><input class="form-control" type="tel" name="phone" autocomplete="tel" maxlength="40" placeholder="6 99 11 22 33" required [(ngModel)]="phone"></label>
           @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
-          <button class="btn btn-primary w-full" type="submit" [disabled]="busy()">{{ busy() ? 'Envoi…' : 'Recevoir un code' }}</button>
+          <button class="btn btn-primary w-full icon-phone" type="submit" [disabled]="busy()">{{ busy() ? 'Envoi…' : 'Recevoir un code' }}</button>
         </form>
       } @else {
         <p class="mt-3 text-sm leading-6 text-ink-3" role="status">Si le numéro {{ phone }} ouvre un compte parent, un code à 6 chiffres arrive par SMS. Il est valable 10 minutes.</p>
         <form class="mt-7 space-y-5" (ngSubmit)="signIn()" [attr.aria-busy]="busy()">
           <label class="form-field"><span class="form-label">Code reçu</span><input class="form-control font-mono tracking-widest" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required [(ngModel)]="code"></label>
           @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
-          <button class="btn btn-primary w-full" type="submit" [disabled]="busy()">{{ busy() ? 'Connexion…' : 'Se connecter' }}</button>
+          <button class="btn btn-primary w-full icon-login" type="submit" [disabled]="busy()">{{ busy() ? 'Connexion…' : 'Se connecter' }}</button>
         </form>
         <p class="mt-4 text-sm leading-6 text-ink-3">Rien reçu après une minute ? Vérifiez le numéro auprès de l’école.</p>
-        <button class="btn btn-secondary mt-2" type="button" [disabled]="busy()" (click)="changePhone()">Changer de numéro ou redemander un code</button>
+        <button class="btn btn-secondary mt-2 icon-phone" type="button" [disabled]="busy()" (click)="changePhone()">Changer de numéro ou redemander un code</button>
       }
       <a class="mt-5 flex min-h-11 items-center text-sm font-semibold text-brand-500 no-underline hover:text-brand-700" routerLink="/login">Se connecter avec un mot de passe</a>
     </div>

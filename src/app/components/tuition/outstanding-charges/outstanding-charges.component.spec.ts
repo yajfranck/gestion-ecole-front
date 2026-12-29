@@ -160,7 +160,7 @@ describe('OutstandingChargesComponent', () => {
       expect(rows[1]).toContain('En retard');
       expect(plain(fixture)).toContain('45 créances à régler');
       expect(plain(fixture)).toContain('Reste à payer : 91 000 FCFA');
-      expect(plain(fixture)).toContain('dont en retard : 21 000 FCFA');
+      expect(plain(fixture)).toContain('Dont en retard : 21 000 FCFA');
       expect(plain(fixture)).toContain('Page 1 sur 3');
       http.verify();
     });

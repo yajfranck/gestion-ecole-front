@@ -98,19 +98,15 @@ describe('EstablishmentWorkspaceComponent', () => {
     http.verify();
   });
 
-  it('affiche l’année et la rubrique dans le fil d’Ariane, avec un retour à l’établissement', () => {
-    spyOnProperty(TestBed.inject(Router), 'url').and.returnValue('/establishments/school-1/school-years/y1/finance');
+  it('n’affiche pas de fil d’Ariane', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(EstablishmentWorkspaceComponent);
     fixture.detectChanges();
     http.expectOne(`${api}/establishments`).flush([school('school-1')]);
-    http.expectOne(`${api}/establishments/school-1/school-years`).flush([year('school-1', 'y1', '2000-01-01', '2000-12-31')]);
-    TestBed.inject(WorkspaceContextService).selectAcademicYear(year('school-1', 'y1', '2000-01-01', '2000-12-31'));
+    http.expectOne(`${api}/establishments/school-1/school-years`).flush([]);
     fixture.detectChanges();
 
-    const current = (fixture.nativeElement as HTMLElement).querySelector('[aria-current="page"]')!;
-    expect(current.textContent).toBe('Finances');
-    expect(current.parentElement!.textContent).toContain('y1');
-    expect(current.parentElement!.querySelector('a[href="/establishments/school-1"]')?.textContent).toBe('École school-1');
+    expect((fixture.nativeElement as HTMLElement).querySelector('nav')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent).toBe('École school-1');
   });
 });

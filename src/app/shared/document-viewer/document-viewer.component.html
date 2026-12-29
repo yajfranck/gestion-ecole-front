@@ -3,7 +3,7 @@
     <p class="min-w-0 break-all text-sm text-ink-3">{{ current().fileName }}</p>
     <div class="flex flex-wrap items-center gap-2">
       @if (kind() === 'image' && url()) { <button class="btn btn-quiet" type="button" [attr.aria-pressed]="enlarged()" (click)="enlarged.set(!enlarged())">{{ enlarged() ? 'Ajuster à la fenêtre' : 'Taille réelle' }}</button> }
-      <button class="btn btn-secondary" type="button" [disabled]="!blob()" (click)="download()">Télécharger</button>
+      <button class="btn btn-secondary icon-download" type="button" [disabled]="!blob()" (click)="download()">Télécharger</button>
     </div>
   </div>
   <div class="h-[65dvh] overflow-auto bg-canvas" [attr.aria-busy]="!blob() && !failed()" [attr.tabindex]="enlarged() ? 0 : null">
@@ -15,9 +15,9 @@
   </div>
   @if (documents().length > 1) {
     <nav class="flex items-center justify-between gap-3 border-t border-line px-4 py-3 sm:px-6" aria-label="Documents">
-      <button class="btn btn-secondary" type="button" [disabled]="index() === 0" (click)="move(-1)">Précédent</button>
+      <button class="btn btn-secondary icon-back" type="button" [disabled]="index() === 0" (click)="move(-1)">Précédent</button>
       <span class="text-sm text-ink-3" aria-live="polite">{{ index() + 1 }} sur {{ documents().length }}</span>
-      <button class="btn btn-secondary" type="button" [disabled]="index() === documents().length - 1" (click)="move(1)">Suivant</button>
+      <button class="btn btn-secondary icon-next" type="button" [disabled]="index() === documents().length - 1" (click)="move(1)">Suivant</button>
     </nav>
   }
 </app-dialog>

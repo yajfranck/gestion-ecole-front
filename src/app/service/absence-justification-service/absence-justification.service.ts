@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -11,9 +11,9 @@ export interface ChildScope { establishmentId: string; studentId: string; academ
 export class AbsenceJustificationService {
   private readonly http = inject(HttpClient);
 
-  search(establishmentId: string, academicYearId: string, status: AbsenceJustificationStatus | '', page = 0) {
+  search(establishmentId: string, academicYearId: string, status: AbsenceJustificationStatus | '', page = 0, context = new HttpContext()) {
     return this.http.get<Page<AbsenceJustification>>(this.staff(establishmentId, academicYearId),
-      { params: { ...(status ? { status } : {}), page, size: DEFAULT_PAGE_SIZE } });
+      { context, params: { ...(status ? { status } : {}), page, size: DEFAULT_PAGE_SIZE } });
   }
 
   review(establishmentId: string, academicYearId: string, id: string, accepted: boolean, comment: string | null) {

@@ -1,7 +1,7 @@
 <section class="page">
   <header class="page-header">
     <div><h1 class="page-heading">Séances à distance</h1><p class="page-subtitle">Cours en visioconférence sur l’outil choisi par l’école. Les heures sont celles de votre appareil.</p></div>
-    @if (year() && canEdit('create')) { <button class="btn btn-primary" type="button" aria-haspopup="dialog" [disabled]="busy()" (click)="edit(null)">Nouvelle séance</button> }
+    @if (year() && canEdit('create')) { <button class="btn btn-primary icon-plus" type="button" aria-haspopup="dialog" [disabled]="busy()" (click)="edit(null)">Nouvelle séance</button> }
   </header>
   @if (year() && !can('read')) { <p class="section state-empty" role="alert">Les séances à distance ne sont pas incluses dans la licence de l’établissement.</p> }
   @else {
@@ -19,7 +19,7 @@
           </select>
         </label>
       }
-      <button class="btn btn-secondary" type="button" [disabled]="loading()" (click)="load(page()?.page)">Actualiser</button>
+      <button class="btn btn-secondary icon-refresh" type="button" [disabled]="loading()" (click)="load(page()?.page)">Actualiser</button>
     </div>
     @if (error()) { <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="load(page()?.page)">Réessayer</button></div> }
     @if (loading() && !page()) { <p class="state-loading" role="status">Chargement des séances…</p> }
@@ -34,8 +34,8 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <span class="status-badge" [class]="tone(item)">{{ item.status === 'CANCELLED' ? 'Annulée' : phases[item.phase] }}</span>
-              @if (joinUrl(item); as url) { <a class="btn btn-primary" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Rejoindre ' + item.title + ' (nouvel onglet)'">Rejoindre</a> }
-              @if (secureUrl(item.replayUrl); as url) { <a class="btn btn-secondary" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Revoir ' + item.title + ' (nouvel onglet)'">Revoir</a> }
+              @if (joinUrl(item); as url) { <a class="btn btn-primary icon-video" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Rejoindre ' + item.title + ' (nouvel onglet)'">Rejoindre</a> }
+              @if (secureUrl(item.replayUrl); as url) { <a class="btn btn-secondary icon-eye" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Revoir ' + item.title + ' (nouvel onglet)'">Revoir</a> }
               <app-table-actions [label]="'Actions de la séance ' + item.title">
                 <button appTableAction="view" (click)="viewed.set(item)">Détails</button>
                 @if (item.status === 'SCHEDULED') {
@@ -81,7 +81,7 @@
     <form class="form-grid" (ngSubmit)="saveReplay()">
       <label class="form-field form-field-wide"><span class="form-label" [class.is-required]="!item.replayUrl">Lien de l’enregistrement</span><input class="form-control" type="url" name="replayUrl" autofocus maxlength="2000" placeholder="https://" [required]="!item.replayUrl" [(ngModel)]="replayUrl" [disabled]="busy()"><span class="form-hint">Les tuteurs de la classe {{ item.schoolClassName }} pourront l’ouvrir.@if (item.replayUrl) { Videz le champ pour le retirer. }</span></label>
       @if (replayError()) { <p class="form-error" role="alert">{{ replayError() }}</p> }
-      <div class="form-actions"><button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="replay.set(null)">Annuler</button><button class="btn btn-primary" type="submit" [disabled]="busy()">{{ busy() ? 'Enregistrement…' : 'Enregistrer' }}</button></div>
+      <div class="form-actions"><button class="btn btn-secondary icon-x" type="button" [disabled]="busy()" (click)="replay.set(null)">Annuler</button><button class="btn btn-primary icon-save" type="submit" [disabled]="busy()">{{ busy() ? 'Enregistrement…' : 'Enregistrer' }}</button></div>
     </form>
   </app-dialog>
 }

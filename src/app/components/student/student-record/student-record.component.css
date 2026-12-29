@@ -1,0 +1,64 @@
+:host {
+  display: block;
+}
+
+.record-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.875rem 1.25rem;
+  border-bottom: 1px solid var(--color-line-soft);
+}
+
+.record-title h3 {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.record-list > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0.625rem 1.25rem;
+  font-size: 0.875rem;
+}
+
+.record-list > div + div {
+  border-top: 1px solid var(--color-line-soft);
+}
+
+.record-list dt {
+  flex-shrink: 0;
+  color: var(--color-ink-3);
+}
+
+.record-list dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.record-list dd span {
+  font-weight: inherit;
+}
+
+.record-list dd .text-ink-4 {
+  font-weight: 400;
+}
+
+.record-note {
+  padding: 0.875rem 1.25rem;
+  font-size: 0.875rem;
+  color: var(--color-ink-3);
+}
+
+/* Le cadre vient d'ici : les blocs repris d'autres pages gardent leur contenu, sans leur filet. */
+.record-embedded ::ng-deep > * > section {
+  border: 0;
+}

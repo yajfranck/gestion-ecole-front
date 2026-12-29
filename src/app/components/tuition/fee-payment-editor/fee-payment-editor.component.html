@@ -103,10 +103,10 @@
         @if (draft().mode === 'INSTALLMENTS') {
           <label class="flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" [name]="'paymentRequired' + item.id" [ngModel]="item.requiredAtEnrollment" (ngModelChange)="updateItem(item.id, 'requiredAtEnrollment', $event)">Requis à l’inscription</label>
         }
-        <button class="text-sm text-danger underline sm:justify-self-end" type="button" (click)="removeItem(item.id)">Retirer le versement {{ index + 1 }}</button>
+        <button class="btn btn-quiet icon-trash sm:justify-self-end" type="button" [attr.aria-label]="'Retirer le versement ' + (index + 1)" (click)="removeItem(item.id)" [title]="'Retirer le versement ' + (index + 1)">Retirer</button>
       </div>
     }
-    <button class="btn btn-secondary" type="button" [disabled]="draft().items.length >= 500" (click)="addItem()">Ajouter un versement</button>
+    <button class="btn btn-secondary icon-plus" type="button" [disabled]="draft().items.length >= 500" (click)="addItem()">Ajouter un versement</button>
   </fieldset>
 }
 @if (preview().error) { <p class="form-error" role="status">{{ preview().error }}</p> }

@@ -6,7 +6,7 @@
   <label class="form-field"><span class="form-label">Téléphone</span><input class="form-control" type="tel" name="campusPhone" maxlength="40" [(ngModel)]="value.phone" [disabled]="saving()"></label>
   @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
   <div class="form-actions">
-    <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
-    <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : campus() ? 'Enregistrer' : 'Créer le campus' }}</button>
+    <button class="btn btn-secondary icon-x" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
+    <button class="btn btn-primary icon-save" type="submit" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : campus() ? 'Enregistrer' : 'Créer le campus' }}</button>
   </div>
 </form>

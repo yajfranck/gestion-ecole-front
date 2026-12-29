@@ -77,6 +77,7 @@ export class EnrollmentDraftService {
       && typeof item.updatedAt === 'string' && Number.isFinite(Date.parse(item.updatedAt)) && Number.isInteger(item.step) && item.step! >= 1 && item.step! <= 3
       && (item.studentId === null || typeof item.studentId === 'string')
       && !!item.identity && typeof item.identity.firstName === 'string' && item.identity.firstName.length <= 100 && typeof item.identity.lastName === 'string' && item.identity.lastName.length <= 100
+      && (item.identity.gender == null || ['MALE', 'FEMALE'].includes(item.identity.gender))
       && (item.identity.healthNotes == null || typeof item.identity.healthNotes === 'string' && item.identity.healthNotes.length <= 4000)
       && !!item.guardian && this.validContact(item.guardian) && typeof item.guardian.firstName === 'string' && item.guardian.firstName.length <= 100 && typeof item.guardian.lastName === 'string' && item.guardian.lastName.length <= 100 && typeof item.guardian.email === 'string' && item.guardian.email.length <= 254
       && (item.guardians === undefined || (Array.isArray(item.guardians) && item.guardians.length <= 100 && item.guardians.every(guardian => !!guardian && this.validContact(guardian) && typeof guardian.firstName === 'string' && guardian.firstName.length <= 100 && typeof guardian.lastName === 'string' && guardian.lastName.length <= 100 && typeof guardian.email === 'string' && guardian.email.length <= 254)))

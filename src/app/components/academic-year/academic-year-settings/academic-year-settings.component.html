@@ -1,16 +1,16 @@
-<section class="section" aria-labelledby="year-settings-title">
-  <div class="section-header">
-    <h2 id="year-settings-title" class="section-title">Informations de l’année scolaire</h2>
+<header class="page-header">
+  <div>
+    <h1 class="page-heading">Calendrier {{ year().name }}</h1>
+    <p class="mt-1 text-sm text-ink-3">Du {{ year().startsOn | date:'d MMMM y' }} au {{ year().endsOn | date:'d MMMM y' }}</p>
   </div>
-  <dl class="section-body grid gap-4 text-sm sm:grid-cols-3">
-    <div><dt class="meta-label">Année</dt><dd class="mt-1 text-ink-2">{{ year().name }}</dd></div>
-    <div><dt class="meta-label">Début</dt><dd class="mt-1 text-ink-2">{{ year().startsOn | date:'dd/MM/yyyy' }}</dd></div>
-    <div><dt class="meta-label">Fin</dt><dd class="mt-1 text-ink-2">{{ year().endsOn | date:'dd/MM/yyyy' }}</dd></div>
-  </dl>
-  <div class="flex flex-wrap items-center justify-between border-t border-line-soft">
-  <app-form-modal class="order-last ml-auto" [secondary]="true" title="Modifier l’année scolaire" [busy]="isSaving() || isArchiving()" *appPermission="'can_academic_year_update'" [completed]="successMessage()" (opened)="successMessage.set(null); errorMessage.set(null)"><ng-template>
+  <app-table-actions label="Actions de l’année scolaire" [text]="'Gérer l’année'">
+    <button *appPermission="'can_academic_year_update'" type="button" appTableAction="edit" (click)="edit()">Modifier l’année</button>
+    @if (canRollover()) { <button type="button" appTableAction="copy" (click)="rollover.emit()">Reprendre l’année précédente</button> }
+    <button *appPermission="'can_academic_year_delete'" type="button" appTableAction="archive" actionDanger [disabled]="isArchiving() || isSaving()" (click)="archive()">{{ isArchiving() ? 'Archivage…' : 'Archiver l’année' }}</button>
+  </app-table-actions>
+</header>
+  <app-form-modal [showTrigger]="false" [(open)]="editing" title="Modifier l’année scolaire" [busy]="isSaving() || isArchiving()" *appPermission="'can_academic_year_update'" [completed]="successMessage()"><ng-template>
 <form *appPermission="'can_academic_year_update'" class="form-grid" (ngSubmit)="save()" [attr.aria-busy]="isSaving() || isArchiving()">
-    <p class="form-title"><span>Modification de l’année</span><span class="form-mode">Modification</span></p>
     <label class="form-field form-field-wide">
       <span class="form-label is-required">Nom de l’année</span>
       <input class="form-control md:max-w-md" id="settings-year-name" name="settingsYearName" [(ngModel)]="name" maxlength="100" required>
@@ -32,12 +32,7 @@
 
     <p class="form-legend">* Champ obligatoire</p>
     <div class="form-actions">
-      <button class="btn btn-primary" type="submit" [disabled]="isSaving() || isArchiving()">{{ isSaving() ? 'Enregistrement…' : 'Enregistrer' }}</button>
+      <button class="btn btn-primary icon-save" type="submit" [disabled]="isSaving() || isArchiving()">{{ isSaving() ? 'Enregistrement…' : 'Enregistrer' }}</button>
     </div>
   </form>
 </ng-template></app-form-modal>
-  <div class="px-5 py-3 empty:hidden sm:px-6">
-      <button *appPermission="'can_academic_year_delete'" class="btn btn-danger" type="button" [disabled]="isArchiving() || isSaving()" (click)="archive()">{{ isArchiving() ? 'Archivage…' : 'Archiver l’année' }}</button>
-  </div>
-  </div>
-</section>

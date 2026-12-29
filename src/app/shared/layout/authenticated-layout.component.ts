@@ -1,6 +1,6 @@
 import { FEATURE_PERMISSIONS } from '../../core/feature-permissions';
 import { PermissionDirective } from '../permission/permission.directive';
-import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { WorkspaceAccessService } from '../../core/workspace-access.service';
 import { tokenClaims } from '../../core/auth-claims';
@@ -49,6 +49,8 @@ export class AuthenticatedLayoutComponent {
   protected readonly parentMessages = computed(() => this.access.has('can_guardian_read_children'));
 
   constructor() {
+    // Les messages d'un compte ne passent pas au suivant.
+    inject(DestroyRef).onDestroy(() => this.toast.clearHistory());
     // Refus posés par les intercepteurs : une notification, puis le signal est prêt pour le refus suivant.
     effect(() => {
       const message = this.access.notice();

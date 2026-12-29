@@ -30,5 +30,5 @@
   </fieldset>
   @if (canLink()) { <p class="form-hint">L’e-mail est facultatif si vous indiquez un numéro de mobile : vous pourrez ensuite ouvrir l’accès du parent par téléphone.</p> }
   @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
-  @if (!embedded()) { <div class="form-actions"><button class="btn btn-primary" type="submit" [disabled]="disabled()">{{ disabled() ? 'Enregistrement…' : 'Enregistrer' }}</button></div> }
+  @if (!embedded()) { <div class="form-actions"><button class="btn btn-primary icon-save" type="submit" [disabled]="disabled()">{{ disabled() ? 'Enregistrement…' : 'Enregistrer' }}</button></div> }
 </form>

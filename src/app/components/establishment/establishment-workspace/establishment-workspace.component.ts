@@ -1,9 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { filter, map } from 'rxjs';
-import { establishmentSection } from '../../../core/feature-permissions';
+import { ActivatedRoute, RouterOutlet } from '@angular/router';
 import { AcademicYear } from '../../../models/academic-year/academic-year.model';
 import { Establishment } from '../../../models/establishment/establishment.model';
 import { AcademicYearService } from '../../../service/academic-year-service/academic-year.service';
@@ -13,7 +10,7 @@ import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 
 @Component({
   selector: 'app-establishment-workspace',
-  imports: [RouterLink, RouterOutlet],
+  imports: [RouterOutlet],
   templateUrl: './establishment-workspace.component.html',
   styleUrl: './establishment-workspace.component.css'
 })
@@ -29,14 +26,6 @@ export class EstablishmentWorkspaceComponent implements OnInit {
   protected readonly establishmentName = computed(() => {
     const context = this.workspaceContext.current();
     return context?.establishmentId === this.establishmentId() ? context.establishmentName : this.establishment()?.name;
-  });
-  private readonly router = inject(Router);
-  private readonly url = toSignal(this.router.events.pipe(filter((event) => event instanceof NavigationEnd), map(() => this.router.url)), { initialValue: this.router.url });
-  /** Rubrique affichée, nommée comme dans la navigation. */
-  protected readonly section = computed(() => establishmentSection(this.url()));
-  protected readonly yearName = computed(() => {
-    const context = this.workspaceContext.current();
-    return context?.establishmentId === this.establishmentId() ? context.academicYearName : null;
   });
   protected readonly isLoading = signal(true);
   protected readonly errorMessage = signal<string | null>(null);

@@ -7,8 +7,8 @@
     </div>
     @if (available()) {
     <div class="flex flex-wrap gap-2">
-      @if (canDownload()) { <button class="btn btn-secondary" type="button" [disabled]="!!busy()" (click)="download()">{{ busy() === 'download' ? 'Préparation…' : 'Télécharger le certificat' }}</button> }
-      @if (canSend() && !sending()) { <button class="btn btn-secondary" type="button" [disabled]="!!busy()" (click)="prepare()">Envoyer aux tuteurs</button> }
+      @if (canDownload()) { <button class="btn btn-secondary icon-download" type="button" [disabled]="!!busy()" (click)="download()">{{ busy() === 'download' ? 'Préparation…' : 'Télécharger le certificat' }}</button> }
+      @if (canSend() && !sending()) { <button class="btn btn-secondary icon-send" type="button" [disabled]="!!busy()" (click)="prepare()">Envoyer aux tuteurs</button> }
     </div>
     }
   </div>
@@ -31,8 +31,8 @@
         } @else { <p class="text-sm text-ink-3">Aucun tuteur n’est lié à cet élève.</p> }
       } @else { <p class="text-sm text-ink-4" role="status">Chargement des tuteurs…</p> }
       <div class="form-actions">
-        <button class="btn btn-secondary" type="button" [disabled]="!!busy()" (click)="sending.set(false)">Annuler</button>
-        <button class="btn btn-primary" type="submit" [disabled]="!!busy() || !ready()">{{ busy() === 'send' ? 'Envoi…' : 'Envoyer le certificat' }}</button>
+        <button class="btn btn-secondary icon-x" type="button" [disabled]="!!busy()" (click)="sending.set(false)">Annuler</button>
+        <button class="btn btn-primary icon-send" type="submit" [disabled]="!!busy() || !ready()">{{ busy() === 'send' ? 'Envoi…' : 'Envoyer le certificat' }}</button>
       </div>
     </form>
   }

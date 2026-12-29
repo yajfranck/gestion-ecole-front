@@ -40,7 +40,7 @@ export class PaymentChangeAlertService {
     if (!school) return;
     this.request = this.api.pendingCount(school).subscribe({
       next: count => {
-        if (count > this.count()) this.toast.info(count > 1 ? `${count} demandes de la caisse attendent votre validation.` : 'Une demande de la caisse attend votre validation.', { title: 'Double validation' });
+        if (count > this.count()) this.toast.info(count > 1 ? `${count} demandes de la caisse attendent votre validation.` : 'Une demande de la caisse attend votre validation.', { title: 'Double validation', record: false });
         this.count.set(count);
       },
       // L'alerte est accessoire : en cas d'échec, la dernière valeur connue reste affichée.

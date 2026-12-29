@@ -6,17 +6,17 @@
     </div>
   </div>
   <div class="section-body space-y-4">
-  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p><button class="btn btn-secondary" type="button" (click)="load()">Recharger la configuration</button> }
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p><button class="btn btn-secondary icon-refresh" type="button" (click)="load()">Recharger la configuration</button> }
   @if (configuration(); as config) {
     <fieldset class="space-y-4" [disabled]="busy() || !access.hasPermission('can_tuition_fee_type_update', establishmentId())">
       <label class="flex items-center gap-2 text-sm"><input type="checkbox" [ngModel]="config.enabled" (ngModelChange)="setEnabled($event)">Obliger à respecter l’ordre de paiement</label>
       <label class="form-field"><span class="form-label is-required">Validation des prérequis</span><select class="form-control" required [ngModel]="config.mode" (ngModelChange)="setMode($event)"><option value="FULL_PAYMENT">Règlement intégral des frais précédents</option><option value="DUE_INSTALLMENTS">Règlement de toutes les échéances exigibles</option></select></label>
-      <p class="form-hint">Les flèches permettent de réordonner les types, y compris les types système. Les frais non bloquants, annulés ou exonérés ne verrouillent pas les suivants. L’ordre ne crée aucun frais : chaque type doit avoir un frais avec un montant dans l’onglet « Frais ».</p>
+      <p class="form-hint">Les flèches permettent de réordonner les types, y compris les types système. Les frais non bloquants, annulés ou exonérés ne verrouillent pas les suivants. L’ordre ne crée aucun frais : chaque type doit avoir un frais avec un montant dans Finances › Gérer › Frais.</p>
       <ol class="divide-y divide-line-soft">@for (type of config.feeTypes; track type.feeTypeId; let index = $index) {
         <li class="flex flex-wrap items-center gap-3 py-3"><span class="font-semibold text-brand-500">{{ type.priority }}.</span><span class="grow text-sm">{{ type.name }}
             @switch (coverage(type.feeTypeId)) {
               @case ('NONE') { <span class="block text-xs text-warning">Aucun frais défini cette année : rien n’est demandé aux élèves pour ce type.</span> }
-              @case ('PARTIAL') { <span class="block text-xs text-ink-4">Demandé seulement aux classes ou élèves choisis dans l’onglet « Frais ».</span> }
+              @case ('PARTIAL') { <span class="block text-xs text-ink-4">Demandé seulement aux classes ou élèves choisis dans Finances › Gérer › Frais.</span> }
             }</span>
           <label class="flex items-center gap-2 text-sm"><input type="checkbox" [ngModel]="type.blocking" (ngModelChange)="setBlocking(type.feeTypeId, $event)" [attr.aria-label]="type.name + ' bloquant'">Bloquant</label>
           <button type="button" class="btn btn-secondary" [disabled]="index === 0" [attr.aria-label]="'Monter ' + type.name" (click)="move(index, -1)">↑</button>
@@ -24,7 +24,7 @@
         </li>
       }</ol>
       <p class="form-legend">* Champ obligatoire</p>
-      @if (access.hasPermission('can_tuition_fee_type_update', establishmentId())) { <button type="button" class="btn btn-primary" (click)="save()">{{ busy() ? 'Enregistrement…' : 'Enregistrer la configuration' }}</button> }
+      @if (access.hasPermission('can_tuition_fee_type_update', establishmentId())) { <button type="button" class="btn btn-primary icon-save" (click)="save()">{{ busy() ? 'Enregistrement…' : 'Enregistrer la configuration' }}</button> }
     </fieldset>
   } @else if (!error()) { <p class="state-loading" role="status">Chargement de l’ordre…</p> }
   </div>

@@ -15,7 +15,7 @@
           <h2 class="section-title">Fichier à déposer</h2>
           <p class="section-hint">{{ maxRows }} élèves et 1 Mo maximum. Séparateur « ; », « , » ou tabulation. Une colonne inconnue est refusée.</p>
         </div>
-        <button class="btn btn-secondary" type="button" (click)="downloadTemplate()">Télécharger un modèle</button>
+        <button class="btn btn-secondary icon-download" type="button" (click)="downloadTemplate()">Télécharger un modèle</button>
       </div>
 
       <div class="section-body space-y-4">
@@ -31,8 +31,8 @@
       </div>
 
       <div class="form-actions px-5 pb-5 sm:px-6">
-        <button class="btn btn-secondary" type="button" (click)="reset()" [disabled]="busy()">Réinitialiser</button>
-        <button class="btn btn-primary" type="button" (click)="submit()" [disabled]="!file() || busy()">{{ submitting() ? 'Envoi…' : 'Lancer l’import' }}</button>
+        <button class="btn btn-secondary icon-refresh" type="button" (click)="reset()" [disabled]="busy()">Réinitialiser</button>
+        <button class="btn btn-primary icon-upload" type="button" (click)="submit()" [disabled]="!file() || busy()">{{ submitting() ? 'Envoi…' : 'Lancer l’import' }}</button>
       </div>
     </section>
 

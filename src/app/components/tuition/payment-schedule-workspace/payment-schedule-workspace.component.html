@@ -1,28 +1,42 @@
-<section class="space-y-5" aria-label="Suivi des échéances">
-  <div><h3 class="section-title">Échéances et dossiers financiers</h3><p class="section-hint">Suivez les montants exigibles, les échéances à venir et les retards après délai de grâce.</p></div>
-  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
-  <form class="grid gap-3 sm:grid-cols-3 lg:grid-cols-4" (ngSubmit)="search()">
+<div class="space-y-5">
+<section class="section" aria-labelledby="installments-title" [attr.aria-busy]="loading()">
+  <div class="section-header"><div><h3 id="installments-title" class="section-title">Échéances de l’année</h3><p class="section-hint">Montants exigibles, échéances à venir et retards après délai de grâce.</p></div></div>
+  @if (error()) { <p class="state-error" role="alert">{{ error() }}</p> }
+  <form class="filter-bar" role="search" aria-label="Filtrer les échéances" (ngSubmit)="search()">
     <label class="form-field"><span class="form-label">Élève</span><select class="form-control" name="studentFilter" [(ngModel)]="studentFilter"><option value="">Tous les élèves</option>@for(student of students();track student.id){<option [value]="student.id">{{ student.firstName }} {{ student.lastName }}</option>}</select></label>
     <label class="form-field"><span class="form-label">Classe</span><select class="form-control" name="classFilter" [(ngModel)]="classFilter"><option value="">Toutes les classes</option>@for(item of classes();track item.id){<option [value]="item.id">{{ item.name }}</option>}</select></label>
     <label class="form-field"><span class="form-label">Type de frais</span><select class="form-control" name="typeFilter" [(ngModel)]="typeFilter"><option value="">Tous les types</option>@for(item of feeTypes();track item.id){<option [value]="item.id">{{ item.name }}</option>}</select></label>
     <label class="form-field"><span class="form-label">État</span><select class="form-control" name="statusFilter" [(ngModel)]="status"><option value="">Tous les états</option><option value="PENDING">En attente</option><option value="PARTIALLY_PAID">Partiellement réglées</option><option value="PAID">Réglées</option><option value="WAIVED">Exonérées</option><option value="CANCELLED">Annulées</option></select></label>
     <label class="form-field"><span class="form-label">À partir du</span><input class="form-control" name="from" type="date" [(ngModel)]="from"></label><label class="form-field"><span class="form-label">Jusqu’au</span><input class="form-control" name="to" type="date" [(ngModel)]="to"></label>
-    <label class="flex items-center gap-2 text-sm"><input name="overdueOnly" type="checkbox" [(ngModel)]="overdueOnly">En retard uniquement</label><div class="flex items-end"><button class="btn btn-primary" [disabled]="loading()">Filtrer</button></div>
+    <label class="flex min-h-11 items-center gap-2 text-sm"><input name="overdueOnly" type="checkbox" [(ngModel)]="overdueOnly">En retard uniquement</label><div class="flex items-end"><button class="btn btn-secondary icon-filter" [disabled]="loading()">Filtrer</button></div>
   </form>
   @if(loading()){<p class="state-loading" aria-live="polite">Chargement des échéances…</p>}
-  <div class="table-wrap"><table class="min-w-full text-left text-sm"><caption class="sr-only">Échéances de l’année sélectionnée</caption><thead class="table-head"><tr><th>Élève</th><th>Échéance</th><th>Date</th><th>Reste à payer</th><th>État</th><th class="text-right">Actions</th></tr></thead><tbody class="divide-y divide-line-soft">
-    @for(item of items();track item.installment.id){<tr><td class="font-medium">{{ name(item.installment.studentId) }}</td><td>{{ item.installment.feeName }} · {{ item.installment.label }}</td><td>{{ item.installment.dueOn ? (item.installment.dueOn | date:'dd/MM/yyyy') : 'Après règlement de l’acompte' }}</td><td>{{ item.remaining | money: item.installment.currency }}</td><td>{{ statusLabels[item.status] }}@if(item.overdue){<span class="block text-danger">En retard</span>}@if(item.installment.deferred){<span class="block text-ink-4">Reportée</span>}</td><td class="cell-actions text-right"><app-table-actions [label]="'Actions de ' + name(item.installment.studentId) + ' (' + item.installment.label + ')'"><button type="button" (click)="selectedStudent.set(item.installment.studentId)" appTableAction="view">Ouvrir le dossier</button></app-table-actions></td></tr>}
+  <div class="table-wrap"><table class="min-w-full text-left text-sm"><caption class="sr-only">Échéances de l’année sélectionnée</caption><thead class="table-head"><tr><th>Élève</th><th>Échéance</th><th>Date</th><th class="text-right">Reste à payer</th><th>État</th><th class="text-right">Actions</th></tr></thead><tbody class="divide-y divide-line-soft">
+    @for(item of items();track item.installment.id){<tr><td class="font-semibold text-ink">{{ name(item.installment.studentId) }}</td><td>{{ item.installment.feeName }} · {{ item.installment.label }}</td><td>{{ item.installment.dueOn ? (item.installment.dueOn | date:'dd/MM/yyyy') : 'Après règlement de l’acompte' }}</td><td class="whitespace-nowrap text-right font-semibold text-ink">{{ item.remaining | money: item.installment.currency }}</td><td>{{ statusLabels[item.status] }}@if(item.overdue){ <span class="status-badge status-danger ml-1">En retard</span>}@if(item.installment.deferred){<span class="block text-ink-4">Reportée</span>}</td><td class="cell-actions text-right"><button class="btn btn-secondary icon-eye" type="button" aria-haspopup="dialog" [attr.aria-label]="'Ouvrir le dossier · ' + name(item.installment.studentId) + ' (' + item.installment.label + ')'" (click)="openRecord(item.installment.studentId)">Ouvrir le dossier</button></td></tr>}
     @empty{@if(!loading()){<tr><td class="state-empty" colspan="6">Aucune échéance pour ces filtres.</td></tr>}}
   </tbody></table></div>
   <app-pagination [page]="pageInfo()" [size]="pageSize" noun="échéances" [disabled]="loading()" (pageChange)="goTo($event)" />
-  <label class="form-field"><span class="form-label">Consulter le dossier d’un élève</span><select class="form-control" [ngModel]="selectedStudent()" (ngModelChange)="selectedStudent.set($event)"><option value="">Choisir un élève</option>@for(student of students();track student.id){<option [value]="student.id">{{ student.firstName }} {{ student.lastName }}</option>}</select></label>
-  @if(selectedStudent()){<app-student-financial-summary [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [studentId]="selectedStudent()" [paymentMethods]="paymentMethods()" (changed)="load()" />}
-  <details class="rounded-lg border border-line p-4"><summary class="cursor-pointer text-sm font-semibold">Rappels et alertes de l’établissement</summary>
+</section>
+<section class="section" aria-labelledby="student-record-title">
+  <div class="section-header"><div><h3 id="student-record-title" class="section-title">Dossier financier d’un élève</h3><p class="section-hint">Synthèse, échéancier et historique d’un élève.</p></div></div>
+  <div class="section-body">
+  <form class="flex flex-wrap items-end gap-3" (ngSubmit)="openRecord(selectedStudent())">
+    <label class="form-field w-full md:max-w-md"><span class="form-label">Élève</span><select class="form-control" name="recordStudent" [ngModel]="selectedStudent()" (ngModelChange)="selectedStudent.set($event)"><option value="">Choisir un élève</option>@for(student of students();track student.id){<option [value]="student.id">{{ student.firstName }} {{ student.lastName }}</option>}</select></label>
+    <button class="btn btn-secondary icon-eye" type="submit" aria-haspopup="dialog" [disabled]="!selectedStudent()">Ouvrir le dossier</button>
+  </form>
+  </div>
+</section>
+  <details class="form-panel"><summary>Rappels et alertes de l’établissement</summary>
     @if(access.hasPermission('can_payment_reminder_update',establishmentId())){
-      <form class="form-grid mt-4" (ngSubmit)="saveSettings()"><label class="flex items-center gap-2 text-sm"><input name="remindersEnabled" type="checkbox" [(ngModel)]="remindersEnabled">Activer les rappels internes</label>
-        <label class="form-field"><span class="form-label">Anticipation (jours)</span><input class="form-control" name="daysBefore" type="number" min="0" max="90" [(ngModel)]="daysBefore" required></label><label class="form-field"><span class="form-label">Répétition (jours)</span><input class="form-control" name="repeatDays" type="number" min="1" max="365" [(ngModel)]="repeatDays" required></label><label class="form-field"><span class="form-label">Fuseau de l’établissement</span><input class="form-control" name="zoneId" [(ngModel)]="zoneId" placeholder="Africa/Douala" maxlength="60" required></label><div class="form-actions"><button class="btn btn-secondary" [disabled]="savingSettings">Enregistrer les rappels</button></div>
+      <form class="form-grid" (ngSubmit)="saveSettings()"><label class="flex items-center gap-2 text-sm"><input name="remindersEnabled" type="checkbox" [(ngModel)]="remindersEnabled">Activer les rappels internes</label>
+        <label class="form-field"><span class="form-label">Anticipation (jours)</span><input class="form-control" name="daysBefore" type="number" min="0" max="90" [(ngModel)]="daysBefore" required></label><label class="form-field"><span class="form-label">Répétition (jours)</span><input class="form-control" name="repeatDays" type="number" min="1" max="365" [(ngModel)]="repeatDays" required></label><label class="form-field"><span class="form-label">Fuseau de l’établissement</span><input class="form-control" name="zoneId" [(ngModel)]="zoneId" placeholder="Africa/Douala" maxlength="60" required></label><div class="form-actions"><button class="btn btn-secondary icon-save" [disabled]="savingSettings">Enregistrer les rappels</button></div>
       </form>@if(settingsError()){<p class="form-error" role="alert">{{ settingsError() }}</p>}
     }
-    <ul class="mt-3 divide-y divide-line-soft text-sm">@for(alert of alerts();track alert.id){<li class="py-3"><p class="font-medium">{{ name(alert.studentId) }} · {{ alert.kind === 'OVERDUE' ? 'Retard de paiement' : 'Échéance à venir' }}</p><p>{{ alert.message }}</p><p class="text-xs text-ink-4">{{ alert.createdAt | date:'dd/MM/yyyy HH:mm' }}</p></li>}@empty{<li class="state-empty">Aucune alerte enregistrée.</li>}</ul>
+    <ul class="divide-y divide-line-soft px-5 text-sm sm:px-6">@for(alert of alerts();track alert.id){<li class="py-3"><p class="font-medium">{{ name(alert.studentId) }} · {{ alert.kind === 'OVERDUE' ? 'Retard de paiement' : 'Échéance à venir' }}</p><p>{{ alert.message }}</p><p class="text-xs text-ink-4">{{ alert.createdAt | date:'dd/MM/yyyy HH:mm' }}</p></li>}@empty{<li class="state-empty">Aucune alerte enregistrée.</li>}</ul>
   </details>
-</section>
+</div>
+@if(openedStudent();as student){
+  <app-dialog [title]="'Dossier financier · ' + name(student)" size="extra-wide" [busy]="record()?.saving() ?? false" (dismiss)="openedStudent.set('')">
+    <app-student-financial-summary class="block p-4 sm:p-6" [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [studentId]="student" [paymentMethods]="paymentMethods()" (changed)="load()" />
+  </app-dialog>
+}

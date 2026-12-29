@@ -1,73 +1,106 @@
 import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Subscription } from 'rxjs';
-import { ReceivedAnnouncement } from '../../../models/communication/announcement.model';
-import { Page } from '../../../models/page/page.model';
+import { map, Observable } from 'rxjs';
+import { WorkspaceAccessService } from '../../../core/workspace-access.service';
+import { DEFAULT_PAGE_SIZE } from '../../../models/page/page.model';
+import type { PaymentNotification } from '../../../models/payment-schedule/payment-schedule.model';
 import { AnnouncementService } from '../../../service/announcement-service/announcement.service';
 import { CommunicationSummaryService } from '../../../service/communication-summary-service/communication-summary.service';
 import { NotificationService } from '../../../service/notification-service/notification.service';
-import { apiError } from '../../../shared/api-error';
-import { PaginationComponent } from '../../../shared/pagination/pagination.component';
+import { PaymentScheduleService } from '../../../service/payment-schedule-service/payment-schedule.service';
+import { ToastService } from '../../../service/toast-service/toast.service';
+import { WorkspaceContextService } from '../../../shared/workspace-context.service';
+import { FeedEntry, FeedSource } from './feed-source';
 
-/** Notifications du compte connecté, personnel comme parent : annonces reçues, messages et demandes à valider. */
+const TOAST_TONES = { success: 'status-success', error: 'status-danger', warning: 'status-warning', info: 'status-info' } as const;
+
+/** Une seule liste, par date : annonces, alertes de paiement et messages affichés, après ce qui reste à traiter. */
 @Component({
   selector: 'app-my-announcements',
-  imports: [DatePipe, PaginationComponent, RouterLink],
+  imports: [DatePipe, RouterLink],
   templateUrl: './my-announcements.component.html',
   styleUrl: './my-announcements.component.css'
 })
 export class MyAnnouncementsComponent {
   private readonly api = inject(AnnouncementService);
+  private readonly payments = inject(PaymentScheduleService);
   private readonly summary = inject(CommunicationSummaryService);
   protected readonly notifications = inject(NotificationService);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
+  private readonly access = inject(WorkspaceAccessService);
+  private readonly context = inject(WorkspaceContextService);
+  /** École ouverte, sinon la première dont le compte suit les échéances. */
+  private readonly paymentSchool = computed(() => [this.context.current()?.establishmentId, ...Object.keys(this.access.establishmentPermissions() ?? {})]
+    .find(id => !!id && this.access.hasPermission('can_payment_schedule_read', id)) ?? null);
+  private readonly parent = computed(() => this.access.has('can_guardian_read_children'));
   protected readonly unreadOnly = signal(false);
-  protected readonly page = signal<Page<ReceivedAnnouncement> | null>(null);
   protected readonly openId = signal<string | null>(null);
-  protected readonly loading = signal(false);
-  protected readonly error = signal<string | null>(null);
+  private readonly sources = signal<readonly FeedSource[]>([]);
+  private readonly readIds = signal<ReadonlySet<string>>(new Set());
   private readonly marking = new Set<string>();
-  private request: Subscription | null = null;
+  protected readonly loading = computed(() => this.sources().some(source => source.loading()));
+  protected readonly errors = computed(() => [...new Set(this.sources().flatMap(source => source.error() ?? []))]);
+  protected readonly hasMore = computed(() => this.sources().some(source => source.hasMore()));
 
-  constructor() { this.load(); }
+  /** Ce qui précède une page non chargée attend « Afficher plus », pour que l'ordre reste exact. */
+  protected readonly entries = computed(() => {
+    const reached = Math.max(-Infinity, ...this.sources().map(source => source.reachedAt()));
+    const toasts = this.unreadOnly() ? [] : this.toast.history().map((item): FeedEntry => ({
+      id: `toast-${item.id}`, at: item.shownAt.toISOString(), title: item.message, detail: null, badge: item.title, tone: TOAST_TONES[item.type] }));
+    const unique = new Map([...toasts, ...this.sources().flatMap(source => source.entries())].map(entry => [entry.id, entry]));
+    return [...unique.values()].filter(entry => Date.parse(entry.at) >= reached).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  });
+
+  constructor() {
+    effect(() => { this.paymentSchool(); this.parent(); this.unreadOnly(); untracked(() => this.reload()); });
+    inject(DestroyRef).onDestroy(() => this.sources().forEach(source => source.stop()));
+  }
 
   protected refresh(): void {
-    this.load(this.page()?.page);
+    this.reload();
     this.notifications.refresh();
   }
 
-  protected filter(unreadOnly: boolean): void {
-    if (this.unreadOnly() === unreadOnly) return;
-    this.unreadOnly.set(unreadOnly);
-    this.load();
+  protected more(): void {
+    const failed = this.sources().filter(source => source.error());
+    const reached = Math.max(...this.sources().map(source => source.reachedAt()));
+    (failed.length ? failed : this.sources().filter(source => source.reachedAt() === reached)).forEach(source => source.load());
   }
 
-  protected load(page = 0): void {
-    this.request?.unsubscribe();
-    this.loading.set(true);
-    this.error.set(null);
-    this.openId.set(null);
-    this.request = this.api.received(this.unreadOnly(), page).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: result => { this.page.set(result); this.loading.set(false); },
-      error: (error: unknown) => { this.error.set(apiError(error)); this.loading.set(false); }
-    });
+  protected unread(entry: FeedEntry): boolean {
+    return !!entry.announcement && !entry.announcement.read && !this.readIds().has(entry.announcement.id);
   }
 
   /** Déplier une annonce la marque comme lue, une seule fois. */
-  protected toggle(item: ReceivedAnnouncement): void {
-    if (this.openId() === item.id) { this.openId.set(null); return; }
-    this.openId.set(item.id);
-    if (item.read || this.marking.has(item.id)) return;
-    this.marking.add(item.id);
-    this.api.markRead(item.id).subscribe({
-      next: () => {
-        this.marking.delete(item.id);
-        this.page.update(page => page && { ...page, content: page.content.map(entry => entry.id === item.id ? { ...entry, read: true } : entry) });
-        this.summary.refresh();
-      },
-      error: () => this.marking.delete(item.id)
+  protected toggle(entry: FeedEntry): void {
+    if (this.openId() === entry.id) { this.openId.set(null); return; }
+    this.openId.set(entry.id);
+    const id = entry.announcement?.id;
+    if (!id || !this.unread(entry) || this.marking.has(id)) return;
+    this.marking.add(id);
+    this.api.markRead(id).subscribe({
+      next: () => { this.marking.delete(id); this.readIds.update(ids => new Set(ids).add(id)); this.summary.refresh(); },
+      error: () => this.marking.delete(id)
     });
+  }
+
+  private reload(): void {
+    this.sources().forEach(source => source.stop());
+    this.openId.set(null);
+    const unreadOnly = this.unreadOnly();
+    const sources = [new FeedSource(page => this.api.received(unreadOnly, page).pipe(map(result => ({ last: result.last, entries: result.content.map((item): FeedEntry => ({
+      id: `announcement-${item.id}`, at: item.publishedAt, title: item.title, detail: item.establishmentName, badge: null, tone: '', announcement: item })) }))))];
+    const school = this.paymentSchool();
+    if (!unreadOnly && school) sources.push(this.paymentSource(page => this.payments.notifications(school, page, DEFAULT_PAGE_SIZE)));
+    if (!unreadOnly && this.parent()) sources.push(this.paymentSource(page => this.payments.guardianNotifications(page, DEFAULT_PAGE_SIZE)));
+    this.sources.set(sources);
+    sources.forEach(source => source.load());
+  }
+
+  private paymentSource(fetch: (page: number) => Observable<PaymentNotification[]>): FeedSource {
+    return new FeedSource(page => fetch(page).pipe(map(items => ({ last: items.length < DEFAULT_PAGE_SIZE, entries: items.map((item): FeedEntry => ({
+      id: `payment-${item.id}`, at: item.createdAt, title: item.message, detail: item.studentName ?? null,
+      badge: item.kind === 'OVERDUE' ? 'En retard' : 'Échéance à venir', tone: item.kind === 'OVERDUE' ? 'status-danger' : 'status-warning' })) }))));
   }
 }

@@ -5,7 +5,7 @@
   @else {
     <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm sm:px-6">
       <span aria-live="polite">{{ marked() }} élève(s) pointé(s) sur {{ items.length }}</span>
-      @if (editable()) { <button class="btn btn-secondary" type="button" [disabled]="saving() || marked() === items.length" (click)="markAllPresent()">Marquer les autres présents</button> }
+      @if (editable()) { <button class="btn btn-secondary icon-check" type="button" [disabled]="saving() || marked() === items.length" (click)="markAllPresent()">Marquer les autres présents</button> }
     </div>
     <ul class="divide-y divide-line-soft border-t border-line-soft">
       @for (row of items; track row.studentId) {
@@ -22,5 +22,5 @@
   }
 }
 @if (editable() && rows()?.length) {
-  <div class="form-footer"><button class="btn btn-primary" type="button" [disabled]="saving() || !marked()" (click)="save()">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button></div>
+  <div class="form-footer"><button class="btn btn-primary icon-save" type="button" [disabled]="saving() || !marked()" (click)="save()">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button></div>
 }

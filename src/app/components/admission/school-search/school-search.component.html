@@ -17,7 +17,7 @@
         @for (school of result.content; track school.id) {
           <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
             <div class="min-w-0"><h2 class="break-words text-base font-semibold text-ink">{{ school.name }}</h2><p class="mt-1 text-sm text-ink-3">{{ typeLabels(school.types) || 'Type non précisé' }}@if (school.city) { · {{ school.city }} }</p></div>
-            <button class="btn btn-secondary" type="button" aria-haspopup="dialog" [attr.aria-label]="'Voir le dossier de ' + school.name" [disabled]="opening() !== null" (click)="open(school)">{{ opening() === school.id ? 'Ouverture…' : 'Voir le dossier' }}</button>
+            <button class="btn btn-secondary icon-eye" type="button" aria-haspopup="dialog" [attr.aria-label]="'Voir le dossier de ' + school.name" [disabled]="opening() !== null" (click)="open(school)">{{ opening() === school.id ? 'Ouverture…' : 'Voir le dossier' }}</button>
           </li>
         } @empty { <li class="state-empty">{{ search().trim() || type() ? 'Aucune école ne correspond à votre recherche.' : 'Aucune école ne reçoit de demandes pour le moment.' }}</li> }
       </ul>

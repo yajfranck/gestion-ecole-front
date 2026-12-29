@@ -1,3 +1,5 @@
+import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
+import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { FormModalComponent } from '../../../shared/form-modal/form-modal.component';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
@@ -13,7 +15,7 @@ import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
   selector: 'app-academic-year-settings',
-  imports: [DatePipe, FormModalComponent, PermissionDirective, FormsModule],
+  imports: [DatePipe, FormModalComponent, TableActionDirective, TableActionsComponent, PermissionDirective, FormsModule],
   templateUrl: './academic-year-settings.component.html',
   styleUrl: './academic-year-settings.component.css'
 })
@@ -27,6 +29,9 @@ export class AcademicYearSettingsComponent {
   readonly year = input.required<AcademicYear>();
   readonly updated = output<AcademicYear>();
   readonly archived = output<void>();
+  readonly canRollover = input(false);
+  readonly rollover = output<void>();
+  protected readonly editing = signal(false);
 
   protected readonly isSaving = signal(false);
   protected readonly isArchiving = signal(false);
@@ -39,12 +44,21 @@ export class AcademicYearSettingsComponent {
 
   constructor() {
     this.toast.connect(this.successMessage, 'success');
-    effect(() => {
-      const year = this.year();
-      this.name = year.name;
-      this.startsOn = year.startsOn;
-      this.endsOn = year.endsOn;
-    });
+    effect(() => { this.year(); this.reset(); });
+  }
+
+  protected edit(): void {
+    this.reset();
+    this.successMessage.set(null);
+    this.errorMessage.set(null);
+    this.editing.set(true);
+  }
+
+  private reset(): void {
+    const year = this.year();
+    this.name = year.name;
+    this.startsOn = year.startsOn;
+    this.endsOn = year.endsOn;
   }
 
   protected save(): void {

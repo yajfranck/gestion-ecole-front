@@ -4,7 +4,7 @@
       <h1 class="page-heading">{{ isSelf ? 'Mon profil' : 'Fiche du personnel' }}</h1>
     </div>
     @if (!isSelf && establishmentId()) {
-      <a class="btn btn-secondary no-underline" [routerLink]="['/establishments', establishmentId(), 'team', 'employees']">← Retour au personnel</a>
+      <a class="btn btn-secondary no-underline icon-back" [routerLink]="['/establishments', establishmentId(), 'team', 'employees']">Retour au personnel</a>
     }
   </header>
 

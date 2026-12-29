@@ -1,6 +1,6 @@
 <div class="grid items-start gap-5 lg:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
   <section class="section" [class.max-lg:hidden]="!!selected()" [attr.aria-busy]="loading()" aria-label="Conversations">
-    <div class="section-header"><h2 class="section-title">Conversations</h2><button class="btn btn-secondary" type="button" [disabled]="loading()" (click)="load(page()?.page)">Actualiser</button></div>
+    <div class="section-header"><h2 class="section-title">Conversations</h2><button class="btn btn-secondary icon-refresh" type="button" [disabled]="loading()" (click)="load(page()?.page)">Actualiser</button></div>
     @if (error()) { <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="load(page()?.page)">Réessayer</button></div> }
     @if (loading() && !page()) { <p class="state-loading" role="status">Chargement des conversations…</p> }
     @if (page(); as result) {

@@ -20,15 +20,15 @@
               <span class="min-w-0 break-words" [class.text-ink-4]="payment.reversedAt"><span [class.line-through]="payment.reversedAt">{{ payment.amount | money:invoice.currency }}</span> · {{ methods[payment.method] }} · {{ payment.paidOn | date:'dd/MM/yyyy' }}@if (payment.reference) { · {{ payment.reference }} }
                 @if (payment.reversedAt) { <span class="block text-xs">Annulé le {{ payment.reversedAt | date:'dd/MM/yyyy' }}@if (payment.reversalReason) { : {{ payment.reversalReason }} }</span> }
               </span>
-              @if (canPay() && !payment.reversedAt) { <button class="btn btn-quiet" type="button" [disabled]="disabled()" (click)="reverse.emit({ invoice, payment })">Annuler ce paiement</button> }
+              @if (canPay() && !payment.reversedAt) { <button class="btn btn-quiet icon-undo" type="button" [disabled]="disabled()" (click)="reverse.emit({ invoice, payment })">Annuler ce paiement</button> }
             </li>
           }
         </ul>
       }
       @if (payable(invoice) || cancellable(invoice)) {
         <div class="mt-3 flex flex-wrap justify-end gap-2">
-          @if (cancellable(invoice)) { <button class="btn btn-danger" type="button" [disabled]="disabled()" (click)="cancelInvoice.emit(invoice)">Annuler la facture</button> }
-          @if (payable(invoice)) { <button class="btn btn-primary" type="button" [disabled]="disabled()" (click)="pay.emit(invoice)">Enregistrer un paiement</button> }
+          @if (cancellable(invoice)) { <button class="btn btn-danger icon-undo" type="button" [disabled]="disabled()" (click)="cancelInvoice.emit(invoice)">Annuler la facture</button> }
+          @if (payable(invoice)) { <button class="btn btn-primary icon-pay" type="button" [disabled]="disabled()" (click)="pay.emit(invoice)">Enregistrer un paiement</button> }
         </div>
       }
     </li>

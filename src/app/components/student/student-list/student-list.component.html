@@ -1,7 +1,7 @@
 <section class="section" aria-labelledby="students-title">
   <header class="section-header">
     <div><h2 id="students-title" class="page-heading">Élèves</h2><p class="section-hint">Recherchez un dossier et consultez l’identité de l’élève ainsi que ses tuteurs.</p></div>
-    @if (canEnroll()) { <a class="btn btn-primary" [routerLink]="['/establishments', establishmentId(), 'school-years', academicYear(), 'enrollments']">Inscrire un élève</a> }
+    @if (canEnroll()) { <a class="btn btn-primary icon-user-plus" [routerLink]="['/establishments', establishmentId(), 'school-years', academicYear(), 'enrollments']">Inscrire un élève</a> }
   </header>
   @if (!access.hasPermission('can_student_read', establishmentId())) {
     <p class="state-empty">La consultation des élèves n’est pas autorisée pour votre compte.</p>
@@ -27,7 +27,7 @@
           <button type="submit" class="btn btn-secondary" [disabled]="isLoading()">
             <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Rechercher
           </button>
-          @if (hasFilters() || searchDraft()) { <button type="button" class="btn btn-quiet" (click)="clearFilters()">Effacer les filtres</button> }
+          @if (hasFilters() || searchDraft()) { <button type="button" class="btn btn-quiet icon-x" (click)="clearFilters()">Effacer les filtres</button> }
         </div>
       </form>
       <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -39,7 +39,7 @@
         @if (canAssign()) {
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-xs text-ink-4" aria-live="polite">{{ selectedIds().size }} sélectionné{{ selectedIds().size > 1 ? 's' : '' }}</span>
-            <button type="button" class="btn btn-secondary" aria-haspopup="dialog" [disabled]="!selectedIds().size" (click)="openAssignment($event)">Rattacher à une salle</button>
+            <button type="button" class="btn btn-secondary icon-door" aria-haspopup="dialog" [disabled]="!selectedIds().size" (click)="openAssignment($event)">Rattacher à une salle</button>
           </div>
         }
       </div>
@@ -53,15 +53,15 @@
       @if (hasFilters()) { <div class="state-empty"><p>Aucun élève ne correspond à ces filtres.</p><button class="state-retry" type="button" (click)="clearFilters()">Effacer les filtres</button></div> }
       @else {
         <div class="state-empty"><p>Aucun élève enregistré. @if (!academicYear()) { Ouvrez une année scolaire pour commencer une inscription. }</p>
-          @if (canEnroll()) { <a class="btn btn-secondary mt-4" [routerLink]="['/establishments', establishmentId(), 'school-years', academicYear(), 'enrollments']">Commencer une inscription</a> }
+          @if (canEnroll()) { <a class="btn btn-secondary mt-4 icon-user-plus" [routerLink]="['/establishments', establishmentId(), 'school-years', academicYear(), 'enrollments']">Commencer une inscription</a> }
         </div>
       }
     } @else {
       <div class="table-wrap"><table class="w-full sm:min-w-[42rem] text-left text-sm">
         <caption class="sr-only">Dossiers élèves de l’établissement</caption>
-        <thead class="table-head"><tr>@if (canAssign()) { <th scope="col" class="w-10 py-3 pl-5 sm:pl-6"><span class="sr-only">Sélection</span></th> }<th scope="col" class="px-5 py-3 font-semibold max-sm:hidden sm:px-6">Numéro d’élève</th><th scope="col" class="px-5 py-3 font-semibold">Identité</th><th scope="col" class="px-5 py-3 font-semibold">Classe</th>@if (!classFilter()) { <th scope="col" class="px-5 py-3 font-semibold max-sm:hidden">Statut</th> }<th scope="col" class="px-5 py-3 text-right font-semibold sm:px-6">Actions</th></tr></thead>
+        <thead class="table-head"><tr>@if (canAssign()) { <th scope="col" class="w-10 py-3 pl-5 sm:pl-6"><span class="sr-only">Sélection</span></th> }<th scope="col" class="px-5 py-3 font-semibold max-sm:hidden sm:px-6">Numéro d’élève</th><th scope="col" class="px-5 py-3 font-semibold">Identité</th>@if (!classFilter()) { <th scope="col" class="px-5 py-3 font-semibold max-sm:hidden">Sexe</th> }<th scope="col" class="px-5 py-3 font-semibold">Classe</th>@if (!classFilter()) { <th scope="col" class="px-5 py-3 font-semibold max-sm:hidden">Statut</th> }<th scope="col" class="px-5 py-3 text-right font-semibold sm:px-6">Actions</th></tr></thead>
         <tbody class="divide-y divide-line-soft">@for (student of students(); track student.id) {
-          <tr class="hover:bg-subtle">@if (canAssign()) { <td class="py-4 pl-5 sm:pl-6"><input type="checkbox" [attr.aria-label]="'Sélectionner ' + student.firstName + ' ' + student.lastName" [checked]="selectedIds().has(student.id)" [disabled]="!selectedIds().has(student.id) && (!student.enabled || selectedIds().size >= maxSelection)" (change)="toggleSelection(student.id, $any($event.target).checked)"></td> }<td class="px-5 py-4 font-mono text-[0.8125rem] text-ink-3 max-sm:hidden sm:px-6">{{ student.studentNumber }}</td><th scope="row" class="px-5 py-4 font-semibold text-ink">{{ student.firstName }} {{ student.lastName }}<span class="mt-0.5 block font-mono text-xs font-normal text-ink-4 sm:hidden">{{ student.studentNumber }}</span>@if (!classFilter() && student.status; as status) { <span class="mt-1 block sm:hidden"><app-student-status-badge [status]="status" /></span> }</th><td class="px-5 py-4 text-ink-3">{{ classNames()[student.id] || '—' }}</td>@if (!classFilter()) { <td class="px-5 py-4 max-sm:hidden">@if (student.status; as status) { <app-student-status-badge [status]="status" /> } @else { — }</td> }<td class="px-5 py-3 text-right sm:px-6">
+          <tr class="hover:bg-subtle">@if (canAssign()) { <td class="py-4 pl-5 sm:pl-6"><input type="checkbox" [attr.aria-label]="'Sélectionner ' + student.firstName + ' ' + student.lastName" [checked]="selectedIds().has(student.id)" [disabled]="!selectedIds().has(student.id) && (!student.enabled || selectedIds().size >= maxSelection)" (change)="toggleSelection(student.id, $any($event.target).checked)"></td> }<td class="px-5 py-4 font-mono text-[0.8125rem] text-ink-3 max-sm:hidden sm:px-6">{{ student.studentNumber }}</td><th scope="row" class="px-5 py-4 font-semibold text-ink">{{ student.firstName }} {{ student.lastName }}<span class="mt-0.5 block font-mono text-xs font-normal text-ink-4 sm:hidden">{{ student.studentNumber }}</span>@if (!classFilter() && student.status; as status) { <span class="mt-1 block sm:hidden"><app-student-status-badge [status]="status" /></span> }</th>@if (!classFilter()) { <td class="px-5 py-4 text-ink-3 max-sm:hidden">{{ student.gender ? genderLabels[student.gender] : '—' }}</td> }<td class="px-5 py-4 text-ink-3">{{ classNames()[student.id] || '—' }}</td>@if (!classFilter()) { <td class="px-5 py-4 max-sm:hidden">@if (student.status; as status) { <app-student-status-badge [status]="status" /> } @else { — }</td> }<td class="px-5 py-3 text-right sm:px-6">
 <app-table-actions [label]="'Actions de ' + student.firstName + ' ' + student.lastName"><button type="button" aria-haspopup="dialog" [attr.aria-label]="'Voir le dossier de ' + student.firstName + ' ' + student.lastName" (click)="openProfile(student, $event)" appTableAction="view">Voir le dossier</button>@if (student.enabled) { <button *appPermission="'can_student_update'; establishment: establishmentId()" type="button" aria-haspopup="dialog" [attr.aria-label]="'Modifier le dossier de ' + student.firstName + ' ' + student.lastName" (click)="startEdit(student, $event)" [disabled]="!!pendingId()" appTableAction="edit">Modifier</button> }<button *appPermission="'can_student_status_update'; establishment: establishmentId()" type="button" aria-haspopup="dialog" [attr.aria-label]="'Changer le statut de ' + student.firstName + ' ' + student.lastName" [disabled]="!!pendingId()" (click)="startStatusChange(student, $event)" appTableAction="move">Changer le statut</button>@if (student.enabled) { <button *appPermission="'can_student_delete'; establishment: establishmentId()" type="button" [attr.aria-label]="'Archiver le dossier de ' + student.firstName + ' ' + student.lastName" [disabled]="!!pendingId()" (click)="archive(student)" appTableAction="archive" actionDanger>Archiver le dossier</button> }</app-table-actions>
 </td></tr>
         }</tbody>
@@ -71,11 +71,8 @@
   }
 </section>
 @if (selectedStudent(); as student) {
-  <app-dialog [title]="student.firstName + ' ' + student.lastName" size="wide" [returnFocusTo]="profileTrigger" (dismiss)="selectedStudent.set(null)">
-    <div class="section-body"><app-picture-editor [path]="photoPath(establishmentId(), student.id)" label="Photo" [description]="'Photo de ' + student.firstName + ' ' + student.lastName" [editable]="student.enabled && access.hasPermission('can_student_update', establishmentId())" /></div>
-    <app-student-status-history [student]="student" />
-    @if (student.enabled) { <div class="section-body"><app-student-guardians [establishmentId]="establishmentId()" [studentId]="student.id" [readOnly]="true" /></div> }
-    @if (student.enabled && canCertify(student)) { <app-enrollment-certificate [establishmentId]="establishmentId()" [academicYearId]="academicYear()" [academicYearName]="academicYearName()" [studentId]="student.id" [studentNumber]="student.studentNumber" /> }
+  <app-dialog title="Dossier de l’élève" size="extra-wide" [returnFocusTo]="profileTrigger" (dismiss)="selectedStudent.set(null)">
+    <app-student-record [student]="student" [year]="currentYear()" [enrollment]="enrollmentOf(student.id)" [className]="classNames()[student.id] || ''" [placementError]="placementsDenied()" [certifiable]="student.enabled && canCertify(student)" />
   </app-dialog>
 }
 @if (editedStudent(); as student) {

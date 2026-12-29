@@ -1,6 +1,6 @@
 <section class="section mt-5" aria-labelledby="grade-entry-title" [attr.aria-busy]="loading() || saving()">
   <div class="section-header"><h3 id="grade-entry-title" class="section-title">Évaluations</h3>
-    @if (canWrite() && subjectId() && periodId()) { <button class="btn btn-primary" type="button" aria-haspopup="dialog" (click)="edit()">Nouvelle évaluation</button> }
+    @if (canWrite() && subjectId() && periodId()) { <button class="btn btn-primary icon-plus" type="button" aria-haspopup="dialog" (click)="edit()">Nouvelle évaluation</button> }
   </div>
   @if (!periods().length) { <p class="state-empty">Créez d’abord les périodes de l’année (séquences) dans le calendrier scolaire.</p> }
   @else {
@@ -42,7 +42,7 @@
             <td class="px-5 py-2"><input type="checkbox" [name]="'absent-' + row.studentId" [attr.aria-label]="row.lastName + ' ' + row.firstName + ' absent'" [ngModel]="row.absent" (ngModelChange)="change(row, { absent: $event, score: $event ? null : row.score })" [disabled]="!canWrite() || saving()"></td></tr>
         } @empty { <tr><td class="px-5 py-3" colspan="3">Aucun élève n’est inscrit dans cette salle.</td></tr> }</tbody>
       </table></div>
-      <div class="form-actions"><button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="askClose()">Fermer</button>@if (canWrite()) { <button class="btn btn-primary" type="submit" [disabled]="saving() || !rows().length">{{ saving() ? 'Enregistrement…' : 'Enregistrer les notes' }}</button> }</div>
+      <div class="form-actions"><button class="btn btn-secondary icon-x" type="button" [disabled]="saving()" (click)="askClose()">Fermer</button>@if (canWrite()) { <button class="btn btn-primary icon-save" type="submit" [disabled]="saving() || !rows().length">{{ saving() ? 'Enregistrement…' : 'Enregistrer les notes' }}</button> }</div>
     </form>
   </section>
 }
@@ -53,7 +53,7 @@
       <label class="form-field"><span class="form-label is-required">Date</span><input class="form-control" type="date" name="assessmentDate" required [(ngModel)]="current.assessedOn" [disabled]="saving()"></label>
       <label class="form-field"><span class="form-label is-required">Notée sur</span><input class="form-control" type="number" min="0.01" step="any" name="assessmentMax" required [(ngModel)]="current.maxScore" [disabled]="saving()"></label>
       <label class="form-field"><span class="form-label is-required">Poids</span><input class="form-control" type="number" min="0.01" step="any" name="assessmentWeight" required [(ngModel)]="current.weight" [disabled]="saving()"><span class="form-hint">2 compte double dans la moyenne de la matière.</span></label>
-      <div class="form-actions"><button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="form.set(null)">Annuler</button><button class="btn btn-primary" [disabled]="saving()">Enregistrer</button></div>
+      <div class="form-actions"><button class="btn btn-secondary icon-x" type="button" [disabled]="saving()" (click)="form.set(null)">Annuler</button><button class="btn btn-primary icon-save" [disabled]="saving()">Enregistrer</button></div>
     </form>
   </ng-template></app-form-modal>
 }

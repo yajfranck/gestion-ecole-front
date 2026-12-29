@@ -4,7 +4,7 @@
       <h2 id="absence-justifications-title" class="section-title">Justifications d’absence</h2>
       <p class="section-hint">Expliquez une absence passée ou à venir. L’école accepte ou refuse la demande.</p>
     </div>
-    @if (canWrite() && !formOpen()) { <button class="btn btn-primary" type="button" (click)="open()">Justifier une absence</button> }
+    @if (canWrite() && !formOpen()) { <button class="btn btn-primary icon-calendar" type="button" (click)="open()">Justifier une absence</button> }
   </div>
   @if (formOpen()) {
     <form class="form-grid" (ngSubmit)="submit()" [attr.aria-busy]="busy()">
@@ -14,8 +14,8 @@
       <label class="form-field form-field-wide"><span class="form-label">Pièce jointe (facultatif)</span><input #fileInput class="form-control" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" (change)="choose(fileInput)"><span class="form-hint">Certificat médical, convocation… PDF ou image, 10 Mo maximum.</span></label>
       @if (formError()) { <p class="state-error form-field-wide" role="alert">{{ formError() }}</p> }
       <div class="form-actions">
-        <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="formOpen.set(false)">Annuler</button>
-        <button class="btn btn-primary" type="submit" [disabled]="busy()">{{ busy() ? 'Envoi…' : 'Envoyer à l’école' }}</button>
+        <button class="btn btn-secondary icon-x" type="button" [disabled]="busy()" (click)="formOpen.set(false)">Annuler</button>
+        <button class="btn btn-primary icon-send" type="submit" [disabled]="busy()">{{ busy() ? 'Envoi…' : 'Envoyer à l’école' }}</button>
       </div>
     </form>
   }
@@ -32,8 +32,8 @@
           <p class="text-ink-2 [overflow-wrap:anywhere]" translate="no">{{ item.reason }}</p>
           @if (item.reviewComment) { <p class="text-ink-2 [overflow-wrap:anywhere]"><span class="meta-label">Réponse de l’école : </span>{{ item.reviewComment }}</p> }
           <div class="flex flex-wrap gap-3">
-            @if (item.fileName) { <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="download(item)">Télécharger {{ item.fileName }}</button> }
-            @if (item.status === 'PENDING' && canWrite()) { <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="withdraw(item)">Retirer la demande</button> }
+            @if (item.fileName) { <button class="btn btn-secondary icon-download" type="button" [disabled]="busy()" (click)="download(item)">Télécharger {{ item.fileName }}</button> }
+            @if (item.status === 'PENDING' && canWrite()) { <button class="btn btn-secondary icon-trash" type="button" [disabled]="busy()" (click)="withdraw(item)" title="Retirer la demande">Retirer la demande</button> }
           </div>
         </li>
       } @empty { <li class="state-empty">Aucune justification envoyée cette année.</li> }

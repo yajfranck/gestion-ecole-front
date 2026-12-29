@@ -1,14 +1,14 @@
 <section class="page">
   <header class="page-header">
     <div><h1 class="page-heading">Abonnements</h1><p class="page-subtitle">Abonnements des écoles au logiciel. Les frais scolaires se gèrent dans chaque école.</p></div>
-    @if (canCreate()) { <button class="btn btn-primary" type="button" aria-haspopup="dialog" (click)="creating.set(true)">Nouvel abonnement</button> }
+    @if (canCreate()) { <button class="btn btn-primary icon-plus" type="button" aria-haspopup="dialog" (click)="creating.set(true)">Nouvel abonnement</button> }
   </header>
   <section class="section" [attr.aria-busy]="loading()">
     <div class="section-header">
       <label class="form-field w-full sm:w-60"><span class="form-label">État</span>
         <select class="form-control" name="status" [ngModel]="status()" (ngModelChange)="filter($event)" [disabled]="loading()"><option value="">Tous</option>@for (item of statuses; track item[0]) { <option [value]="item[0]">{{ item[1] }}</option> }</select>
       </label>
-      <button class="btn btn-secondary" type="button" [disabled]="loading()" (click)="load(page()?.page)">Actualiser</button>
+      <button class="btn btn-secondary icon-refresh" type="button" [disabled]="loading()" (click)="load(page()?.page)">Actualiser</button>
     </div>
     @if (error()) { <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="load(page()?.page)">Réessayer</button></div> }
     @if (loading() && !page()) { <p class="state-loading" role="status">Chargement des abonnements…</p> }

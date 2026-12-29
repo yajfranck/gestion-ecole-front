@@ -1,5 +1,5 @@
 <section class="page">
-  <header class="page-header"><div><h1 class="page-heading">Mes demandes</h1><p class="page-subtitle">Suivez les dossiers envoyés aux écoles.</p></div><a class="btn btn-primary no-underline" routerLink="/parent/schools">Trouver une école</a></header>
+  <header class="page-header"><div><h1 class="page-heading">Mes demandes</h1><p class="page-subtitle">Suivez les dossiers envoyés aux écoles.</p></div><a class="btn btn-primary no-underline icon-search" routerLink="/parent/schools">Trouver une école</a></header>
   <section class="section" [attr.aria-busy]="pages.loading()">
     @if (error()) { <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="pages.reload()">Réessayer</button></div> }
     @if (pages.loading() && !pages.page()) { <p class="state-loading" role="status">Chargement des demandes…</p> }
@@ -8,7 +8,7 @@
         @for (item of result.content; track item.id) {
           <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
             <div class="min-w-0"><h2 class="break-words text-base font-semibold text-ink">{{ item.childFirstName }} {{ item.childLastName }}</h2><p class="mt-1 break-words text-sm text-ink-3">{{ item.establishmentName }} · {{ item.requestedLevel }} · {{ (item.submittedAt || item.createdAt) | date:'dd/MM/yyyy' }}</p></div>
-            <div class="flex items-center gap-3"><span class="status-badge" [class]="status[item.status].tone">{{ status[item.status].parent }}</span><a class="btn btn-secondary no-underline" [routerLink]="['/parent/admissions', item.id]" [attr.aria-label]="'Ouvrir la demande de ' + item.childFirstName + ' ' + item.childLastName">Ouvrir</a></div>
+            <div class="flex items-center gap-3"><span class="status-badge" [class]="status[item.status].tone">{{ status[item.status].parent }}</span><a class="btn btn-secondary no-underline icon-eye" [routerLink]="['/parent/admissions', item.id]" [attr.aria-label]="'Ouvrir la demande de ' + item.childFirstName + ' ' + item.childLastName">Ouvrir</a></div>
           </li>
         } @empty { <li class="state-empty">Aucune demande pour le moment.</li> }
       </ul>

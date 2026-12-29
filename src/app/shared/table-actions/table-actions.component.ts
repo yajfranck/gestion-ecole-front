@@ -10,6 +10,10 @@ let nextMenuId = 0;
 })
 export class TableActionsComponent {
   readonly label = input('Actions');
+  /** Texte d'un menu de page : bouton encadré, toujours lisible, à la place des « Actions » d'une ligne. */
+  readonly text = input('');
+  /** Nombre d'éléments en attente dans le menu ; rien à zéro. */
+  readonly badge = input(0);
   protected readonly actions = contentChildren(TableActionDirective, { descendants: true });
   readonly menuId = `table-actions-${nextMenuId++}`;
   protected readonly expanded = signal(false);

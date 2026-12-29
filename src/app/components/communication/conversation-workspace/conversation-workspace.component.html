@@ -1,7 +1,7 @@
 <section class="page">
   <header class="page-header">
     <div><h1 class="page-heading">Messages</h1><p class="page-subtitle">Échangez avec les familles et entre collègues. Utilisez « Actualiser » pour voir les nouveaux messages.</p></div>
-    @if (can('create')) { <button class="btn btn-primary" type="button" aria-haspopup="dialog" (click)="creating.set(true)">Nouvelle conversation</button> }
+    @if (can('create')) { <button class="btn btn-primary icon-plus" type="button" aria-haspopup="dialog" (click)="creating.set(true)">Nouvelle conversation</button> }
   </header>
   @if (!member()) { <p class="section state-empty">Seuls les employés actifs de cette école peuvent lire et écrire des messages.</p> }
   @else {

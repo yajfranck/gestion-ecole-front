@@ -1,7 +1,7 @@
 <section class="page">
   <header class="page-header">
     <div><h1 class="page-heading">Messages de l’école</h1><p class="page-subtitle">Écrivez à l’école à propos de votre enfant. Utilisez « Actualiser » pour voir les réponses.</p></div>
-    <button class="btn btn-primary" type="button" aria-haspopup="dialog" [disabled]="!children()?.length" (click)="creating.set(true)">Nouvelle conversation</button>
+    <button class="btn btn-primary icon-plus" type="button" aria-haspopup="dialog" [disabled]="!children()?.length" (click)="creating.set(true)">Nouvelle conversation</button>
   </header>
   @if (childrenError()) { <div class="section state-error" role="alert"><p>Impossible de charger vos enfants. {{ childrenError() }}</p><button class="state-retry" type="button" (click)="loadChildren()">Réessayer</button></div> }
   @if (children()?.length === 0) { <p class="section state-empty">Aucun enfant n’est lié à votre compte. Contactez l’école pour vérifier le lien.</p> }

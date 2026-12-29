@@ -1,5 +1,3 @@
-import { paginate } from '../../../shared/pagination/paginate';
-import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { DatePipe } from '@angular/common';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
@@ -9,15 +7,17 @@ import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/c
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AcademicPeriod } from '../../../models/academic-period/academic-period.model';
 import { AcademicPeriodService } from '../../../service/academic-period-service/academic-period.service';
+import { localDateKey } from '../../../shared/date-range';
+import { periodRows, yearMonths } from './period-calendar';
 import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
   selector: 'app-academic-period-list',
-  imports: [PaginationComponent, DatePipe, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule],
+  imports: [DatePipe, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule],
   templateUrl: './academic-period-list.component.html',
   styleUrl: './academic-period-list.component.css'
 })
@@ -38,11 +38,17 @@ export class AcademicPeriodListComponent implements OnInit {
   readonly yearEndsOn = input('');
 
   protected readonly periods = signal<AcademicPeriod[]>([]);
-  protected readonly pages = paginate(this.periods);
+  protected readonly today = localDateKey();
+  protected readonly rows = computed(() => periodRows(this.periods(), this.yearStartsOn(), this.yearEndsOn(), this.today));
+  protected readonly months = computed(() => yearMonths(this.rows(), this.yearStartsOn(), this.yearEndsOn()));
+  /** Un lundi et les six jours suivants, pour les initiales de la semaine. */
+  protected readonly weekdays = Array.from({ length: 7 }, (_, day) => `2026-06-0${day + 1}`);
   protected readonly isLoading = signal(true);
   protected readonly isSaving = signal(false);
   protected readonly archivingId = signal<string | null>(null);
   protected readonly editingId = signal<string | null>(null);
+  protected readonly formOpen = signal(false);
+  protected trigger: HTMLElement | null = null;
   protected readonly loadError = signal<string | null>(null);
   protected readonly formError = signal<string | null>(null);
   protected readonly successMessage = signal<string | null>(null);
@@ -71,9 +77,25 @@ export class AcademicPeriodListComponent implements OnInit {
     });
   }
 
+  protected tone(index: number): string { return index < 0 ? '' : `tone-${index % 4}`; }
+
+  protected duration(days: number): string {
+    const weeks = Math.round(days / 7);
+    return days < 14 ? (days > 1 ? `${days} jours` : '1 jour') : `${weeks} semaines`;
+  }
+
+  protected startCreating(event: Event): void {
+    this.trigger = event.currentTarget as HTMLElement;
+    this.cancelEditing();
+    this.successMessage.set(null);
+    this.formOpen.set(true);
+  }
+
   protected startEditing(period: AcademicPeriod): void {
     if (!this.access.hasPermission('can_academic_period_update', this.establishmentId())) return;
+    this.trigger = null;
     this.editingId.set(period.id);
+    this.formOpen.set(true);
     this.name = period.name;
     this.startsOn = period.startsOn;
     this.endsOn = period.endsOn;
@@ -82,6 +104,7 @@ export class AcademicPeriodListComponent implements OnInit {
   }
 
   protected cancelEditing(): void {
+    this.formOpen.set(false);
     this.editingId.set(null);
     this.resetForm();
     this.formError.set(null);
@@ -110,6 +133,7 @@ export class AcademicPeriodListComponent implements OnInit {
       next: () => {
         this.successMessage.set(editingId ? `La période « ${name} » a été modifiée.` : `La période « ${name} » a été créée.`);
         this.editingId.set(null);
+        this.formOpen.set(false);
         this.resetForm();
         this.isSaving.set(false);
         this.load();

@@ -10,7 +10,7 @@
   <label class="form-field form-field-wide"><span class="form-label is-required">Message</span><textarea class="form-control min-h-32" name="body" maxlength="4000" required [(ngModel)]="body" [disabled]="saving()"></textarea></label>
   @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
   <div class="form-actions">
-    <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
-    <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Envoi…' : 'Envoyer' }}</button>
+    <button class="btn btn-secondary icon-x" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
+    <button class="btn btn-primary icon-send" type="submit" [disabled]="saving()">{{ saving() ? 'Envoi…' : 'Envoyer' }}</button>
   </div>
 </form>

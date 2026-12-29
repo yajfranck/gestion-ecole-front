@@ -25,7 +25,7 @@ export class StudentFinancialSummaryComponent {
   readonly establishmentId = input.required<string>(); readonly academicYearId = input.required<string>(); readonly studentId = input.required<string>();
   readonly paymentMethods = input<readonly TuitionPaymentMethod[]>([]); readonly changed = output<void>();
   protected readonly access = inject(WorkspaceAccessService); private readonly api = inject(PaymentScheduleService); private readonly changeApi = inject(PaymentChangeService); private readonly destroyRef = inject(DestroyRef);
-  protected readonly data = signal<StudentFinancialSummary | null>(null); protected readonly loading = signal(false); protected readonly saving = signal(false);
+  protected readonly data = signal<StudentFinancialSummary | null>(null); protected readonly loading = signal(false); readonly saving = signal(false);
   protected readonly error = signal<string | null>(null); private readonly toast = inject(ToastService); protected readonly history = signal<FinancialEvent[]>([]);
   protected readonly chargeId = signal(''); protected readonly currency = signal(''); protected readonly paymentId = signal('');
   protected readonly schedule = computed(() => this.data()?.schedules.find(item => item.schedule.chargeId === this.chargeId()) ?? this.data()?.schedules[0] ?? null);

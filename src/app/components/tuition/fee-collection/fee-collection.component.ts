@@ -168,7 +168,7 @@ export class FeeCollectionComponent {
     const type = `« ${form.feeTypeName} »`;
     if (!form.options.length) return {
       title: 'Aucun frais à encaisser pour ce type',
-      detail: `Aucun frais ${type} n’est prévu pour ${fullName(student)} cette année, ni pour sa classe. Créez-le dans l’onglet « Frais » ou choisissez un autre type.`,
+      detail: `Aucun frais ${type} n’est prévu pour ${fullName(student)} cette année, ni pour sa classe. Créez-le dans Finances › Gérer › Frais ou choisissez un autre type.`,
       blockingFees: []
     };
     const open = form.options.filter(option => option.balance !== 0);

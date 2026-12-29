@@ -3,7 +3,7 @@ import { PaginationComponent } from '../../../shared/pagination/pagination.compo
 import type { PageInfo } from '../../../models/page/page.model';
 import { DatePipe } from '@angular/common';
 import { MoneyPipe } from '../../../shared/money/money.pipe';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
@@ -14,11 +14,10 @@ import { INSTALLMENT_STATUS_LABELS, type InstallmentFilter, type InstallmentView
 import { PaymentScheduleService } from '../../../service/payment-schedule-service/payment-schedule.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { apiError } from '../../../shared/api-error';
-import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
-import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
+import { DialogComponent } from '../../../shared/dialog/dialog.component';
 import { StudentFinancialSummaryComponent } from '../student-financial-summary/student-financial-summary.component';
 
-@Component({selector:'app-payment-schedule-workspace',imports:[PaginationComponent,FormsModule,DatePipe,MoneyPipe,StudentFinancialSummaryComponent, TableActionDirective, TableActionsComponent],changeDetection:ChangeDetectionStrategy.OnPush,
+@Component({selector:'app-payment-schedule-workspace',imports:[PaginationComponent,FormsModule,DatePipe,MoneyPipe,StudentFinancialSummaryComponent,DialogComponent],changeDetection:ChangeDetectionStrategy.OnPush,
   templateUrl:'./payment-schedule-workspace.component.html',styleUrl:'./payment-schedule-workspace.component.css'})
 export class PaymentScheduleWorkspaceComponent {
   readonly establishmentId=input.required<string>();readonly academicYearId=input.required<string>();
@@ -32,6 +31,9 @@ export class PaymentScheduleWorkspaceComponent {
   protected readonly pageInfo=computed<PageInfo>(()=>({page:this.page(),first:this.page()===0,last:this.items().length<this.pageSize,totalElements:null,totalPages:null,content:this.items()}));
   protected readonly page=signal(0);protected readonly alerts=signal<PaymentNotification[]>([]);private readonly toast=inject(ToastService);protected readonly settingsError=signal<string | null>(null);
   protected readonly selectedStudent=linkedSignal({source:()=>({school:this.establishmentId(),year:this.academicYearId(),student:this.initialStudentId()}),computation:scope=>scope.student ?? ''});
+  /** Élève dont le dossier est ouvert dans la fenêtre ; refermée au changement d'établissement ou d'année. */
+  protected readonly openedStudent=linkedSignal({source:()=>[this.establishmentId(),this.academicYearId()],computation:()=>''});
+  protected readonly record=viewChild(StudentFinancialSummaryComponent);
   protected readonly statusLabels=INSTALLMENT_STATUS_LABELS;
   protected studentFilter='';protected classFilter='';protected typeFilter='';protected from='';protected to='';
   protected status: NonNullable<InstallmentFilter['status']> | ''='';protected overdueOnly=false;
@@ -45,6 +47,7 @@ export class PaymentScheduleWorkspaceComponent {
       from:this.from || undefined,to:this.to || undefined,status:this.status || undefined,overdueOnly:this.overdueOnly,page:this.page(),size:this.pageSize})
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({next:items=>{if(revision===this.revision){this.items.set(items);this.loading.set(false);}},error:error=>{if(revision===this.revision){this.error.set(apiError(error));this.loading.set(false);}}});
   }
+  protected openRecord(studentId:string):void{this.openedStudent.set(studentId);}
   protected goTo(page:number):void{this.page.set(page);this.load();}
   protected name(studentId:string):string{const student=this.students().find(student=>student.id===studentId);return student?`${student.firstName} ${student.lastName}`:this.items().find(item=>item.installment.studentId===studentId)?.installment.studentName ?? 'Élève';}
   private loadSettings(school:string):void{

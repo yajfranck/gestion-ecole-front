@@ -6,7 +6,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Location } from '@angular/common';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, map, of } from 'rxjs';
@@ -25,7 +25,7 @@ import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
   selector: 'app-establishments',
-  imports: [DialogComponent, EstablishmentFormComponent, PermissionDirective, FormsModule, RouterLink, EstablishmentCardComponent, EstablishmentLicenseFormComponent],
+  imports: [DialogComponent, EstablishmentFormComponent, PermissionDirective, FormsModule, EstablishmentCardComponent, EstablishmentLicenseFormComponent],
   templateUrl: './establishment-list.component.html',
   styleUrl: './establishment-list.component.css'
 })

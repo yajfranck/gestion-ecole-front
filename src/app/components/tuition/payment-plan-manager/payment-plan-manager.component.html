@@ -4,7 +4,7 @@
       <h3 id="payment-models-title" class="section-title">Modèles de paiement</h3>
       <p class="section-hint">Un modèle fixe les tranches, les versements partiels et la remise d’un type de frais. L’encaissement s’y conforme.</p>
     </div>
-    <button *appPermission="'can_payment_plan_create'" class="btn btn-primary" type="button" aria-haspopup="dialog" (click)="create()">Nouveau modèle</button>
+    <button *appPermission="'can_payment_plan_create'" class="btn btn-primary icon-plus" type="button" aria-haspopup="dialog" (click)="create()">Nouveau modèle</button>
   </div>
 
   @if (loading()) {
@@ -212,8 +212,8 @@
         }
 
         <div class="form-actions">
-          <button class="btn btn-secondary" type="button" (click)="close()">Annuler</button>
-          <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : canPropose() ? 'Envoyer la demande' : 'Enregistrer le modèle' }}</button>
+          <button class="btn btn-secondary icon-x" type="button" (click)="close()">Annuler</button>
+          <button class="btn btn-primary icon-save" type="submit" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : canPropose() ? 'Envoyer la demande' : 'Enregistrer le modèle' }}</button>
         </div>
       </form>
     }

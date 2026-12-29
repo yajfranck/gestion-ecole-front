@@ -13,7 +13,7 @@
           }
         </select>
       </label>
-      <button class="btn btn-primary" [disabled]="loading() || years().length === 0 || !yearId">Consulter</button>
+      <button class="btn btn-primary icon-eye" [disabled]="loading() || years().length === 0 || !yearId">Consulter</button>
     </form>
     @if (yearsError()) {
       <div class="state-error mt-4" role="alert">
@@ -40,7 +40,7 @@
     @if (detailError()) { <p class="state-error mt-4" role="alert">{{ detailError() }}</p> }
     @if (detailLoading()) { <p class="state-loading" role="status">Chargement…</p> }
     @if (tab() === 'summary' && summary()) {
-      <button class="btn btn-secondary mt-4" type="button" (click)="downloadCertificate()" [disabled]="downloading()">{{ downloading() ? 'Préparation…' : 'Télécharger le certificat de scolarité' }}</button>
+      <button class="btn btn-secondary mt-4 icon-download" type="button" (click)="downloadCertificate()" [disabled]="downloading()">{{ downloading() ? 'Préparation…' : 'Télécharger le certificat de scolarité' }}</button>
     }
     @if (tab() === 'timetable' && summary(); as school) {
       <app-guardian-timetable [establishmentId]="school.establishmentId" [studentId]="school.studentId" [academicYearId]="school.academicYearId" [startsOn]="school.startsOn" [endsOn]="school.endsOn" />
@@ -72,14 +72,14 @@
       <form class="mt-4 flex flex-wrap items-end gap-3" (ngSubmit)="loadAttendance()">
         <label class="form-field text-sm font-medium">Du<input class="form-control" type="date" name="from" [(ngModel)]="from" required></label>
         <label class="form-field text-sm font-medium">Au<input class="form-control" type="date" name="to" [(ngModel)]="to" required></label>
-        <button class="btn btn-secondary" [disabled]="detailLoading()">Filtrer</button>
+        <button class="btn btn-secondary icon-filter" [disabled]="detailLoading()">Filtrer</button>
       </form>
     }
     @if (tab() === 'fees' && selectedFee()) {
       <form class="mt-4 flex flex-wrap items-end gap-3" (ngSubmit)="loadPayments()">
         <label class="form-field text-sm font-medium">Du<input class="form-control" type="date" name="paymentFrom" [(ngModel)]="paymentFrom" aria-describedby="payment-period-hint"></label>
         <label class="form-field text-sm font-medium">Au<input class="form-control" type="date" name="paymentTo" [(ngModel)]="paymentTo" aria-describedby="payment-period-hint"></label>
-        <button class="btn btn-secondary" [disabled]="detailLoading()">Filtrer</button>
+        <button class="btn btn-secondary icon-filter" [disabled]="detailLoading()">Filtrer</button>
         <p class="form-hint basis-full" id="payment-period-hint">Laissez les dates vides pour voir tous les paiements, y compris avant la rentrée.</p>
       </form>
       <h2 class="section-title mt-4">Paiements · {{ selectedFee()!.name }}</h2>

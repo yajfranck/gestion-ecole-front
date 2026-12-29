@@ -26,6 +26,13 @@
         required
     /></label>
   </fieldset>
+  <label class="form-field"
+    ><span class="form-label">Sexe (facultatif)</span
+    ><select class="form-control" name="studentGender" [(ngModel)]="gender" [disabled]="saving()">
+      <option value="" [disabled]="!!student()?.gender">Non renseigné</option>
+      <option value="FEMALE">Féminin</option>
+      <option value="MALE">Masculin</option>
+    </select></label>
   @if (showDateOfBirth()) {
   <label class="form-field"
     ><span class="form-label">{{ student()?.dateOfBirth ? 'Date de naissance' : 'Date de naissance (facultative)' }}</span
@@ -37,13 +44,6 @@
       [max]="today()"
       [disabled]="saving()"
   />@if (student()?.dateOfBirth) { <span class="form-hint">Corrigible, mais pas effaçable.</span> }</label>
-  <label class="form-field"
-    ><span class="form-label">Sexe (facultatif)</span
-    ><select class="form-control" name="studentGender" [(ngModel)]="gender" [disabled]="saving()">
-      <option value="" [disabled]="!!student()?.gender">Non renseigné</option>
-      <option value="FEMALE">Féminin</option>
-      <option value="MALE">Masculin</option>
-    </select></label>
   <label class="form-field"
     ><span class="form-label">Lieu de naissance (facultatif)</span
     ><input class="form-control" name="studentPlaceOfBirth" [(ngModel)]="placeOfBirth" maxlength="150" [disabled]="saving()"
@@ -68,9 +68,9 @@
   @if (!embedded()) {
   <p class="form-legend">* Champ obligatoire</p>
   <div class="form-actions">
-    <button class="btn btn-secondary" type="button" (click)="canceled.emit()" [disabled]="saving()">
+    <button class="btn btn-secondary icon-x" type="button" (click)="canceled.emit()" [disabled]="saving()">
       {{ cancelLabel() }}</button
-    ><button class="btn btn-primary" [disabled]="form.invalid || saving()">
+    ><button class="btn btn-primary icon-plus" [disabled]="form.invalid || saving()">
       {{ saving() ? 'Enregistrement…' : submitLabel() || (student() ? 'Enregistrer les modifications' : 'Créer l’élève') }}
     </button>
   </div>

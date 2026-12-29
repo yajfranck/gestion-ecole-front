@@ -36,7 +36,7 @@
       @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
       <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <p class="text-xs text-ink-4">* Champ obligatoire</p>
-        <div class="flex gap-2">@if (access.hasPermission('can_class_subject_assign', establishmentId())) { <button class="btn btn-primary" type="submit" [disabled]="busy() || !rows.length">{{ busy() ? 'Enregistrement…' : 'Enregistrer' }}</button> }</div>
+        <div class="flex gap-2">@if (access.hasPermission('can_class_subject_assign', establishmentId())) { <button class="btn btn-primary icon-save" type="submit" [disabled]="busy() || !rows.length">{{ busy() ? 'Enregistrement…' : 'Enregistrer' }}</button> }</div>
       </footer>
     </form>
   }

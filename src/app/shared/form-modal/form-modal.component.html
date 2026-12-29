@@ -1,6 +1,6 @@
 @if (showTrigger()) {
   <div class="flex justify-end px-5 py-3 sm:px-6">
-    <button type="button" class="btn" [class]="secondary() ? 'btn-secondary' : 'btn-primary'" aria-haspopup="dialog" [disabled]="(busy() || working())" (click)="launch($event)">{{ label() || title() }}</button>
+    <button type="button" class="btn icon-plus" [class]="secondary() ? 'btn-secondary' : 'btn-primary'" aria-haspopup="dialog" [disabled]="(busy() || working())" (click)="launch($event)">{{ label() || title() }}</button>
   </div>
 }
 @if (open()) {

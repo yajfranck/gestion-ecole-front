@@ -14,7 +14,7 @@
         <label class="form-field form-field-compact"><span class="form-label is-required">Limite de SMS par mois</span><input class="form-control" type="number" name="monthlySmsLimit" min="0" max="100000" step="1" required [(ngModel)]="form.monthlySmsLimit"></label>
       </fieldset>
       <p class="text-sm text-ink-3">Ce mois-ci : {{ current.smsUsedThisMonth }} SMS utilisés sur {{ current.monthlySmsLimit }}@if (current.smsFailedThisMonth) {, {{ current.smsFailedThisMonth }} non envoyés}.</p>
-      @if (editable()) { <div class="form-actions"><button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button></div> }
+      @if (editable()) { <div class="form-actions"><button class="btn btn-primary icon-save" type="submit" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button></div> }
     </form>
   } @else if (!error()) { <p class="state-loading" aria-live="polite">Chargement des réglages…</p> }
   @if (error()) { <div class="section-body"><p class="form-error" role="alert">{{ error() }}</p>@if (!settings()) { <button class="state-retry" type="button" (click)="load()">Réessayer</button> }</div> }

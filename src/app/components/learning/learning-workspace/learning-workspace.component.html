@@ -2,7 +2,7 @@
   <header class="page-header"><div>
     @if (parent()) { <a class="text-sm text-brand-700 underline" [routerLink]="['/parent/children', scope() && $any(scope()).studentId]" [queryParams]="{ academicYearId: scope()?.academicYearId }">Dossier enfant</a> }
     <h1 class="page-heading">Cours et devoirs</h1>
-  </div>@if (allowed('create')) { <button class="btn btn-primary" (click)="edit()" [disabled]="pending.saving()">Nouveau contenu</button> }</header>
+  </div>@if (allowed('create')) { <button class="btn btn-primary icon-plus" (click)="edit()" [disabled]="pending.saving()">Nouveau contenu</button> }</header>
   @if (!parent()) {
     <label class="form-field sm:max-w-sm"><span class="form-label">Classe</span><select #classSelect class="form-control" [value]="classId()" (change)="selectClass(classSelect.value, classSelect)" [disabled]="loading() || pending.saving()"><option value="">Choisir une classe</option>@for (schoolClass of classes(); track schoolClass.id) { <option [value]="schoolClass.id">{{ schoolClass.name }}</option> }</select></label>
     @if (!classes().length && !loading() && !error()) { <p class="state-empty">Aucune classe disponible pour cette année.</p> }
@@ -10,7 +10,7 @@
   @if (error() && !editing()) { <p class="state-error" role="alert">{{ error() }}</p> }
 
   @if (scope()) {
-    <form class="flex flex-wrap items-end gap-3" (ngSubmit)="load()"><label class="form-field"><span class="form-label">Type</span><select class="form-control" name="typeFilter" [(ngModel)]="type" [disabled]="pending.saving()"><option value="">Tous</option><option value="LESSON">Cours</option><option value="ASSIGNMENT">Devoirs</option></select></label><button class="btn btn-secondary" [disabled]="loading() || pending.saving()">Filtrer</button></form>
+    <form class="flex flex-wrap items-end gap-3" (ngSubmit)="load()"><label class="form-field"><span class="form-label">Type</span><select class="form-control" name="typeFilter" [(ngModel)]="type" [disabled]="pending.saving()"><option value="">Tous</option><option value="LESSON">Cours</option><option value="ASSIGNMENT">Devoirs</option></select></label><button class="btn btn-secondary icon-filter" [disabled]="loading() || pending.saving()">Filtrer</button></form>
   }
   @if (loading()) { <p class="state-loading" role="status">Chargement des contenus…</p> }
   @if (page(); as result) {
@@ -49,17 +49,17 @@
         @if (draft.type === 'ASSIGNMENT') { <label class="form-field"><span class="form-label">Date limite</span><input class="form-control" type="date" name="due" [(ngModel)]="draft.dueDate" (ngModelChange)="change()" [disabled]="pending.saving()"></label> }
         @if (allowed('update') && (!selected() || selected()!.status === 'DRAFT')) {
           <label class="form-field sm:col-span-2"><span class="form-label">Documents</span><input #fileInput class="form-control py-2" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.docx,.pptx" (change)="chooseFiles(fileInput)" [disabled]="pending.saving()"></label>
-          <ul class="sm:col-span-2">@for (file of files(); track $index) { <li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><span class="min-w-0 break-all">{{ file.name }} · {{ file.size }} octets</span><button type="button" class="btn btn-secondary" (click)="removeFile($index)" [disabled]="pending.saving()">Retirer</button></li> }</ul>
+          <ul class="sm:col-span-2">@for (file of files(); track $index) { <li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><span class="min-w-0 break-all">{{ file.name }} · {{ file.size }} octets</span><button type="button" class="btn btn-secondary icon-trash" [attr.aria-label]="'Retirer ' + file.name" (click)="removeFile($index)" [disabled]="pending.saving()" [title]="'Retirer ' + file.name">Retirer</button></li> }</ul>
         }
         @if (pending.saving()) { <p class="text-sm" role="status">Enregistrement et envoi des documents… {{ uploadProgress() !== null ? uploadProgress() + ' %' : '' }}</p> }
-        <div class="form-actions sm:col-span-2"><button type="button" class="btn btn-secondary" (click)="cancel()" [disabled]="pending.saving()">Annuler</button><button class="btn btn-primary" [disabled]="form.invalid || !draft.title.trim() || !validSubject() || subjectsLoading() || pending.saving()">Enregistrer</button></div>
+        <div class="form-actions sm:col-span-2"><button type="button" class="btn btn-secondary icon-x" (click)="cancel()" [disabled]="pending.saving()">Annuler</button><button class="btn btn-primary icon-save" [disabled]="form.invalid || !draft.title.trim() || !validSubject() || subjectsLoading() || pending.saving()">Enregistrer</button></div>
       </form>
 </ng-template></app-form-modal>
   } @else if (selected(); as detail) {
     <section class="section section-body"><header class="page-header"><h2 class="section-title break-words">{{ detail.title }}</h2><div class="flex flex-wrap gap-2">
-      @if (allowed('update') && detail.status !== 'ARCHIVED') { <button class="btn btn-secondary" (click)="edit(detail)" [disabled]="pending.saving()">Modifier</button> }
-      @if (allowed('publish') && detail.status === 'DRAFT') { <button class="btn btn-primary" (click)="transition(detail, 'publish')" [disabled]="pending.saving()">Publier</button> }
-      @if (allowed('archive') && detail.status !== 'ARCHIVED') { <button class="btn btn-secondary" (click)="transition(detail, 'archive')" [disabled]="pending.saving()">Archiver</button> }
+      @if (allowed('update') && detail.status !== 'ARCHIVED') { <button class="btn btn-secondary icon-edit" (click)="edit(detail)" [disabled]="pending.saving()">Modifier</button> }
+      @if (allowed('publish') && detail.status === 'DRAFT') { <button class="btn btn-primary icon-send" (click)="transition(detail, 'publish')" [disabled]="pending.saving()">Publier</button> }
+      @if (allowed('archive') && detail.status !== 'ARCHIVED') { <button class="btn btn-secondary icon-archive" (click)="transition(detail, 'archive')" [disabled]="pending.saving()">Archiver</button> }
     </div></header><p class="mt-3 whitespace-pre-wrap break-words text-sm" translate="no">{{ detail.description }}</p><div class="mt-4 whitespace-pre-wrap break-words text-sm leading-7" translate="no">{{ detail.body }}</div>
       <ul class="mt-4">@for (file of attachments(); track file.id) { <li class="flex items-center justify-between gap-3 border-t border-line py-3"><span class="min-w-0 break-all text-sm">{{ file.fileName }} · {{ file.size }} octets</span><button class="btn btn-secondary shrink-0" [disabled]="!!downloadId()" (click)="download(file)" [attr.aria-label]="'Télécharger ' + file.fileName" [title]="'Télécharger ' + file.fileName"><svg lucideDownload class="size-4" aria-hidden="true"></svg></button></li> } @empty { @if (!detailsLoading()) { <li class="text-sm text-ink-4">Aucun document.</li> } }</ul>
     </section>

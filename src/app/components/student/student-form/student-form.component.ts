@@ -6,6 +6,7 @@ import { Component, computed, DestroyRef, effect, inject, input, output, signal,
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
+import type { EnrollmentIdentity } from '../../../models/enrollment/enrollment-draft.model';
 import { Student, StudentGender, StudentProfile } from '../../../models/student/student.model';
 import { StudentService } from '../../../service/student-service/student.service';
 import { isPastOrPresentDate, localDateKey } from '../../../shared/date-range';
@@ -19,7 +20,7 @@ export class StudentFormComponent {
   private readonly destroyRef = inject(DestroyRef);
   readonly establishmentId = input.required<string>();
   readonly student = input<Student | null>(null);
-  readonly initialIdentity = input<{ firstName: string; lastName: string; healthNotes?: string | null } | null>(null);
+  readonly initialIdentity = input<EnrollmentIdentity | null>(null);
   /** `student` vient de la fiche détaillée : ses informations de santé sont fiables, contrairement à une ligne de liste. */
   readonly detailed = input(false);
   readonly showDateOfBirth = input(true);
@@ -57,7 +58,7 @@ export class StudentFormComponent {
       untracked(() => {
         if (initial) {
           this.firstName = initial.firstName; this.lastName = initial.lastName; this.dateOfBirth = student?.dateOfBirth ?? '';
-          this.gender = student?.gender ?? ''; this.placeOfBirth = student?.placeOfBirth ?? ''; this.nationalStudentNumber = student?.nationalStudentNumber ?? '';
+          this.gender = this.initialIdentity()?.gender ?? student?.gender ?? ''; this.placeOfBirth = student?.placeOfBirth ?? ''; this.nationalStudentNumber = student?.nationalStudentNumber ?? '';
         }
         this.healthRequest?.unsubscribe();
         this.savedHealth.set(null);
@@ -98,18 +99,24 @@ export class StudentFormComponent {
 
   /** Champs d'état civil modifiés ; une chaîne vide efface la valeur enregistrée, sauf le sexe, seulement corrigible. */
   private civilChanges(): Partial<StudentProfile> {
-    if (!this.showDateOfBirth()) return {};
     const student = this.student();
+    const gender = this.gender && this.gender !== student?.gender ? { gender: this.gender } : {};
+    if (!this.showDateOfBirth()) return gender;
     const placeOfBirth = this.placeOfBirth.trim();
     const nationalStudentNumber = this.nationalStudentNumber.replace(/\s+/g, '').toUpperCase();
     return {
-      ...(this.gender && this.gender !== student?.gender ? { gender: this.gender } : {}),
+      ...gender,
       ...(placeOfBirth !== (student?.placeOfBirth ?? '') ? { placeOfBirth } : {}),
       ...(nationalStudentNumber !== (student?.nationalStudentNumber ?? '') ? { nationalStudentNumber } : {})
     };
   }
 
-  snapshot(): { firstName: string; lastName: string; healthNotes?: string } { const health = this.healthChange(); return { firstName: this.firstName, lastName: this.lastName, ...(health === undefined ? {} : { healthNotes: health }) }; }
+  /** Saisie en cours ; santé et sexe n'y figurent que s'ils diffèrent de la fiche enregistrée. */
+  snapshot(): EnrollmentIdentity {
+    const health = this.healthChange();
+    const { gender } = this.civilChanges();
+    return { firstName: this.firstName, lastName: this.lastName, ...(gender ? { gender } : {}), ...(health === undefined ? {} : { healthNotes: health }) };
+  }
   submit(): void { this.save(); }
 
   canClose(): boolean {

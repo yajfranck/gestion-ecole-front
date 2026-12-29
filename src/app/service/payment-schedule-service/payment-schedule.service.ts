@@ -43,7 +43,7 @@ export class PaymentScheduleService {
     return this.http.get<PaymentNotification[] | { notifications: PaymentNotification[] }>(`${environment.apiUrl}/guardian/payment-notifications`, { params: { page, size } })
       .pipe(map(result => Array.isArray(result) ? result : result.notifications));
   }
-  notifications(school: string): Observable<PaymentNotification[]> { return this.http.get<{ notifications: PaymentNotification[] }>(`${this.school(school)}/payment-notifications`).pipe(map(result => result.notifications)); }
+  notifications(school: string, page = 0, size = 50): Observable<PaymentNotification[]> { return this.http.get<{ notifications: PaymentNotification[] }>(`${this.school(school)}/payment-notifications`, { params: { page, size } }).pipe(map(result => result.notifications)); }
   refundCredit(school: string, student: string, currency: string, amount: number, reason: string, key: string): Observable<FinancialCredit> {
     return this.http.post<{ credit: FinancialCredit }>(`${this.school(school)}/students/${encodeURIComponent(student)}/credit-refunds`, { currency, amount, reason }, this.key(key)).pipe(map(result => result.credit));
   }

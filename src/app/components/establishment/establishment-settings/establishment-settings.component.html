@@ -15,12 +15,12 @@
         <div class="mx-5 mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning sm:mx-6" role="status">
           <p>Les cycles scolaires de cet établissement ne sont pas encore renseignés.</p>
           @if (access.canUpdateEstablishment(current.id) && !editing()) {
-            <button *appPermission="'can_establishment_update'" class="btn btn-secondary" type="button" (click)="edit()">Renseigner les cycles</button>
+            <button *appPermission="'can_establishment_update'" class="btn btn-secondary icon-plus" type="button" (click)="edit()">Renseigner les cycles</button>
           }
         </div>
       }
       @if (access.canUpdateEstablishment(current.id) && !editing()) {
-        <div class="form-actions"><button *appPermission="'can_establishment_update'" class="btn btn-secondary" type="button" (click)="edit()">Modifier</button></div>
+        <div class="form-actions"><button *appPermission="'can_establishment_update'" class="btn btn-secondary icon-edit" type="button" (click)="edit()">Modifier</button></div>
       }
       @if (editing()) {
         <app-form-modal title="Modifier l’établissement" [busy]="isSaving()" *appPermission="'can_establishment_update'" (closed)="editing.set(false)" [showTrigger]="false" [open]="true"><ng-template>
@@ -30,8 +30,8 @@
           <div class="form-field-wide"><app-establishment-type-picker [(value)]="editTypes" [disabled]="isSaving()" [showError]="typesSubmitted()" /></div>
           @if (updateError()) { <p class="form-error" role="alert">{{ updateError() }}</p> }
           <div class="form-actions">
-            <button class="btn btn-primary" type="submit" [disabled]="isSaving()">{{ isSaving() ? 'Enregistrement…' : 'Enregistrer' }}</button>
-            <button class="btn btn-secondary" type="button" [disabled]="isSaving()" (click)="editing.set(false)">Annuler</button>
+            <button class="btn btn-primary icon-save" type="submit" [disabled]="isSaving()">{{ isSaving() ? 'Enregistrement…' : 'Enregistrer' }}</button>
+            <button class="btn btn-secondary icon-x" type="button" [disabled]="isSaving()" (click)="editing.set(false)">Annuler</button>
           </div>
         </form>
 </ng-template></app-form-modal>
@@ -116,7 +116,7 @@
         </div>
         <p class="form-legend">* Champ obligatoire</p>
         <div class="form-actions">
-          <button class="btn btn-primary" type="submit" [disabled]="isCreating()">{{ isCreating() ? 'Création…' : 'Créer l’année' }}</button>
+          <button class="btn btn-primary icon-plus" type="submit" [disabled]="isCreating()">{{ isCreating() ? 'Création…' : 'Créer l’année' }}</button>
         </div>
       </form>
 </ng-template></app-form-modal>

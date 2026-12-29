@@ -127,7 +127,7 @@ export interface InstallmentFilter {
   readonly status?: InstallmentStatus | 'OVERDUE'; readonly overdueOnly?: boolean; readonly page?: number; readonly size?: number;
 }
 export interface ReminderSettings { readonly establishmentId?: string; readonly enabled: boolean; readonly daysBefore: number; readonly repeatDays: number; readonly zoneId: string }
-export interface PaymentNotification { readonly id: string; readonly studentId: string; readonly kind: 'DUE_SOON' | 'OVERDUE'; readonly message: string; readonly createdAt: string }
+export interface PaymentNotification { readonly id: string; readonly studentId: string; readonly studentName?: string | null; readonly kind: 'DUE_SOON' | 'OVERDUE'; readonly message: string; readonly createdAt: string }
 export const PAYMENT_MODE_LABELS: Record<PaymentMode, string> = { FULL: 'Paiement intégral', INSTALLMENTS: 'Paiement en tranches', DEFERRED: 'Paiement différé', PERIODIC: 'Paiement périodique' };
 /** Décisions tracées sur un échéancier. */
 export const FINANCIAL_EVENT_LABELS: Readonly<Record<string, string | undefined>> = {

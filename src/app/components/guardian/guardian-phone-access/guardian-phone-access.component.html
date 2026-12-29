@@ -13,7 +13,7 @@
         @if (current.phone) {
           <div class="flex flex-wrap items-center justify-between gap-3">
             <p class="text-sm text-ink-2">Numéro actuel : <strong class="font-mono">{{ current.phone }}</strong></p>
-            @if (!current.passwordless) { <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="remove()">Retirer</button> }
+            @if (!current.passwordless) { <button class="btn btn-secondary icon-trash" type="button" [disabled]="busy()" (click)="remove()" title="Retirer">Retirer</button> }
           </div>
         } @else { <p class="text-sm text-ink-3">Aucun numéro enregistré pour la connexion.</p> }
         @if (!current.available) {
@@ -21,14 +21,14 @@
         } @else if (!codeRequested()) {
           <form class="mt-5 space-y-4" (ngSubmit)="requestCode()" [attr.aria-busy]="busy()">
             <label class="form-field"><span class="form-label is-required">{{ current.phone ? 'Nouveau numéro' : 'Numéro de mobile' }}</span><input class="form-control" type="tel" name="phone" autocomplete="tel" maxlength="40" placeholder="6 99 11 22 33" required [(ngModel)]="phone"></label>
-            <button class="btn btn-primary" type="submit" [disabled]="busy()">{{ busy() ? 'Envoi…' : 'Recevoir un code' }}</button>
+            <button class="btn btn-primary icon-phone" type="submit" [disabled]="busy()">{{ busy() ? 'Envoi…' : 'Recevoir un code' }}</button>
           </form>
         } @else {
           <form class="mt-5 space-y-4" (ngSubmit)="confirm()" [attr.aria-busy]="busy()">
             <label class="form-field"><span class="form-label is-required">Code reçu au {{ phone }}</span><input class="form-control font-mono tracking-widest" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required [(ngModel)]="code"></label>
             <div class="flex flex-wrap gap-3">
-              <button class="btn btn-primary" type="submit" [disabled]="busy()">{{ busy() ? 'Vérification…' : 'Valider le numéro' }}</button>
-              <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="changePhone()">Changer de numéro</button>
+              <button class="btn btn-primary icon-phone" type="submit" [disabled]="busy()">{{ busy() ? 'Vérification…' : 'Valider le numéro' }}</button>
+              <button class="btn btn-secondary icon-phone" type="button" [disabled]="busy()" (click)="changePhone()">Changer de numéro</button>
             </div>
           </form>
         }

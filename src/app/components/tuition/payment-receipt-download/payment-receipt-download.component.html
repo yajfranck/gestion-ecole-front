@@ -4,7 +4,7 @@
       <button type="button" [disabled]="loading()" (click)="download()" appTableAction="receipt">{{ loading() ? 'Téléchargement…' : 'Télécharger le reçu PDF' }}</button>
     </app-table-actions>
   } @else {
-    <button class="btn btn-secondary" type="button" [disabled]="loading()" [attr.aria-busy]="loading()" [attr.aria-label]="'Télécharger le reçu PDF ' + (receiptNumber() || paymentId())" (click)="download()">
+    <button class="btn btn-secondary icon-download" type="button" [disabled]="loading()" [attr.aria-busy]="loading()" [attr.aria-label]="'Télécharger le reçu PDF ' + (receiptNumber() || paymentId())" (click)="download()">
       {{ loading() ? 'Téléchargement…' : 'Télécharger le reçu PDF' }}
     </button>
   }

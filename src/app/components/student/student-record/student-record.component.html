@@ -1,0 +1,93 @@
+@let current = details();
+<div class="grid items-start gap-4 bg-canvas p-4 sm:p-6 lg:grid-cols-2">
+<header class="section flex flex-wrap items-center gap-x-6 gap-y-4 p-5 lg:col-span-2">
+  <app-picture-editor [path]="photoPath(current.establishmentId, current.id)" label="Photo" [description]="'Photo de ' + current.firstName + ' ' + current.lastName" [editable]="current.enabled && allowed('can_student_update')" />
+  <div class="min-w-0 flex-1 basis-60">
+    <p class="font-display text-xl font-bold break-words text-ink" translate="no">{{ current.firstName }} {{ current.lastName }}</p>
+    <p class="mt-1 text-sm text-ink-3">N° <span class="font-mono">{{ current.studentNumber }}</span></p>
+    <p class="mt-3 flex flex-wrap items-center gap-2">
+      @if (current.status; as status) { <app-student-status-badge [status]="status" /> }
+      @if (enrollment() && className()) { <span class="status-badge status-info">{{ className() }}</span> }
+      @if (room(); as assigned) { <span class="status-badge status-neutral" translate="no">{{ assigned.name }}</span> }
+    </p>
+  </div>
+</header>
+<section class="section" aria-labelledby="record-identity">
+  <div class="record-title"><h3 id="record-identity">Identité</h3></div>
+  @if (profile.loading()) { <p class="record-note" role="status">Chargement du dossier…</p> }
+  @else if (profile.error()) { <p class="record-note text-danger" role="alert">{{ profile.error() }} <button class="state-retry" type="button" (click)="loadProfile()">Réessayer</button></p> }
+  @if (!profile.loading()) {
+  <dl class="record-list">
+<div><dt>Nom</dt><dd translate="no">{{ current.lastName }}</dd></div>
+<div><dt>Prénom</dt><dd translate="no">{{ current.firstName }}</dd></div>
+<div><dt>Sexe</dt><dd>@if (current.gender) { {{ genderLabels[current.gender] }} } @else { <span class="text-ink-4">Non renseigné</span> }</dd></div>
+<div><dt>Date de naissance</dt><dd>@if (current.dateOfBirth) { {{ current.dateOfBirth | date:'d MMMM y' }} } @else { <span class="text-ink-4">Non renseignée</span> }</dd></div>
+<div><dt>Lieu de naissance</dt><dd>@if (current.placeOfBirth) { <span translate="no">{{ current.placeOfBirth }}</span> } @else { <span class="text-ink-4">Non renseigné</span> }</dd></div>
+<div><dt>Matricule national</dt><dd>@if (current.nationalStudentNumber) { <span translate="no">{{ current.nationalStudentNumber }}</span> } @else { <span class="text-ink-4">Non renseigné</span> }</dd></div>
+  </dl>
+  }
+</section>
+<section class="section" aria-labelledby="record-schooling">
+  <div class="record-title"><h3 id="record-schooling">Scolarité @if (year(); as schoolYear) { {{ schoolYear.name }} }</h3></div>
+  @if (!year()) { <p class="record-note">Ouvrez une année scolaire pour voir la classe et la salle.</p> }
+  @else if (placementError()) { <p class="record-note text-danger" role="alert">{{ placementError() }}</p> }
+  @else if (enrollment(); as active) {
+  <dl class="record-list">
+<div><dt>Classe</dt><dd>{{ className() }}</dd></div>
+<div><dt>Salle de classe</dt><dd>@if (!active.classroomId) { <span class="text-ink-4">Aucune salle attribuée</span> } @else if (rooms.loading()) { Chargement… } @else if (room(); as assigned) { <span translate="no">{{ assigned.name }}</span> } @else { <span class="text-ink-4">Salle indisponible</span> }</dd></div>
+@if (room()?.campusName; as campus) { <div><dt>Campus</dt><dd translate="no">{{ campus }}</dd></div> }
+<div><dt>Inscrit le</dt><dd>{{ active.createdAt | date:'d MMMM y' }}</dd></div>
+<div><dt>Redoublant</dt><dd>@if (active.repeating == null) { <span class="text-ink-4">Non renseigné</span> } @else { {{ active.repeating ? 'Oui' : 'Non' }} }</dd></div>
+  </dl>
+  @if (rooms.error()) { <p class="record-note text-danger" role="alert">{{ rooms.error() }} <button class="state-retry" type="button" (click)="loadRooms()">Réessayer</button></p> }
+  } @else if (enrollment() === null) { <p class="record-note">Cet élève n’est pas inscrit pour cette année.</p> }
+  @else { <p class="record-note" role="status">Chargement de l’inscription…</p> }
+</section>
+@if (year(); as schoolYear) {
+@if (allowed('can_payment_schedule_read')) {
+<section class="section" aria-labelledby="record-finance">
+  <div class="record-title"><h3 id="record-finance">Frais scolaires</h3></div>
+  @if (finance.loading()) { <p class="record-note" role="status">Chargement des frais…</p> }
+  @else if (finance.error()) { <p class="record-note text-danger" role="alert">{{ finance.error() }} <button class="state-retry" type="button" (click)="loadFinance()">Réessayer</button></p> }
+  @if (finance.value(); as summary) {
+    @for (total of summary.totals; track total.currency) {
+      <dl class="record-list">
+<div><dt>Total à payer</dt><dd>{{ total.net | money: total.currency }}</dd></div>
+<div><dt>Payé</dt><dd>{{ total.paid | money: total.currency }}</dd></div>
+<div><dt>Exigible aujourd’hui</dt><dd [class.text-danger]="total.currentlyDue > 0">{{ total.currentlyDue | money: total.currency }}</dd></div>
+<div><dt>Reste à payer</dt><dd class="text-base">{{ total.remaining | money: total.currency }}</dd></div>
+      </dl>
+    } @empty { <p class="record-note">Aucun frais pour cette année.</p> }
+  }
+</section>
+}
+@if (allowed('can_attendance_read')) {
+<section class="section" aria-labelledby="record-attendance">
+  <div class="record-title"><h3 id="record-attendance">Présences</h3><a class="text-sm font-semibold text-brand-500 underline underline-offset-4" [routerLink]="['/establishments', schoolYear.establishmentId, 'school-years', schoolYear.id, 'attendance', 'history', student().id]" [queryParams]="{ name: current.firstName + ' ' + current.lastName }">Voir l’historique</a></div>
+  @if (attendance.loading()) { <p class="record-note" role="status">Chargement des présences…</p> }
+  @else if (attendance.error()) { <p class="record-note text-danger" role="alert">{{ attendance.error() }} <button class="state-retry" type="button" (click)="loadAttendance()">Réessayer</button></p> }
+  @if (attendance.value() && days().recorded) {
+    <dl class="record-list">
+<div><dt>Appels enregistrés</dt><dd>{{ days().recorded }}</dd></div>
+<div><dt>Absences</dt><dd>{{ days().absences }}</dd></div>
+<div><dt>Absences justifiées</dt><dd>{{ days().justified }}</dd></div>
+<div><dt>Retards</dt><dd>{{ days().late }}</dd></div>
+    </dl>
+  } @else if (!attendance.loading() && !attendance.error()) { <p class="record-note">Aucun appel enregistré pour cet élève.</p> }
+</section>
+}
+}
+@if (healthVisible() && !profile.loading() && !profile.error()) {
+<section class="section lg:col-span-2" aria-labelledby="record-health">
+  <div class="record-title"><h3 id="record-health">Santé</h3></div>
+  <p class="record-note whitespace-pre-wrap break-words">@if (current.healthNotes) { <span class="text-ink" translate="no">{{ current.healthNotes }}</span> } @else { Aucune information }</p>
+</section>
+}
+@if (student().enabled) {
+  <section class="section p-5 lg:col-span-2"><app-student-guardians [establishmentId]="student().establishmentId" [studentId]="student().id" [embedded]="true" [readOnly]="true" /></section>
+}
+<div class="section record-embedded lg:col-span-2"><app-student-status-history [student]="student()" /></div>
+@if (certifiable() && year(); as schoolYear) {
+  <div class="section record-embedded lg:col-span-2"><app-enrollment-certificate [establishmentId]="student().establishmentId" [academicYearId]="schoolYear.id" [academicYearName]="schoolYear.name" [studentId]="student().id" [studentNumber]="student().studentNumber" /></div>
+}
+</div>

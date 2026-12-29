@@ -50,7 +50,7 @@
   <footer class="sticky bottom-0 z-10 flex flex-col gap-3 border-t border-line-soft bg-subtle px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
     <p class="text-xs text-ink-4">* Champ{{ subject() ? 's' : '' }} obligatoire{{ subject() ? 's' : '' }}</p>
     <div class="form-actions m-0! flex flex-col-reverse gap-2 border-0! p-0! sm:flex-row">
-      <button class="btn btn-secondary" type="button" (click)="cancelled.emit()" [disabled]="saving()">Annuler</button>
+      <button class="btn btn-secondary icon-x" type="button" (click)="cancelled.emit()" [disabled]="saving()">Annuler</button>
       <button class="btn btn-primary" type="submit" [disabled]="saving()"><svg lucideCheck class="size-4 shrink-0" aria-hidden="true"></svg>{{ saving() ? 'Enregistrement…' : subject() ? 'Enregistrer' : rows.length === 1 ? 'Créer la matière' : 'Créer les ' + rows.length + ' matières' }}</button>
     </div>
   </footer>

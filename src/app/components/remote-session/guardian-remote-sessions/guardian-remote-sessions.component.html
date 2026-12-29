@@ -5,7 +5,7 @@
       <h1 class="page-heading">Séances à distance</h1>
       @if (child(); as current) { <p class="page-subtitle">{{ current.firstName }} {{ current.lastName }}</p> }
     </div>
-    <button class="btn btn-secondary" type="button" [disabled]="loading()" (click)="load(page()?.page)">Actualiser</button>
+    <button class="btn btn-secondary icon-refresh" type="button" [disabled]="loading()" (click)="load(page()?.page)">Actualiser</button>
   </header>
   <section class="section" [attr.aria-busy]="loading()">
     <div class="tab-bar px-3" role="group" aria-label="Période">
@@ -27,8 +27,8 @@
             <div class="flex flex-wrap items-center gap-2">
               <span class="status-badge" [class]="tone(item)">{{ item.status === 'CANCELLED' ? 'Annulée' : phases[item.phase] }}</span>
               @if (item.participationStatus) { <span class="status-badge" [class]="item.participationStatus === 'PRESENT' ? 'status-success' : 'status-danger'">{{ participation[item.participationStatus] }}</span> }
-              @if (joinUrl(item); as url) { <a class="btn btn-primary" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Rejoindre ' + item.title + ' (nouvel onglet)'">Rejoindre</a> }
-              @if (secureUrl(item.replayUrl); as url) { <a class="btn btn-secondary" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Revoir ' + item.title + ' (nouvel onglet)'">Revoir</a> }
+              @if (joinUrl(item); as url) { <a class="btn btn-primary icon-video" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Rejoindre ' + item.title + ' (nouvel onglet)'">Rejoindre</a> }
+              @if (secureUrl(item.replayUrl); as url) { <a class="btn btn-secondary icon-eye" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Revoir ' + item.title + ' (nouvel onglet)'">Revoir</a> }
             </div>
           </li>
         } @empty { <li class="state-empty">{{ past() ? 'Aucune séance passée.' : 'Aucune séance à venir.' }}</li> }

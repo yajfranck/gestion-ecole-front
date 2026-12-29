@@ -28,8 +28,8 @@
   </fieldset>
   @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
   <div class="form-actions">
-    <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
-    <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Création…' : 'Créer l’abonnement' }}</button>
+    <button class="btn btn-secondary icon-x" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
+    <button class="btn btn-primary icon-plus" type="submit" [disabled]="saving()">{{ saving() ? 'Création…' : 'Créer l’abonnement' }}</button>
   </div>
 </form>
 }

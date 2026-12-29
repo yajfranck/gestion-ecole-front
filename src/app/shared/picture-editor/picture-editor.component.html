@@ -6,7 +6,7 @@
   @if (editable()) {
     <div class="flex flex-wrap gap-2">
       <label class="btn btn-secondary cursor-pointer focus-within:outline-2">{{ saving() ? 'Enregistrement…' : source() ? 'Remplacer' : 'Ajouter' }}<input class="sr-only" type="file" accept="image/png,image/jpeg" [attr.aria-label]="'Choisir ' + (label() === 'Photo' ? 'une photo' : 'un logo')" [disabled]="saving() || loading()" (change)="choose($event)"></label>
-      @if (source()) { <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="remove()">Retirer</button> }
+      @if (source()) { <button class="btn btn-secondary icon-trash" type="button" [disabled]="saving()" (click)="remove()" title="Retirer">Retirer</button> }
     </div>
   }
   @if (error()) { <p class="form-error w-full" role="alert">{{ error() }}</p> }

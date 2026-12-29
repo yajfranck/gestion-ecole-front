@@ -1,6 +1,6 @@
 <section class="page mx-auto w-full max-w-6xl">
   @if (!license.canRead()) { <p class="state-error" role="alert">La consultation des licences n’est pas autorisée pour votre compte.</p> } @else {
-  <header class="page-header"><h1 class="page-heading">Licence de l’établissement</h1><button class="btn btn-secondary" type="button" (click)="reload()" [disabled]="busy() || license.loading()">Actualiser</button></header>
+  <header class="page-header"><h1 class="page-heading">Licence de l’établissement</h1><button class="btn btn-secondary icon-refresh" type="button" (click)="reload()" [disabled]="busy() || license.loading()">Actualiser</button></header>
 
   @if (error() || license.error()) { <p role="alert" class="state-error">{{ error() || license.error() }}</p> }
   @if (license.loading()) { <p class="state-loading" role="status">Chargement des licences…</p> }
@@ -28,9 +28,9 @@
   @if (!canManage()) { <p class="mt-4 text-sm text-ink-4">L’attribution et le renouvellement relèvent de l’administration de la plateforme. Aucune demande de renouvellement en ligne n’est disponible.</p> }
   @if (canAssign() || canCreateOffer()) {
     <div class="mt-6 flex flex-wrap justify-end gap-2">
-      @if (canCreateOffer()) { <button class="btn btn-secondary" type="button" aria-haspopup="dialog" [disabled]="busy()" (click)="openOffer($event)">Créer une offre</button> }
+      @if (canCreateOffer()) { <button class="btn btn-secondary icon-plus" type="button" aria-haspopup="dialog" [disabled]="busy()" (click)="openOffer($event)">Créer une offre</button> }
       @if (canAssign()) {
-      <button class="btn btn-primary" type="button" aria-haspopup="dialog" [disabled]="busy() || license.loading() || !establishment()" (click)="openAssignment($event)">Attribuer ou renouveler une offre</button>
+      <button class="btn btn-primary icon-plus" type="button" aria-haspopup="dialog" [disabled]="busy() || license.loading() || !establishment()" (click)="openAssignment($event)">Attribuer ou renouveler une offre</button>
       }
     </div>
     @if (offerOpen()) {

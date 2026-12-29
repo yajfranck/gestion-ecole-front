@@ -19,9 +19,9 @@ export class AttendanceService {
   }
 
   /** Pointages d'un élève, du plus récent au plus ancien, paginés par le serveur. */
-  searchHistory(establishmentId: string, academicYearId: string, studentId: string, range: { from: string; to: string }, page = 0) {
+  searchHistory(establishmentId: string, academicYearId: string, studentId: string, range: { from: string; to: string }, page = 0, size = DEFAULT_PAGE_SIZE) {
     return this.http.get<Page<AttendanceHistoryEntry>>(`${this.base(establishmentId, academicYearId)}/students/${studentId}/attendance/search`,
-      { params: { ...range, page, size: DEFAULT_PAGE_SIZE } });
+      { params: { ...range, page, size } });
   }
 
   private base(establishmentId: string, academicYearId: string): string {

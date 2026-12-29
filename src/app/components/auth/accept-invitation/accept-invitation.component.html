@@ -26,7 +26,7 @@
             <p class="form-error" role="alert">{{ errorMessage() }}</p>
           }
 
-          <button class="btn btn-primary w-full" type="submit" [disabled]="isSubmitting()">
+          <button class="btn btn-primary w-full icon-check" type="submit" [disabled]="isSubmitting()">
             {{ isSubmitting() ? (isReset ? 'Enregistrement…' : 'Activation…') : isReset ? 'Enregistrer le mot de passe' : 'Activer mon compte' }}
           </button>
         </form>
@@ -34,7 +34,7 @@
         <p class="form-error mt-6" role="alert">{{ errorMessage() }}</p>
       }
 
-      @if (isReset && linkRefused()) { <p class="mt-5"><a class="btn btn-secondary" routerLink="/forgot-password">Demander un nouveau lien</a></p> }
+      @if (isReset && linkRefused()) { <p class="mt-5"><a class="btn btn-secondary icon-send" routerLink="/forgot-password">Demander un nouveau lien</a></p> }
       <a class="mt-5 inline-block text-sm font-semibold text-brand-500 no-underline hover:text-brand-700" routerLink="/login">Retour à la connexion</a>
     </div>
   </section>

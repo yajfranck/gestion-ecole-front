@@ -20,14 +20,14 @@
       <section class="section section-body">
         <h2 class="section-title">{{ item.request.establishmentName }} vous invite</h2>
         <p class="mt-2 text-sm leading-6 text-ink-2">Votre demande est acceptée. Acceptez l’invitation pour accéder à l’école et suivre votre enfant.</p>
-        <button class="btn btn-primary mt-4" type="button" [disabled]="busy()" (click)="acceptInvitation()">Accepter l’invitation</button>
+        <button class="btn btn-primary mt-4 icon-mail" type="button" [disabled]="busy()" (click)="acceptInvitation()">Accepter l’invitation</button>
       </section>
     }
     @if (item.request.schoolMessage) {
       <section class="section section-body"><h2 class="section-title">{{ item.request.status === 'REJECTED' ? 'Motif du refus' : 'Message de l’école' }}</h2><p class="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-ink-2" translate="no">{{ item.request.schoolMessage }}</p></section>
     }
     <section class="section">
-      <div class="section-header"><h2 class="section-title">Enfant</h2>@if (editable()) { <button class="btn btn-secondary" type="button" aria-haspopup="dialog" [disabled]="busy()" (click)="editing.set(true)">Modifier</button> }</div>
+      <div class="section-header"><h2 class="section-title">Enfant</h2>@if (editable()) { <button class="btn btn-secondary icon-edit" type="button" aria-haspopup="dialog" [disabled]="busy()" (click)="editing.set(true)">Modifier</button> }</div>
       <dl class="section-body grid gap-4 text-sm sm:grid-cols-3">
         <div><dt class="meta-label">Date de naissance</dt><dd class="mt-1">{{ item.request.childDateOfBirth | date:'dd/MM/yyyy' }}</dd></div>
         <div><dt class="meta-label">Classe souhaitée</dt><dd class="mt-1 break-words">{{ item.request.requestedLevel }}</dd></div>
@@ -44,19 +44,19 @@
               <div class="min-w-0"><h3 class="break-words text-sm font-semibold text-ink">{{ piece.type.label }}@if (editable()) { <span class="font-normal text-ink-4"> {{ piece.current ? (piece.type.required ? '(obligatoire)' : '(facultatif)') : '(n’est plus demandé)' }}</span> }</h3>@if (piece.type.instructions) { <p class="mt-1 text-sm text-ink-3">{{ piece.type.instructions }}</p> }</div>
               @if (editable() && piece.current && piece.documents.length < 5) {
                 <input #file class="sr-only" type="file" tabindex="-1" aria-hidden="true" [accept]="accept" (change)="upload(piece.type, file)">
-                <button class="btn btn-secondary" type="button" [disabled]="busy()" [attr.aria-label]="'Ajouter un fichier pour ' + piece.type.label" (click)="file.click()">Ajouter un fichier</button>
+                <button class="btn btn-secondary icon-paperclip" type="button" [disabled]="busy()" [attr.aria-label]="'Ajouter un fichier pour ' + piece.type.label" (click)="file.click()">Ajouter un fichier</button>
               }
             </div>
             @for (document of piece.documents; track document.id) {
-              <div class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-subtle px-3 py-1"><button class="btn btn-quiet min-w-0 break-all text-left" type="button" [attr.aria-label]="'Télécharger ' + document.fileName" (click)="download(document)">{{ document.fileName }}</button>@if (editable()) { <button class="btn btn-quiet" type="button" [disabled]="busy()" [attr.aria-label]="'Supprimer ' + document.fileName" (click)="remove(document)">Supprimer</button> }</div>
+              <div class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-subtle px-3 py-1"><button class="btn btn-quiet min-w-0 break-all text-left icon-eye" type="button" [attr.aria-label]="'Télécharger ' + document.fileName" (click)="download(document)">{{ document.fileName }}</button>@if (editable()) { <button class="btn btn-quiet icon-trash" type="button" [disabled]="busy()" [attr.aria-label]="'Supprimer ' + document.fileName" (click)="remove(document)" [title]="'Supprimer ' + document.fileName">Supprimer</button> }</div>
             }
           </li>
         } @empty { <li class="state-empty">Aucune pièce.</li> }
       </ul>
       @if (withdrawable()) {
         <div class="form-actions">
-          <button class="btn btn-danger" type="button" [disabled]="busy()" (click)="withdraw()">Retirer la demande</button>
-          @if (editable()) { <button class="btn btn-primary" type="button" [disabled]="busy() || missing() > 0 || classMissing()" aria-describedby="missing-pieces" (click)="submit()">Envoyer à l’école</button> }
+          <button class="btn btn-danger icon-trash" type="button" [disabled]="busy()" (click)="withdraw()" title="Retirer la demande">Retirer la demande</button>
+          @if (editable()) { <button class="btn btn-primary icon-send" type="button" [disabled]="busy() || missing() > 0 || classMissing()" aria-describedby="missing-pieces" (click)="submit()">Envoyer à l’école</button> }
         </div>
         <p class="px-5 pb-4 text-sm text-ink-3 sm:px-6" id="missing-pieces" aria-live="polite">@if (classMissing()) { Choisissez une classe de l’école avec « Modifier » avant l’envoi. } @if (missing()) { {{ missing() }} pièce{{ missing() > 1 ? 's obligatoires manquent' : ' obligatoire manque' }} avant l’envoi. }</p>
       }

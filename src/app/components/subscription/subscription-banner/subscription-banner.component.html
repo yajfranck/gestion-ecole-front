@@ -2,6 +2,6 @@
   <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm leading-6" role="status"
     [class]="current.blocked ? 'border-danger-line bg-danger-soft text-danger' : 'border-warning-line bg-warning-soft text-warning'">
     <p class="min-w-0 flex-1 basis-64">{{ current.text }}</p>
-    <a class="btn btn-secondary shrink-0" [routerLink]="['/establishments', access.establishmentId(), 'subscription']">Voir l’abonnement</a>
+    <a class="btn btn-secondary shrink-0 icon-eye" [routerLink]="['/establishments', access.establishmentId(), 'subscription']">Voir l’abonnement</a>
   </div>
 }

@@ -3,7 +3,7 @@
   <label class="form-field form-field-wide"><span class="form-label is-required">Motif</span><textarea class="form-control" name="reason" autofocus maxlength="500" required [ngModel]="reason()" (ngModelChange)="reason.set($event)" [disabled]="busy()"></textarea><span class="form-hint">Conservé dans l’historique.</span></label>
   @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
   <div class="form-actions">
-    <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="cancelled.emit()">Retour</button>
-    <button class="btn btn-primary" type="submit" [disabled]="busy() || !reason().trim()">{{ busy() ? 'Enregistrement…' : action() }}</button>
+    <button class="btn btn-secondary icon-back" type="button" [disabled]="busy()" (click)="cancelled.emit()">Retour</button>
+    <button class="btn btn-primary icon-save" type="submit" [disabled]="busy() || !reason().trim()">{{ busy() ? 'Enregistrement…' : action() }}</button>
   </div>
 </form>

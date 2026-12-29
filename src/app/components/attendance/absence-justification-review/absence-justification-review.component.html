@@ -28,10 +28,10 @@
               <p class="text-ink-2 [overflow-wrap:anywhere]"><span class="meta-label">Motif : </span>{{ item.reason }}</p>
               @if (item.reviewedAt) { <p class="text-xs text-ink-4 [overflow-wrap:anywhere]">{{ item.reviewedBy }} · {{ item.reviewedAt | date: 'dd/MM/yyyy HH:mm' }}@if (item.reviewComment) { · {{ item.reviewComment }} }</p> }
               <div class="flex flex-wrap gap-3">
-                @if (item.fileName) { <button class="btn btn-secondary" type="button" [disabled]="!!busyId()" (click)="download(item)">Télécharger la pièce jointe</button> }
+                @if (item.fileName) { <button class="btn btn-secondary icon-download" type="button" [disabled]="!!busyId()" (click)="download(item)">Télécharger la pièce jointe</button> }
                 @if (item.status === 'PENDING') {
-                  <button class="btn btn-primary" type="button" [disabled]="!!busyId()" [attr.aria-label]="'Accepter la justification de ' + item.studentName" (click)="accept(item)">Accepter</button>
-                  <button class="btn btn-secondary" type="button" aria-haspopup="dialog" [disabled]="!!busyId()" [attr.aria-label]="'Refuser la justification de ' + item.studentName" (click)="openRejection(item)">Refuser</button>
+                  <button class="btn btn-primary icon-check" type="button" [disabled]="!!busyId()" [attr.aria-label]="'Accepter la justification de ' + item.studentName" (click)="accept(item)">Accepter</button>
+                  <button class="btn btn-secondary icon-ban" type="button" aria-haspopup="dialog" [disabled]="!!busyId()" [attr.aria-label]="'Refuser la justification de ' + item.studentName" (click)="openRejection(item)">Refuser</button>
                 }
               </div>
             </li>
@@ -47,7 +47,7 @@
     <form class="form-grid" (ngSubmit)="reject()">
       <label class="form-field form-field-wide"><span class="form-label is-required">Motif communiqué à la famille de {{ item.studentName }}</span>
         <textarea class="form-control" name="rejectComment" rows="3" maxlength="500" [ngModel]="comment()" (ngModelChange)="comment.set($event)" required></textarea></label>
-      <div class="form-actions"><button class="btn btn-secondary" type="button" [disabled]="!!busyId()" (click)="rejected.set(null)">Annuler</button><button class="btn btn-primary" type="submit" [disabled]="!!busyId()">Refuser</button></div>
+      <div class="form-actions"><button class="btn btn-secondary icon-x" type="button" [disabled]="!!busyId()" (click)="rejected.set(null)">Annuler</button><button class="btn btn-primary icon-ban" type="submit" [disabled]="!!busyId()">Refuser</button></div>
     </form>
   </ng-template></app-form-modal>
 }

@@ -1,5 +1,5 @@
 <div class="space-y-4">
-  <header class="page-header"><h2 class="page-heading">Présences et absences</h2>@if (canWrite()) { <a class="btn btn-secondary" routerLink="justifications">Justifications des familles</a> }</header>
+  <header class="page-header"><h2 class="page-heading">Présences et absences</h2>@if (canWrite()) { <a class="btn btn-secondary icon-calendar" routerLink="justifications">Justifications des familles</a> }</header>
   @if (!canRead()) {
     <output class="state-error">La consultation des présences n’est pas autorisée pour votre compte dans cet établissement.</output>
   } @else {
@@ -69,14 +69,14 @@
               <ng-template>
                 <div class="p-5 sm:p-6">
           @if (canEdit()) {
-            <div class="flex flex-wrap gap-3 px-5 py-3"><button *appPermission="'can_attendance_write'" class="btn btn-secondary" type="button" [disabled]="pending.saving() || !unreported() || conflict()" (click)="markUnreported()">Marquer les non renseignés présents</button></div>
+            <div class="flex flex-wrap gap-3 px-5 py-3"><button *appPermission="'can_attendance_write'" class="btn btn-secondary icon-check" type="button" [disabled]="pending.saving() || !unreported() || conflict()" (click)="markUnreported()">Marquer les non renseignés présents</button></div>
           }
                   <ng-container [ngTemplateOutlet]="attendanceTable" [ngTemplateOutletContext]="{ editMode: true }" />
           @if (canEdit()) {
             <div class="form-actions flex-wrap">
               @if (pending.dirty()) { <output class="text-sm text-danger">Modifications non enregistrées</output> }
-              <button class="btn btn-secondary" type="button" [disabled]="!pending.dirty() || pending.saving()" (click)="discard()">Annuler</button>
-              <button *appPermission="'can_attendance_write'" class="btn btn-primary" type="button" [disabled]="!pending.dirty() || pending.saving() || conflict()" (click)="save()">{{ pending.saving() ? 'Enregistrement…' : 'Enregistrer l’appel' }}</button>
+              <button class="btn btn-secondary icon-x" type="button" [disabled]="!pending.dirty() || pending.saving()" (click)="discard()">Annuler</button>
+              <button *appPermission="'can_attendance_write'" class="btn btn-primary icon-save" type="button" [disabled]="!pending.dirty() || pending.saving() || conflict()" (click)="save()">{{ pending.saving() ? 'Enregistrement…' : 'Enregistrer l’appel' }}</button>
             </div>
           }                  @if (error()) { <button class="state-retry" type="button" [disabled]="pending.saving()" (click)="discard()">Recharger et abandonner la saisie</button> }
                 </div>

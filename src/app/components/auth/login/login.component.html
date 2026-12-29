@@ -76,7 +76,7 @@
         }
 
         <button
-          class="btn btn-primary login-submit w-full disabled:cursor-wait"
+          class="btn btn-primary login-submit w-full disabled:cursor-wait icon-login"
           type="submit"
           [disabled]="isSubmitting()"
         >
@@ -85,7 +85,7 @@
       </form>
 
       @if (phoneLogin()) {
-        <a class="btn btn-secondary mt-3 w-full" routerLink="/login/phone" [queryParams]="returnParams">Parent : se connecter par SMS</a>
+        <a class="btn btn-secondary mt-3 w-full icon-login" routerLink="/login/phone" [queryParams]="returnParams">Parent : se connecter par SMS</a>
       }
 
       <p class="mt-6 text-sm text-ink-3">Parent d’élève ? <a class="inline-flex min-h-11 items-center font-semibold text-brand-500 underline underline-offset-4 hover:text-brand-700" routerLink="/register">Créer un compte</a></p>

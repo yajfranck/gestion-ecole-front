@@ -39,8 +39,8 @@
     } @else { <p class="state-empty">Votre compte permet de préparer le dossier. Un membre autorisé pourra finaliser l’affectation et l’encaissement.</p> }
   }
   <footer class="sticky bottom-0 z-10 grid grid-cols-2 gap-2 border-t border-line-soft bg-subtle px-4 py-4 sm:gap-3 sm:px-6" [class.sm:grid-cols-3]="!isFinalStep()">
-    <button class="btn btn-secondary min-w-0 px-3 py-2" type="button" [disabled]="saving() || step() === 1" (click)="previous()">Étape précédente</button>
-    @if (!isFinalStep()) { <button class="btn btn-secondary min-w-0 px-3 py-2" type="button" [disabled]="saving()" (click)="saveAndClose()">Enregistrer et quitter</button> }
-    <button class="btn btn-primary order-first col-span-2 min-w-0 px-3 py-2 sm:order-none sm:col-span-1" type="button" [disabled]="!canContinue()" (click)="saveAndContinue()">{{ saving() ? 'Enregistrement…' : isFinalStep() ? 'Confirmer l’inscription' : 'Enregistrer et continuer' }}</button>
+    <button class="btn btn-secondary min-w-0 px-3 py-2 icon-back" type="button" [disabled]="saving() || step() === 1" (click)="previous()">Étape précédente</button>
+    @if (!isFinalStep()) { <button class="btn btn-secondary min-w-0 px-3 py-2 icon-save" type="button" [disabled]="saving()" (click)="saveAndClose()">Enregistrer et quitter</button> }
+    <button class="btn btn-primary order-first col-span-2 min-w-0 px-3 py-2 sm:order-none sm:col-span-1 icon-next" type="button" [disabled]="!canContinue()" (click)="saveAndContinue()">{{ saving() ? 'Enregistrement…' : isFinalStep() ? 'Confirmer l’inscription' : 'Enregistrer et continuer' }}</button>
   </footer>
 </div>

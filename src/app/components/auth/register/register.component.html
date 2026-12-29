@@ -7,7 +7,7 @@
           <h1 class="text-2xl font-semibold leading-tight text-ink">Consultez votre messagerie</h1>
           <p class="mt-3 text-sm leading-6 text-ink-3">Un message a été envoyé à <strong class="break-all">{{ address }}</strong>. Ouvrez le lien reçu, valable 24 heures, pour choisir votre mot de passe.</p>
           <p class="mt-3 text-sm leading-6 text-ink-3">Rien reçu ? Regardez dans les courriers indésirables ou vérifiez l’adresse.</p>
-          <button class="btn btn-secondary mt-5" type="button" (click)="sentTo.set(null)">Modifier l’adresse</button>
+          <button class="btn btn-secondary mt-5 icon-edit" type="button" (click)="sentTo.set(null)">Modifier l’adresse</button>
         </div>
       } @else {
         <h1 class="text-2xl font-semibold leading-tight text-ink">Créer un compte parent</h1>
@@ -20,7 +20,7 @@
           <label class="form-field"><span class="form-label">Adresse e-mail</span><input class="form-control" type="email" name="email" autocomplete="email" maxlength="100" required [(ngModel)]="email"></label>
           <label class="form-field"><span class="form-label">Numéro de téléphone</span><input class="form-control" type="tel" name="phone" autocomplete="tel" maxlength="40" required aria-describedby="phone-hint" [(ngModel)]="phone"><span class="form-hint" id="phone-hint">Exemple : +237 6 00 00 00 00</span></label>
           @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
-          <button class="btn btn-primary w-full" type="submit" [disabled]="saving()">{{ saving() ? 'Envoi…' : 'Recevoir le lien de confirmation' }}</button>
+          <button class="btn btn-primary w-full icon-send" type="submit" [disabled]="saving()">{{ saving() ? 'Envoi…' : 'Recevoir le lien de confirmation' }}</button>
         </form>
       }
       <a class="mt-5 inline-flex min-h-11 items-center text-sm font-semibold text-brand-500 no-underline hover:text-brand-700" routerLink="/login">J’ai déjà un compte</a>

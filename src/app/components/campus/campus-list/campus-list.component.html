@@ -4,7 +4,7 @@
       <h2 id="campuses-title" class="page-heading">Campus</h2>
       <p class="section-hint">Les sites de l’établissement. Le campus d’une salle se choisit dans Classes, avec le nom et la capacité de la salle.</p>
     </div>
-    @if (!error()) { <button *appPermission="'can_campus_create'; establishment: establishmentId()" class="btn btn-primary" type="button" aria-haspopup="dialog" (click)="openForm(null, $event)">Ajouter un campus</button> }
+    @if (!error()) { <button *appPermission="'can_campus_create'; establishment: establishmentId()" class="btn btn-primary icon-plus" type="button" aria-haspopup="dialog" (click)="openForm(null, $event)">Ajouter un campus</button> }
   </header>
   @if (!access.hasPermission('can_campus_read', establishmentId())) {
     <p class="state-empty">La consultation des campus n’est pas autorisée pour votre compte.</p>

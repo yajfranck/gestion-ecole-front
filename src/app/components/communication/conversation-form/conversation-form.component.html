@@ -11,11 +11,11 @@
   <div class="form-field form-field-wide">
     <label class="form-label is-required" for="recipient-search">Destinataire{{ kind() === 'INTERNAL' ? 's' : '' }}</label>
     @if (kind() === 'SCHOOL_GUARDIAN' && guardian(); as item) {
-      <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-subtle px-3 py-1.5 text-sm"><span class="min-w-0 break-words">{{ item.guardianName }} · {{ item.studentName }}</span><button class="btn btn-quiet" type="button" [disabled]="saving()" (click)="guardian.set(null)">Changer</button></div>
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-subtle px-3 py-1.5 text-sm"><span class="min-w-0 break-words">{{ item.guardianName }} · {{ item.studentName }}</span><button class="btn btn-quiet icon-edit" type="button" [disabled]="saving()" (click)="guardian.set(null)">Changer</button></div>
     } @else {
       @if (kind() === 'INTERNAL') {
         @for (item of employees(); track item.id) {
-          <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-subtle px-3 py-1.5 text-sm"><span class="min-w-0 break-words">{{ item.name }} · {{ item.position }}</span><button class="btn btn-quiet" type="button" [disabled]="saving()" [attr.aria-label]="'Retirer ' + item.name" (click)="removeEmployee(item.id)">Retirer</button></div>
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-subtle px-3 py-1.5 text-sm"><span class="min-w-0 break-words">{{ item.name }} · {{ item.position }}</span><button class="btn btn-quiet icon-trash" type="button" [disabled]="saving()" [attr.aria-label]="'Retirer ' + item.name" (click)="removeEmployee(item.id)" [title]="'Retirer ' + item.name">Retirer</button></div>
         }
       }
       <input id="recipient-search" class="form-control" type="search" name="search" autocomplete="off" maxlength="100" [placeholder]="kind() === 'INTERNAL' ? 'Nom du collègue' : 'Nom du tuteur ou de l’élève'" [ngModel]="search()" (ngModelChange)="onSearch($event)" (keydown.enter)="$event.preventDefault()" [disabled]="saving()">
@@ -40,7 +40,7 @@
   <label class="form-field form-field-wide"><span class="form-label is-required">Message</span><textarea class="form-control min-h-32" name="body" maxlength="4000" required [(ngModel)]="body" [disabled]="saving()"></textarea></label>
   @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
   <div class="form-actions">
-    <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
-    <button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Envoi…' : 'Envoyer' }}</button>
+    <button class="btn btn-secondary icon-x" type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
+    <button class="btn btn-primary icon-send" type="submit" [disabled]="saving()">{{ saving() ? 'Envoi…' : 'Envoyer' }}</button>
   </div>
 </form>

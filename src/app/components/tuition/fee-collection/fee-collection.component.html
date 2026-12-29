@@ -85,7 +85,7 @@
             <p class="mt-1 text-ink-2">{{ student()?.firstName }} {{ student()?.lastName }} n’a pas encore d’inscription pour cette année. Seule la préinscription peut s’encaisser avant l’inscription : « {{ currentForm.feeTypeName }} » ne peut pas être réglé maintenant.</p>
             <p class="mt-1 text-ink-3">L’inscription vérifie ses tuteurs, l’affecte à une classe et encaisse les frais requis.</p>
           </div>
-          @if (canEnroll()) { <button class="btn btn-primary mt-4" type="button" aria-haspopup="dialog" [disabled]="loading()" (click)="startEnrollment()">Inscrire cet élève</button> }
+          @if (canEnroll()) { <button class="btn btn-primary mt-4 icon-user-plus" type="button" aria-haspopup="dialog" [disabled]="loading()" (click)="startEnrollment()">Inscrire cet élève</button> }
           @else { <p class="form-hint mt-2">Votre compte ne permet pas d’inscrire un élève.</p> }
           @if (error()) { <p class="form-error mt-3" role="alert">{{ error() }}</p> }
         </div>
@@ -116,7 +116,7 @@
               </select>
             </label>
           } @else {
-            <p class="form-hint form-field-wide">Aucun frais de ce type n’est défini pour cet élève. Créez-le dans l’onglet « Frais ».</p>
+            <p class="form-hint form-field-wide">Aucun frais de ce type n’est défini pour cet élève. Créez-le dans Finances › Gérer › Frais.</p>
           }
 
           @if (isCustom()) {
@@ -230,7 +230,7 @@
             </label>
             @if (error()) { <p class="form-error form-field-wide" role="alert">{{ error() }}</p> }
             <div class="form-actions">
-              <button class="btn btn-primary" type="submit" [disabled]="saving() || loading() || refused() || (needsDerogation() && !canDerogate() && !canRequestDerogation()) || !paymentMethods().length || !!option()?.paymentEligibility?.blocked">{{ saving() ? 'Enregistrement…' : needsDerogation() && canRequestDerogation() ? 'Demander la dérogation' : 'Encaisser' }}</button>
+              <button class="btn btn-primary icon-pay" type="submit" [disabled]="saving() || loading() || refused() || (needsDerogation() && !canDerogate() && !canRequestDerogation()) || !paymentMethods().length || !!option()?.paymentEligibility?.blocked">{{ saving() ? 'Enregistrement…' : needsDerogation() && canRequestDerogation() ? 'Demander la dérogation' : 'Encaisser' }}</button>
             </div>
           }
         </form>

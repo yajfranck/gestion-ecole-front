@@ -16,7 +16,7 @@
     @if (canRead() && can('update')) {
       <button
         #daysButton
-        class="btn btn-secondary"
+        class="btn btn-secondary icon-calendar"
         type="button"
         (click)="openEditor('days', daysButton)"
         [disabled]="pending.saving()"
@@ -33,7 +33,7 @@
   } @else if (year(); as currentYear) {
     @if (copiedTarget(); as target) {
       <p>
-        <button class="btn btn-secondary" type="button" (click)="showCopied()" [disabled]="pending.saving()">
+        <button class="btn btn-secondary icon-copy" type="button" (click)="showCopied()" [disabled]="pending.saving()">
           Voir le planning copié dans « {{ target.name }} »
         </button>
       </p>
@@ -156,7 +156,7 @@
               @if (can('copy')) {
                 <button
                   #copyButton
-                  class="btn btn-secondary"
+                  class="btn btn-secondary icon-copy"
                   type="button"
                   (click)="openEditor('copy', copyButton)"
                   [disabled]="pending.saving() || loadingPlanning() || !entries().length"
@@ -167,7 +167,7 @@
               @if (can('create')) {
                 <button
                   #createButton
-                  class="btn btn-primary"
+                  class="btn btn-primary icon-plus"
                   type="button"
                   (click)="openEditor('entry', createButton)"
                   [disabled]="pending.saving() || loadingReferences() || !!referencesError()"
@@ -278,7 +278,7 @@
                       </button>
                     </div>
                     <button
-                      class="btn btn-secondary"
+                      class="btn btn-secondary icon-calendar"
                       type="button"
                       (click)="goToday()"
                       [title]="

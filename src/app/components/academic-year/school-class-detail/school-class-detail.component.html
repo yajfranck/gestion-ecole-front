@@ -24,7 +24,7 @@
             @for (item of classrooms(); track item.id) { <option [value]="item.id">{{ roomLabel(item) }}</option> }
           </select>
         </label>
-        @if (canEnroll()) { <a class="btn btn-secondary sm:ml-auto" [routerLink]="enrollmentLink()" [queryParams]="{ classId: schoolClassId() }">Inscrire un élève</a> }
+        @if (canEnroll()) { <a class="btn btn-secondary sm:ml-auto icon-user-plus" [routerLink]="enrollmentLink()" [queryParams]="{ classId: schoolClassId() }">Inscrire un élève</a> }
       </div>
       @if (roomsError()) { <div class="state-error" role="alert"><p>{{ roomsError() }}</p><button class="state-retry" type="button" (click)="loadRooms()">Actualiser les salles</button></div> }
       @if (studentError()) {
@@ -41,8 +41,8 @@
               </div>
               <div class="basis-32">@if (student.classroomName) { <span class="status-badge status-info">{{ student.classroomName }}</span> } @else { <span class="status-badge status-warning">Sans salle</span> }</div>
               <div class="flex flex-wrap gap-1">
-                @if (canAssign()) { <button class="btn btn-quiet" type="button" [attr.aria-label]="(student.classroomId ? 'Changer la salle de ' : 'Choisir la salle de ') + student.firstName + ' ' + student.lastName" (click)="assign(student.id)">{{ student.classroomId ? 'Changer de salle' : 'Choisir une salle' }}</button> }
-                @if (canReadStudent()) { <a class="btn btn-quiet" [routerLink]="['/establishments', establishmentId(), 'students']" [queryParams]="{ studentId: student.id }" [attr.aria-label]="'Voir la fiche de ' + student.firstName + ' ' + student.lastName">Voir la fiche</a> }
+                @if (canAssign()) { <button class="btn btn-quiet icon-door" type="button" [attr.aria-label]="(student.classroomId ? 'Changer la salle de ' : 'Choisir la salle de ') + student.firstName + ' ' + student.lastName" (click)="assign(student.id)">{{ student.classroomId ? 'Changer de salle' : 'Choisir une salle' }}</button> }
+                @if (canReadStudent()) { <a class="btn btn-quiet icon-eye" [routerLink]="['/establishments', establishmentId(), 'students']" [queryParams]="{ studentId: student.id }" [attr.aria-label]="'Voir la fiche de ' + student.firstName + ' ' + student.lastName">Voir la fiche</a> }
               </div>
             </li>
           } @empty { <li class="state-empty">{{ search().trim() || room() ? 'Aucun élève ne correspond à ces critères.' : 'Aucun élève inscrit dans cette classe pour cette année.' }}</li> }

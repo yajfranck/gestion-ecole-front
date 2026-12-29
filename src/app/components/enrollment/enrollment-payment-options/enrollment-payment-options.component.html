@@ -1,7 +1,7 @@
 <section class="space-y-4 rounded-lg border border-line p-4" aria-label="Règlement des frais">
   <div><h4 class="text-sm font-semibold text-ink-2">Règlement et échéancier</h4><p class="form-hint">Les échéances et le minimum à payer sont calculés avant la confirmation.</p></div>
   @if (loading()) { <p class="state-loading" aria-live="polite">Calcul de l’échéancier…</p> }
-  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p><button class="btn btn-secondary" type="button" (click)="retry()">Réessayer</button> }
+  @if (error()) { <p class="form-error" role="alert">{{ error() }}</p><button class="btn btn-secondary icon-refresh" type="button" (click)="retry()">Réessayer</button> }
   @if (error() && preview()) { <p class="form-hint">Les montants ci-dessous proviennent du dernier calcul réussi. Corrigez la saisie pour les recalculer avant de continuer.</p> }
   @for (option of options(); track option.fee.id) {
     <fieldset class="space-y-3 border-t border-line pt-3" [disabled]="loading() || !!option.locked"><legend class="px-1 text-sm font-semibold">{{ option.fee.name }}</legend>

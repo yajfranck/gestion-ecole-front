@@ -39,11 +39,11 @@
                 maxlength="100"
                 required /></label
             ><button
-              class="btn btn-danger sm:col-span-2 sm:justify-self-end"
+              class="btn btn-danger sm:col-span-2 sm:justify-self-end icon-trash"
               type="button"
               (click)="remove(index)"
               [attr.aria-label]="'Retirer le jour ' + (day.name || index + 1)"
-            >
+             [title]="'Retirer le jour ' + (day.name || index + 1)">
               Retirer ce jour
             </button>
           </div>
@@ -54,7 +54,7 @@
         }
       </div>
       <button
-        class="btn btn-secondary mt-4"
+        class="btn btn-secondary mt-4 icon-plus"
         type="button"
         (click)="add()"
         [disabled]="days.length >= 730"
@@ -73,13 +73,13 @@
   }
   <div class="form-actions">
     <button
-      class="btn btn-secondary"
+      class="btn btn-secondary icon-x"
       type="button"
       (click)="cancelled.emit()"
       [disabled]="saving()"
     >
       Annuler</button
-    ><button class="btn btn-primary" type="submit" [disabled]="saving() || !allowed() || !loaded()">
+    ><button class="btn btn-primary icon-save" type="submit" [disabled]="saving() || !allowed() || !loaded()">
       {{ saving() ? 'Enregistrement…' : 'Enregistrer le calendrier' }}
     </button>
   </div>

@@ -9,5 +9,5 @@
   } @else if (loaded() && !hasMore()) { <p class="state-empty">Aucun rappel de paiement enregistré.</p> }
   @if (loading()) { <p class="state-loading" role="status">Chargement des rappels…</p> }
   @else if (error()) { <div class="state-error" role="alert"><p>Impossible de charger les rappels. {{ error() }}</p><button class="state-retry" type="button" (click)="loadNext()">Réessayer</button></div> }
-  @else if (hasMore()) { <div class="flex justify-center pt-3"><button class="btn btn-quiet" type="button" (click)="loadNext()">Afficher plus</button></div> }
+  @else if (hasMore()) { <div class="flex justify-center pt-3"><button class="btn btn-quiet icon-plus" type="button" (click)="loadNext()">Afficher plus</button></div> }
 </section>

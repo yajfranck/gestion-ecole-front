@@ -6,14 +6,14 @@
       <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-3"><span class="status-badge" [class]="tone(current.status)">{{ statuses[current.status] }}</span>{{ current.offerName }} · {{ current.price | money:current.currency }} · {{ periods[current.billingPeriod] }}</p>
     </div>
     <div class="flex flex-wrap gap-2">
-      @if (canInvoice() && current.status !== 'CANCELLED') { <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="issueInvoice()">Facturer la période suivante</button> }
+      @if (canInvoice() && current.status !== 'CANCELLED') { <button class="btn btn-secondary icon-pay" type="button" [disabled]="busy()" (click)="issueInvoice()">Facturer la période suivante</button> }
       @if (canUpdate()) {
-        @if (!terminated()) { <button class="btn btn-secondary" type="button" aria-haspopup="dialog" [disabled]="busy()" (click)="editingQuotas.set(true)">Modifier les limites</button> }
-        @if (current.status === 'SUSPENDED') { <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="askTransition('reactivate')">Réactiver</button> }
-        @else if (!terminated()) { <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="askTransition('suspend')">Suspendre</button> }
-        @if (!terminated()) { <button class="btn btn-danger" type="button" [disabled]="busy()" (click)="askTransition('cancel')">Résilier</button> }
+        @if (!terminated()) { <button class="btn btn-secondary icon-edit" type="button" aria-haspopup="dialog" [disabled]="busy()" (click)="editingQuotas.set(true)">Modifier les limites</button> }
+        @if (current.status === 'SUSPENDED') { <button class="btn btn-secondary icon-refresh" type="button" [disabled]="busy()" (click)="askTransition('reactivate')">Réactiver</button> }
+        @else if (!terminated()) { <button class="btn btn-secondary icon-pause" type="button" [disabled]="busy()" (click)="askTransition('suspend')">Suspendre</button> }
+        @if (!terminated()) { <button class="btn btn-danger icon-ban" type="button" [disabled]="busy()" (click)="askTransition('cancel')">Résilier</button> }
       }
-      <button class="btn btn-quiet" type="button" (click)="closed.emit()">Fermer</button>
+      <button class="btn btn-quiet icon-x" type="button" (click)="closed.emit()">Fermer</button>
     </div>
   </header>
   <div class="section-body flex flex-col gap-5">

@@ -4,8 +4,8 @@
       <h2 id="enrollments-title" class="page-heading">Inscriptions</h2>
       <p class="section-hint">De l’identité de l’élève à l’encaissement : préparez, reprenez et finalisez les inscriptions de l’année scolaire.</p>
     </div>
-    <div class="flex flex-wrap gap-2">@if (access.allows(financePermission, establishmentId())) { <a class="btn btn-secondary" [routerLink]="['/establishments', establishmentId(), 'school-years', academicYearId(), 'finance']">Retour à l’encaissement</a> }
-    @if (canStart()) { <button class="btn btn-primary" type="button" [disabled]="isLoading()" aria-haspopup="dialog" (click)="startJourney($event)">Nouvelle inscription</button> }</div>
+    <div class="flex flex-wrap gap-2">@if (access.allows(financePermission, establishmentId())) { <a class="btn btn-secondary icon-back" [routerLink]="['/establishments', establishmentId(), 'school-years', academicYearId(), 'finance']">Retour à l’encaissement</a> }
+    @if (canStart()) { <button class="btn btn-primary icon-user-plus" type="button" [disabled]="isLoading()" aria-haspopup="dialog" (click)="startJourney($event)">Nouvelle inscription</button> }</div>
   </div>
 
   @if (isLoading()) {
@@ -85,7 +85,7 @@
                   @if (row.enrollment; as enrollment) {
                     @if (access.hasPermission('can_enrollment_update', establishmentId()) && changingId() === enrollment.id) {
                       <app-form-modal title="Changer de salle" [busy]="moving()" (closed)="changingId.set(null)" [showTrigger]="false" [open]="true" [error]="actionError()"><ng-template>
-                            <form class="form-grid" (ngSubmit)="changeRoom(enrollment)"><label class="sr-only" [for]="'move-room-' + enrollment.id">Salle de destination</label><select class="form-control" [id]="'move-room-' + enrollment.id" [name]="'moveRoom' + enrollment.id" required [(ngModel)]="targetRoomId" [disabled]="moving()"><option value="" disabled>Choisir une salle</option>@for (room of roomsByClass()[enrollment.schoolClassId] || []; track room.id) { <option [value]="room.id" [disabled]="roomFull(room, enrollment)">{{ roomLabel(room) }}</option> }</select><button class="btn btn-primary" [disabled]="moving()">Enregistrer</button><button type="button" class="btn btn-secondary" (click)="changingId.set(null)" [disabled]="moving()">Annuler</button></form>
+                            <form class="form-grid" (ngSubmit)="changeRoom(enrollment)"><label class="sr-only" [for]="'move-room-' + enrollment.id">Salle de destination</label><select class="form-control" [id]="'move-room-' + enrollment.id" [name]="'moveRoom' + enrollment.id" required [(ngModel)]="targetRoomId" [disabled]="moving()"><option value="" disabled>Choisir une salle</option>@for (room of roomsByClass()[enrollment.schoolClassId] || []; track room.id) { <option [value]="room.id" [disabled]="roomFull(room, enrollment)">{{ roomLabel(room) }}</option> }</select><button class="btn btn-primary icon-save" [disabled]="moving()">Enregistrer</button><button type="button" class="btn btn-secondary icon-x" (click)="changingId.set(null)" [disabled]="moving()">Annuler</button></form>
                           </ng-template></app-form-modal>
                     }
                   }

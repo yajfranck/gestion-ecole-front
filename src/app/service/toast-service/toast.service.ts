@@ -1,5 +1,7 @@
 import { effect, EffectRef, Injectable, OnDestroy, signal, Signal, untracked } from '@angular/core';
-import { ToastNotification, ToastOptions, ToastType } from '../../models/toast/toast.model';
+import { ToastNotification, ToastOptions, ToastRecord, ToastType } from '../../models/toast/toast.model';
+
+const HISTORY_SIZE = 50;
 
 interface ToastTimer {
   remaining: number;
@@ -21,6 +23,9 @@ export class ToastService implements OnDestroy {
   private readonly timers = new Map<number, ToastTimer>();
   private nextId = 0;
   readonly notifications = this.items.asReadonly();
+  private readonly records = signal<ToastRecord[]>([]);
+  /** Messages de la session, du plus récent au plus ancien ; en mémoire seulement. */
+  readonly history = this.records.asReadonly();
 
   success(message: string, options?: ToastOptions): number { return this.show(message, 'success', options); }
   error(message: string, options?: ToastOptions): number { return this.show(message, 'error', options); }
@@ -38,6 +43,7 @@ export class ToastService implements OnDestroy {
     if (!duplicate) {
       if (this.items().length >= 4) this.dismiss(this.items()[0].id);
       this.items.update(items => [...items, { id, type, title, message: text }]);
+      if (options.record !== false) this.records.update(records => [{ id, type, title, message: text, shownAt: new Date() }, ...records].slice(0, HISTORY_SIZE));
     }
     // Une erreur longue n'est affichée nulle part ailleurs : elle reste le temps d'être lue.
     const reading = type === 'error' ? text.length * 80 : 0;
@@ -69,6 +75,8 @@ export class ToastService implements OnDestroy {
     for (const id of this.timers.keys()) this.stopTimer(id);
     this.items.set([]);
   }
+
+  clearHistory(): void { this.records.set([]); }
 
   pause(id: number, reason = 'pointer'): void {
     const timer = this.timers.get(id);
