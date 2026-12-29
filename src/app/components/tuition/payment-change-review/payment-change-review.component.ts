@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -20,7 +20,7 @@ import { serverPages } from '../../../shared/pagination/server-pages';
 /** Demandes financières de la caisse : suivi, double validation et réglage par l'administrateur. */
 @Component({
   selector: 'app-payment-change-review',
-  imports: [DatePipe, FormsModule, FormModalComponent, PaginationComponent],
+  imports: [DatePipe, FormsModule, FormModalComponent, NgTemplateOutlet, PaginationComponent],
   templateUrl: './payment-change-review.component.html',
   styleUrl: './payment-change-review.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -40,6 +40,9 @@ export class PaymentChangeReviewComponent {
 
   protected readonly statusLabels = PAYMENT_CHANGE_STATUS_LABELS;
   protected readonly statusTones: Record<PaymentChangeStatus, string> = { PENDING: 'status-warning', APPLIED: 'status-success', REJECTED: 'status-danger' };
+  protected readonly statusFilters: readonly { value: PaymentChangeStatus | ''; label: string }[] = [
+    { value: '', label: 'Toutes' }, { value: 'PENDING', label: 'En attente' }, { value: 'APPLIED', label: 'Appliquées' }, { value: 'REJECTED', label: 'Refusées' }
+  ];
   protected readonly canReview = computed(() => this.access.hasPermission('can_payment_change_review', this.establishmentId()));
   protected readonly canConfigure = computed(() => this.access.hasPermission('can_payment_change_settings_update', this.establishmentId()));
   protected readonly canChooseDelegate = computed(() => this.canConfigure() && this.access.hasPermission('can_employee_read', this.establishmentId()));
@@ -59,6 +62,7 @@ export class PaymentChangeReviewComponent {
   protected readonly settings = signal<PaymentChangeSettings | null>(null);
   protected readonly settingsError = signal<string | null>(null);
   protected readonly savingSettings = signal(false);
+  protected readonly settingsOpen = signal(false);
   protected readonly approvalRequired = signal(true);
   protected readonly delegateId = signal('');
   private readonly employees = signal<readonly Employee[]>([]);
@@ -87,11 +91,11 @@ export class PaymentChangeReviewComponent {
     if (!this.access.hasPermission('can_payment_change_read', this.establishmentId())) return;
     this.requests.push(this.api.settings(this.establishmentId()).subscribe({
       next: settings => this.show(settings),
-      error: (error: unknown) => this.settingsError.set(apiError(error))
+      error: (error: unknown) => this.failSettings(error)
     }));
     if (this.canChooseDelegate()) this.requests.push(this.employeeApi.getEmployees(this.establishmentId()).subscribe({
       next: employees => this.employees.set(employees),
-      error: (error: unknown) => this.settingsError.set(apiError(error))
+      error: (error: unknown) => this.failSettings(error)
     }));
   }
 
@@ -102,7 +106,7 @@ export class PaymentChangeReviewComponent {
       this.savingSettings.set(true); this.settingsError.set(null);
       this.requests.push(this.api.saveSettings(this.establishmentId(), request).subscribe({
         next: settings => { this.savingSettings.set(false); this.show(settings); this.toast.success('Réglage de la double validation enregistré.'); },
-        error: (error: unknown) => { this.savingSettings.set(false); this.settingsError.set(apiError(error)); }
+        error: (error: unknown) => { this.savingSettings.set(false); this.failSettings(error); }
       }));
     };
     if (request.approvalRequired || !this.settings()?.approvalRequired) save();
@@ -138,6 +142,12 @@ export class PaymentChangeReviewComponent {
       error: (error: unknown) => { this.processingId.set(null); failed(error); this.changes.reload(); }
     });
   }
+
+  /** Le contexte d'un `ng-template` n'est pas typé. */
+  protected asChange(change: unknown): PaymentChange { return change as PaymentChange; }
+
+  /** Une erreur ne doit pas rester cachée dans le panneau replié. */
+  private failSettings(error: unknown): void { this.settingsError.set(apiError(error)); this.settingsOpen.set(true); }
 
   private show(settings: PaymentChangeSettings): void {
     this.settings.set(settings);

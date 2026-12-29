@@ -100,4 +100,30 @@ describe('PaymentChangeReviewComponent', () => {
     expect(root.textContent).toContain('s’appliquent aussitôt');
     expect(root.textContent).toContain('Aucune demande.');
   });
+
+  it('filtre les demandes par état', () => {
+    const { fixture, api, button } = create(REVIEWER);
+    button('Refusées')!.click();
+    fixture.detectChanges();
+    expect(button('Refusées')!.getAttribute('aria-pressed')).toBe('true');
+    expect(api.search.calls.mostRecent().args[1]).toBe('REJECTED');
+  });
+
+  it('résume une demande traitée et replie son détail', () => {
+    const { root, button } = create(REVIEWER, [paymentChange({ status: 'REJECTED', reviewedBy: 'Paul Chef', reviewedAt: '2026-12-29T10:00:00Z', reviewComment: 'Non prévu' })]);
+    expect(root.textContent).toContain('Paul Chef');
+    expect(root.textContent).toContain('Non prévu');
+    expect(root.querySelector('li details')!.hasAttribute('open')).toBeFalse();
+    expect(button('Valider')).toBeUndefined();
+  });
+
+  it('ouvre le réglage si son chargement échoue', () => {
+    const { fixture, component, root, api } = create(ADMIN);
+    const panel = root.querySelector<HTMLDetailsElement>('details.form-panel')!;
+    expect(panel.open).toBeFalse();
+    api.settings.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component['loadSettings']();
+    fixture.detectChanges();
+    expect(panel.open).toBeTrue();
+  });
 });

@@ -1,14 +1,79 @@
-@if (canConfigure()) {
-  <section class="section" aria-labelledby="double-validation-title">
-    <div class="section-header">
-      <div>
-        <h3 id="double-validation-title" class="section-title">Double validation</h3>
-        <p class="section-hint">Les dérogations, remises, reports, annulations, remboursements et modifications de modèles demandés par la caisse attendent l’accord d’une autre personne.</p>
-      </div>
+<section class="section" aria-labelledby="payment-changes-title" [attr.aria-busy]="changes.loading()">
+  <div class="section-header border-b-0">
+    <div>
+      <h3 id="payment-changes-title" class="section-title">{{ canReview() ? 'Suivi des demandes' : 'Mes demandes' }}</h3>
+      <p class="section-hint">@if (settings()?.approvalRequired === false) { La double validation est désactivée : les nouvelles demandes s’appliquent aussitôt. } @else { Une demande ne modifie rien tant qu’elle est en attente. }</p>
     </div>
+    <button class="btn btn-secondary" type="button" [disabled]="changes.loading()" (click)="changes.reload()">Actualiser</button>
+  </div>
+  <div class="tab-bar px-3 sm:px-4" role="group" aria-label="Filtrer par état">
+    @for (option of statusFilters; track option.value) {
+      <button class="tab" type="button" [attr.aria-pressed]="status() === option.value" (click)="status.set(option.value)">{{ option.label }}</button>
+    }
+  </div>
+
+  @if (loadError()) {
+    <div class="state-error" role="alert"><p>{{ loadError() }}</p><button class="state-retry" type="button" (click)="changes.reload()">Réessayer</button></div>
+  } @else if (changes.page(); as page) {
+    <ul class="divide-y divide-line">
+      @for (change of page.content; track change.id) {
+        <li class="space-y-4 px-5 py-5 text-sm sm:px-6">
+          <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+            <div class="min-w-0">
+              <h4 class="text-base font-semibold text-ink [overflow-wrap:anywhere]">{{ change.title }}</h4>
+              <p class="mt-0.5 text-ink-4 [overflow-wrap:anywhere]">Demandée par <span class="font-medium text-ink-3" translate="no">{{ change.requestedBy }}</span> · <time [attr.datetime]="change.requestedAt">{{ change.requestedAt | date: 'dd/MM/yyyy HH:mm' }}</time></p>
+            </div>
+            <span class="status-badge" [class]="statusTones[change.status]">{{ statusLabels[change.status] }}</span>
+          </div>
+
+          @if (change.status === 'PENDING') {
+            <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: change }" />
+            @if (reviewable(change)) {
+              <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button class="btn btn-secondary" type="button" aria-haspopup="dialog" [disabled]="!!processingId()" [attr.aria-label]="'Refuser : ' + change.title" (click)="openRejection(change)">Refuser</button>
+                <button class="btn btn-primary" type="button" [disabled]="!!processingId()" [attr.aria-label]="'Valider : ' + change.title" (click)="approve(change)">{{ processingId() === change.id ? 'Traitement…' : 'Valider' }}</button>
+              </div>
+            } @else if (canReview()) { <p class="form-hint">Vous êtes l’auteur de cette demande : une autre personne doit la valider.</p> }
+          } @else {
+            <div class="text-ink-3 [overflow-wrap:anywhere]">
+              <p>
+                @if (change.reviewedBy) {
+                  {{ change.status === 'APPLIED' ? 'Validée par' : 'Refusée par' }} <span class="font-medium text-ink-2" translate="no">{{ change.reviewedBy }}</span>
+                } @else { Appliquée sans double validation } · <time [attr.datetime]="change.reviewedAt">{{ change.reviewedAt | date: 'dd/MM/yyyy HH:mm' }}</time>
+              </p>
+              @if (change.reviewComment) { <p class="mt-1 text-ink-2" translate="no">{{ change.reviewComment }}</p> }
+            </div>
+            <details class="-mt-2 -mb-3 open:mb-0">
+              <summary class="inline-flex min-h-11 cursor-pointer items-center font-semibold text-brand-500 hover:text-brand-700" [attr.aria-label]="'Détail : ' + change.title">Détail de la demande</summary>
+              <ng-container [ngTemplateOutlet]="content" [ngTemplateOutletContext]="{ $implicit: change }" />
+            </details>
+          }
+        </li>
+      } @empty { <li class="state-empty">{{ status() ? 'Aucune demande dans cet état.' : 'Aucune demande.' }}</li> }
+    </ul>
+    @if (page.content.length) { <app-pagination [page]="page" noun="demandes" [disabled]="changes.loading()" (pageChange)="changes.go($event)" /> }
+  } @else { <p class="state-loading" role="status">Chargement des demandes…</p> }
+</section>
+
+<ng-template #content let-change>
+  <dl class="grid gap-x-6 gap-y-4 rounded-lg border border-line-soft bg-subtle p-4 sm:grid-cols-2 lg:grid-cols-3">
+    @for (detail of asChange(change).details; track $index) {
+      <div class="min-w-0"><dt class="meta-label">{{ detail.label }}</dt><dd class="mt-0.5 text-ink [overflow-wrap:anywhere]">@if (detail.before !== null) { <span class="text-ink-4 line-through"><span class="sr-only">Avant : </span>{{ detail.before }}</span> <span class="mx-1.5 text-ink-4" aria-hidden="true">→</span> <span class="sr-only">Après : </span> }<span class="font-semibold tabular-nums">{{ detail.after }}</span></dd></div>
+    }
+    <div class="min-w-0 border-t border-line-soft pt-3 sm:col-span-full"><dt class="meta-label">Motif</dt><dd class="mt-0.5 text-ink-2 [overflow-wrap:anywhere]" translate="no">{{ asChange(change).reason }}</dd></div>
+  </dl>
+</ng-template>
+
+@if (canConfigure()) {
+  <details class="form-panel" [open]="settingsOpen()" (toggle)="settingsOpen.set($any($event.target).open)">
+    <summary>
+      Réglage de la double validation
+      @if (settings(); as current) { <span class="status-badge" [class]="current.approvalRequired ? 'status-success' : 'status-neutral'">{{ current.approvalRequired ? 'Activée' : 'Désactivée' }}</span> }
+    </summary>
     @if (settingsError()) { <div class="state-error" role="alert"><p>{{ settingsError() }}</p><button class="state-retry" type="button" (click)="loadSettings()">Réessayer</button></div> }
     @if (settings()) {
       <form class="form-grid" (ngSubmit)="saveSettings()" [attr.aria-busy]="savingSettings()">
+        <p class="section-hint form-field-wide">Les dérogations, remises, reports, annulations, remboursements et modifications de modèles demandés par la caisse attendent l’accord d’une autre personne.</p>
         <label class="form-field-wide flex items-start gap-2 text-sm text-ink-2">
           <input class="mt-1" type="checkbox" name="approvalRequired" [ngModel]="approvalRequired()" (ngModelChange)="approvalRequired.set($event)" [disabled]="savingSettings()">
           <span><span class="font-semibold">Exiger une double validation</span><span class="block text-ink-4">Sans elle, la caisse applique seule ces opérations ; elles restent tracées ici.</span></span>
@@ -26,57 +91,8 @@
         <div class="form-actions"><button class="btn btn-primary" type="submit" [disabled]="savingSettings()">{{ savingSettings() ? 'Enregistrement…' : 'Enregistrer le réglage' }}</button></div>
       </form>
     } @else if (!settingsError()) { <p class="state-loading" aria-live="polite">Chargement du réglage…</p> }
-  </section>
+  </details>
 }
-
-<section class="section" aria-labelledby="payment-changes-title" [attr.aria-busy]="changes.loading()">
-  <div class="section-header">
-    <div>
-      <h3 id="payment-changes-title" class="section-title">{{ canReview() ? 'Demandes de la caisse' : 'Mes demandes' }}</h3>
-      <p class="section-hint">@if (settings()?.approvalRequired === false) { La double validation est désactivée : les nouvelles demandes s’appliquent aussitôt. } @else { Une demande ne modifie rien tant qu’elle est en attente. }</p>
-    </div>
-    <button class="state-retry" type="button" [disabled]="changes.loading()" (click)="changes.reload()">Actualiser</button>
-  </div>
-  <div class="filter-bar">
-    <label class="form-field"><span class="form-label">État</span>
-      <select class="form-control" name="changeStatus" [ngModel]="status()" (ngModelChange)="status.set($event)">
-        <option value="">Toutes les demandes</option><option value="PENDING">En attente</option><option value="APPLIED">Appliquées</option><option value="REJECTED">Refusées</option>
-      </select>
-    </label>
-  </div>
-  @if (loadError()) {
-    <div class="state-error" role="alert"><p>{{ loadError() }}</p><button class="state-retry" type="button" (click)="changes.reload()">Réessayer</button></div>
-  } @else if (changes.page(); as page) {
-    <ul class="divide-y divide-line-soft">
-      @for (change of page.content; track change.id) {
-        <li class="space-y-3 px-5 py-5 text-sm sm:px-6">
-          <div class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h4 class="font-semibold text-ink">{{ change.title }}</h4>
-              <p class="text-xs text-ink-4 [overflow-wrap:anywhere]">{{ change.requestedBy }} · {{ change.requestedAt | date: 'dd/MM/yyyy HH:mm' }}</p>
-            </div>
-            <span class="status-badge" [class]="statusTones[change.status]">{{ statusLabels[change.status] }}</span>
-          </div>
-          <dl class="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-            @for (detail of change.details; track $index) {
-              <div><dt class="meta-label">{{ detail.label }}</dt><dd class="text-ink-2 [overflow-wrap:anywhere]">@if (detail.before !== null) { <span class="text-ink-4 line-through"><span class="sr-only">Avant : </span>{{ detail.before }}</span> <span aria-hidden="true">→</span> <span class="sr-only">Après : </span> }<span class="font-medium">{{ detail.after }}</span></dd></div>
-            }
-          </dl>
-          <p class="text-ink-2 [overflow-wrap:anywhere]"><span class="meta-label">Motif : </span>{{ change.reason }}</p>
-          @if (change.status !== 'PENDING') {
-            <p class="text-xs text-ink-4 [overflow-wrap:anywhere]">{{ change.reviewedBy ? (change.status === 'APPLIED' ? 'Validée par ' : 'Refusée par ') + change.reviewedBy : 'Appliquée sans double validation' }} · {{ change.reviewedAt | date: 'dd/MM/yyyy HH:mm' }}@if (change.reviewComment) { · {{ change.reviewComment }} }</p>
-          } @else if (reviewable(change)) {
-            <div class="flex flex-wrap gap-3">
-              <button class="btn btn-primary" type="button" [disabled]="!!processingId()" [attr.aria-label]="'Valider : ' + change.title" (click)="approve(change)">{{ processingId() === change.id ? 'Traitement…' : 'Valider' }}</button>
-              <button class="btn btn-secondary" type="button" aria-haspopup="dialog" [disabled]="!!processingId()" [attr.aria-label]="'Refuser : ' + change.title" (click)="openRejection(change)">Refuser</button>
-            </div>
-          } @else if (canReview()) { <p class="form-hint">Vous êtes l’auteur de cette demande : une autre personne doit la valider.</p> }
-        </li>
-      } @empty { <li class="state-empty">{{ status() ? 'Aucune demande dans cet état.' : 'Aucune demande.' }}</li> }
-    </ul>
-    @if (page.content.length) { <app-pagination [page]="page" noun="demandes" [disabled]="changes.loading()" (pageChange)="changes.go($event)" /> }
-  } @else { <p class="state-loading" role="status">Chargement des demandes…</p> }
-</section>
 
 @if (rejected(); as change) {
   <app-form-modal title="Refuser la demande" [open]="true" [showTrigger]="false" [busy]="!!processingId()" [error]="rejectError()" (closed)="rejected.set(null)"><ng-template>

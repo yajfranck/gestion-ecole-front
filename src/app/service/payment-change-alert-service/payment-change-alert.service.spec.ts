@@ -45,4 +45,20 @@ describe('PaymentChangeAlertService', () => {
     expect(api.pendingCount).not.toHaveBeenCalled();
     expect(alert.count()).toBe(0);
   });
+
+  it('relit le nombre chaque minute jusqu’à la destruction de l’application', () => {
+    jasmine.clock().install();
+    try {
+      const { api } = create(['school']);
+      api.pendingCount.calls.reset();
+      jasmine.clock().tick(60_000);
+      const calls = api.pendingCount.calls.count();
+      expect(calls).toBe(document.hidden ? 0 : 1);
+      TestBed.resetTestingModule();
+      jasmine.clock().tick(180_000);
+      expect(api.pendingCount.calls.count()).toBe(calls);
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
 });

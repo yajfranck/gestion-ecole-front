@@ -8,11 +8,10 @@ import { AuthService } from '../../core/auth.service';
 import { WorkspaceContextService } from '../workspace-context.service';
 import { PendingChangesService } from '../pending-changes.service';
 import { EstablishmentNavComponent } from '../../components/establishment/establishment-nav/establishment-nav.component';
-import { CommunicationIndicatorComponent, schoolInbox } from '../../components/communication/communication-indicator/communication-indicator.component';
-import { PaymentChangeIndicatorComponent } from '../../components/tuition/payment-change-indicator/payment-change-indicator.component';
+import { CommunicationIndicatorComponent } from '../../components/communication/communication-indicator/communication-indicator.component';
+import { PaymentChangeAlertService } from '../../service/payment-change-alert-service/payment-change-alert.service';
 import { SubscriptionBannerComponent } from '../../components/subscription/subscription-banner/subscription-banner.component';
 import { LicenseAccessService } from '../../core/license-access.service';
-import { CommunicationSummaryService } from '../../service/communication-summary-service/communication-summary.service';
 import { ToastService } from '../../service/toast-service/toast.service';
 import { OfflineStore } from '../../core/offline-store';
 import { ConfirmationDialogService } from '../confirmation-dialog/confirmation-dialog.service';
@@ -22,7 +21,7 @@ import { AppLogoComponent } from '../app-logo/app-logo.component';
 
 @Component({
   selector: 'app-authenticated-layout',
-  imports: [AppLogoComponent, LanguageSwitchComponent, OfflineStatusComponent, PermissionDirective, RouterLink, RouterLinkActive, RouterOutlet, EstablishmentNavComponent, CommunicationIndicatorComponent, PaymentChangeIndicatorComponent, SubscriptionBannerComponent],
+  imports: [AppLogoComponent, LanguageSwitchComponent, OfflineStatusComponent, PermissionDirective, RouterLink, RouterLinkActive, RouterOutlet, EstablishmentNavComponent, CommunicationIndicatorComponent, SubscriptionBannerComponent],
   templateUrl: './authenticated-layout.component.html',
   styleUrl: './authenticated-layout.component.css'
 })
@@ -42,13 +41,12 @@ export class AuthenticatedLayoutComponent {
   private readonly menuCloseButton = viewChild<ElementRef<HTMLButtonElement>>('menuCloseButton');
   private readonly menuToggleButton = viewChild<ElementRef<HTMLButtonElement>>('menuToggleButton');
 
-  private readonly communication = inject(CommunicationSummaryService);
+  /** Instancié ici pour que l'alerte des demandes de la caisse fonctionne sur toutes les pages. */
+  private readonly paymentChangeAlerts = inject(PaymentChangeAlertService);
   private readonly toast = inject(ToastService);
   private readonly offline = inject(OfflineStore);
   private readonly confirmation = inject(ConfirmationDialogService);
-  /** L'icône Messages de l'en-tête suffit, sauf si elle ouvre la boîte d'une école ou n'est pas affichée. */
-  protected readonly parentMessages = computed(() => this.access.has('can_guardian_read_children')
-    && (!this.communication.allowed() || !!schoolInbox(this.access, this.workspace()?.establishmentId)));
+  protected readonly parentMessages = computed(() => this.access.has('can_guardian_read_children'));
 
   constructor() {
     // Refus posés par les intercepteurs : une notification, puis le signal est prêt pour le refus suivant.

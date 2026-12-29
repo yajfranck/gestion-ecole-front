@@ -227,12 +227,12 @@ describe('AuthenticatedLayoutComponent', () => {
       expect(all.filter((href) => href === '/parent/messages')).toHaveSize(1);
     });
 
-    it('garde les messages du parent quand l’icône ouvre la boîte de l’école', async () => {
+    it('garde les messages du parent quand il est aussi membre du personnel', async () => {
       const staff = await mount(['can_guardian_read_children', 'can_communication_read_self', 'can_conversation_read'], { schools: { 'school-1': ['can_conversation_read'] } });
       expect(staff.sidebar).toContain('/parent/messages');
     });
 
-    it('garde les messages du parent sans icône d’en-tête', async () => {
+    it('garde les messages du parent sans cloche', async () => {
       expect((await mount(['can_guardian_read_children'])).sidebar).toContain('/parent/messages');
     });
 
