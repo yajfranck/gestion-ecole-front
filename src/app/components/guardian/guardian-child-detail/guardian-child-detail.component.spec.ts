@@ -9,6 +9,7 @@ import { GuardianChildDetailComponent } from './guardian-child-detail.component'
 import { providePermissionFixture } from '../../../testing/permission-fixture';
 import { pageOf } from '../../../testing/page-fixture';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
+import { PaymentScheduleService } from '../../../service/payment-schedule-service/payment-schedule.service';
 import { GuardianService } from '../../../service/guardian-service/guardian.service';
 import { GuardianPortalService } from '../../../service/guardian-service/guardian-portal.service';
 import { FileDownloadService } from '../../../service/file-download-service/file-download.service';
@@ -23,11 +24,13 @@ describe('GuardianChildDetailComponent', () => {
     { id: yearId, establishmentId: 'school', name: '2026-2027', startsOn: '2026-09-01', endsOn: '2027-06-30', enabled: true },
     { id: previousYearId, establishmentId: 'school', name: '2025-2026', startsOn: '2025-09-01', endsOn: '2026-06-30', enabled: true }
   ];
+  let navigate: jasmine.Spy;
   const params = new BehaviorSubject(convertToParamMap({ studentId: 'child' }));
   const query = new BehaviorSubject(convertToParamMap({ academicYearId: yearId }));
   const children = { getMyChildren: jasmine.createSpy('getMyChildren') };
   const calendar = jasmine.createSpyObj('AcademicYearService', ['getAcademicYears']);
-  const portal = jasmine.createSpyObj('GuardianPortalService', ['summary', 'fees', 'payments', 'allPayments', 'attendance', 'timetable', 'receipt', 'certificate', 'certificateAvailability']);
+  const guardianNotifications = jasmine.createSpy('guardianNotifications').and.returnValue(of([{ id: 'n', studentId: 'child', kind: 'OVERDUE', message: 'Scolarité · Tranche 1', createdAt: '2026-12-01' }]));
+  const portal = jasmine.createSpyObj('GuardianPortalService', ['summary', 'fees', 'payments', 'allPayments', 'attendance', 'timetable', 'exams', 'receipt', 'certificate', 'certificateAvailability']);
   const summary = { studentId: 'child', establishmentId: 'school', academicYearId: yearId, firstName: 'Ada', lastName: 'Exemple', establishmentName: 'École', academicYearName: '2026-2027', schoolClassName: '6e', startsOn: '2026-09-01', endsOn: '2027-06-30', balances: [{ currency: 'XAF', amountBilled: 100, amountPaid: 30, balance: 70 }] } as GuardianChildSummary;
   beforeEach(() => {
     params.next(convertToParamMap({ studentId: 'child' }));
@@ -47,8 +50,9 @@ describe('GuardianChildDetailComponent', () => {
     portal.payments.and.returnValue(of(pageOf([])));
     TestBed.configureTestingModule({ imports: [GuardianChildDetailComponent], providers: [provideZonelessChangeDetection(), provideRouter([]), providePermissionFixture(['can_guardian_read_children']),
       { provide: ActivatedRoute, useValue: { paramMap: params, queryParamMap: query } },
-      { provide: GuardianService, useValue: children }, { provide: AbsenceJustificationService, useValue: { mine: () => of([]) } }, { provide: GuardianPortalService, useValue: portal }, { provide: OnlinePaymentService, useValue: { mine: () => of([]) } },
+      { provide: GuardianService, useValue: children }, { provide: AbsenceJustificationService, useValue: { mine: () => of([]) } }, { provide: GuardianPortalService, useValue: portal }, { provide: PaymentScheduleService, useValue: { guardianNotifications } }, { provide: OnlinePaymentService, useValue: { mine: () => of([]) } },
       { provide: AcademicYearService, useValue: calendar }] });
+    navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
   });
 
   async function create() {
@@ -62,6 +66,8 @@ describe('GuardianChildDetailComponent', () => {
     const fixture = await create();
     expect(fixture.nativeElement.textContent).toContain('Ada Exemple');
     expect(fixture.nativeElement.textContent).toContain('6e');
+    expect(fixture.nativeElement.textContent).toContain('Scolarité · Tranche 1');
+    expect(guardianNotifications.calls.mostRecent().args[2]).toBe('child');
     expect(fixture.componentInstance['summary']()?.balances[0].balance).toBe(70);
     expect(portal.fees).not.toHaveBeenCalled();
     expect(portal.attendance).not.toHaveBeenCalled();
@@ -73,11 +79,21 @@ describe('GuardianChildDetailComponent', () => {
     expect(portal.fees).toHaveBeenCalledTimes(1);
   });
 
+  it('charge les examens officiels à l’ouverture de l’onglet', async () => {
+    portal.exams.and.returnValue(of([]));
+    const fixture = await create();
+    expect(portal.exams).not.toHaveBeenCalled();
+    const tabs = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('[role=tab]')];
+    tabs.find(tab => tab.textContent === 'Examens')!.click();
+    await fixture.whenStable();
+    expect(portal.exams).toHaveBeenCalledOnceWith('school', 'child', yearId);
+  });
+
   it('masque les rubriques des modules coupés pour l’école de l’enfant', async () => {
     spyOn(TestBed.inject(WorkspaceAccessService), 'moduleEnabled').and.callFake((id, module) => id !== 'school' || module === 'ATTENDANCE');
     const root = (await create()).nativeElement as HTMLElement;
-    expect(root.textContent).toContain('Présences et absences');
-    for (const hidden of ['Frais et paiements', 'Total facturé', 'Cours et devoirs', 'Séances à distance', 'Emploi du temps']) expect(root.textContent).not.toContain(hidden);
+    expect(root.textContent).toContain('Présences');
+    for (const hidden of ['Frais et paiements', 'Total facturé', 'Cours et devoirs', 'Séances à distance', 'Emploi du temps', 'Échéances et rappels', 'Examens']) expect(root.textContent).not.toContain(hidden);
   });
 
   it('télécharge le reçu, et le certificat seulement s’il peut être délivré', async () => {
@@ -104,7 +120,7 @@ describe('GuardianChildDetailComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('n’est pas accessible');
   });
 
-  it('ne tente pas une année arbitraire si aucune année n’est fournie', async () => {
+  it('ouvre l’année en cours si aucune année n’est fournie', async () => {
     query.next(convertToParamMap({}));
     const fixture = await create();
     expect(portal.summary).not.toHaveBeenCalled();
@@ -113,9 +129,7 @@ describe('GuardianChildDetailComponent', () => {
     expect(Array.from(select.options).map((option) => option.textContent?.trim())).toEqual([
       'Choisir une année scolaire', '2026-2027', '2025-2026'
     ]);
-    expect(select.value).toBe('');
-    expect(fixture.nativeElement.textContent).toContain('Sélectionnez une année scolaire');
-    expect(fixture.nativeElement.textContent).not.toContain('identifiant');
+    expect(navigate).toHaveBeenCalledOnceWith([], jasmine.objectContaining({ queryParams: { academicYearId: yearId }, replaceUrl: true }));
   });
 
   it('présélectionne l’année de l’URL lorsqu’elle appartient à la liste de l’établissement', async () => {
@@ -124,20 +138,12 @@ describe('GuardianChildDetailComponent', () => {
     expect(portal.summary).toHaveBeenCalledOnceWith('school', 'child', yearId);
   });
 
-  it('consulte l’année choisie dans la liste déroulante', async () => {
-    query.next(convertToParamMap({}));
+  it('consulte aussitôt l’année choisie dans la liste déroulante', async () => {
     const fixture = await create();
-    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     const select = fixture.nativeElement.querySelector('select[name="year"]') as HTMLSelectElement;
     select.value = previousYearId;
     select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-
-    expect(navigate).toHaveBeenCalledOnceWith([], {
-      relativeTo: TestBed.inject(ActivatedRoute), queryParams: { academicYearId: previousYearId }
-    });
+    expect(navigate).toHaveBeenCalledOnceWith([], jasmine.objectContaining({ queryParams: { academicYearId: previousYearId }, replaceUrl: false }));
   });
 
   it('désactive la sélection pendant le chargement des années', async () => {
@@ -145,7 +151,6 @@ describe('GuardianChildDetailComponent', () => {
     calendar.getAcademicYears.and.returnValue(response);
     const fixture = await create();
     expect(fixture.nativeElement.querySelector('select').disabled).toBeTrue();
-    expect(fixture.nativeElement.querySelector('form button').disabled).toBeTrue();
     expect(portal.summary).not.toHaveBeenCalled();
     response.next(years);
     fixture.detectChanges();
@@ -160,7 +165,6 @@ describe('GuardianChildDetailComponent', () => {
     const fixture = await create();
     expect(fixture.nativeElement.textContent).toContain('Aucune année scolaire disponible');
     expect(fixture.nativeElement.querySelector('select').disabled).toBeTrue();
-    expect(fixture.nativeElement.querySelector('form button').disabled).toBeTrue();
     expect(portal.summary).not.toHaveBeenCalled();
   });
 

@@ -1,7 +1,7 @@
 <section class="section" aria-labelledby="exams-title" [attr.aria-busy]="loading() || busy()">
   <div class="section-header"><div>
       <h2 id="exams-title" class="page-heading">Examens officiels</h2>
-      <p class="section-hint">Suivi interne des dossiers. L’inscription officielle se fait toujours auprès de l’administration des examens.</p>
+      <p class="section-hint">Suivi des dossiers, visible par les parents de chaque candidat, résultat compris. L’inscription officielle se fait toujours auprès de l’administration des examens.</p>
     </div>
     @if (canWrite()) { <button class="btn btn-primary icon-plus" type="button" aria-haspopup="dialog" (click)="editSession()">Nouvelle session</button> }
   </div>
@@ -31,7 +31,7 @@
     @else {
       <div class="table-wrap"><table class="w-full min-w-[56rem] text-left text-sm">
         <caption class="sr-only">Candidats de la session</caption>
-        <thead class="table-head"><tr><th scope="col" class="px-5 py-3">Élève</th><th scope="col" class="px-5 py-3">N° candidat</th><th scope="col" class="px-5 py-3">Dossier</th><th scope="col" class="px-5 py-3">Frais d’examen</th><th scope="col" class="px-5 py-3">Résultat</th>@if (canWrite()) { <th scope="col" class="px-5 py-3 text-right">Actions</th> }</tr></thead>
+        <thead class="table-head"><tr><th scope="col" class="px-5 py-3">Élève</th><th scope="col" class="px-5 py-3">N° candidat</th><th scope="col" class="px-5 py-3">Dossier</th><th scope="col" class="px-5 py-3">Frais d’examen@if (session.feeTypeName) { <span class="block text-xs font-normal text-ink-4" translate="no">{{ session.feeTypeName }}</span> }</th><th scope="col" class="px-5 py-3">Résultat</th>@if (canWrite()) { <th scope="col" class="px-5 py-3 text-right">Actions</th> }</tr></thead>
         <tbody class="divide-y divide-line-soft">@for (item of rows(); track item.id) {
           <tr><th scope="row" class="px-5 py-3 font-medium text-ink">{{ item.student.lastName }} {{ item.student.firstName }}<span class="block text-xs font-normal text-ink-4">{{ item.student.classroomName ?? item.student.className }} · {{ item.student.nationalStudentNumber ?? 'matricule national absent' }}{{ item.student.activeEnrollment ? '' : ' · inscription annulée' }}</span></th>
             <td class="px-5 py-3 font-mono">{{ item.candidateNumber ?? '—' }}</td>
@@ -50,6 +50,11 @@
       <label class="form-field"><span class="form-label is-required">Nom de la session</span><input class="form-control" name="examName" maxlength="120" required placeholder="BEPC 2027" [(ngModel)]="form.name" [disabled]="busy()"></label>
       <label class="form-field"><span class="form-label">Fin des inscriptions</span><input class="form-control" type="date" name="examDeadline" [(ngModel)]="form.registrationDeadline" [disabled]="busy()"></label>
       <label class="form-field"><span class="form-label">Début des épreuves</span><input class="form-control" type="date" name="examStart" [(ngModel)]="form.startsOn" [disabled]="busy()"></label>
+      @if (canChooseFee()) {
+        <label class="form-field form-field-wide"><span class="form-label">Type de frais à suivre</span><select class="form-control" name="examFeeType" [(ngModel)]="form.feeTypeId" [disabled]="busy()"><option [ngValue]="null">Frais d’examen</option>@for (item of feeOptions(); track item.id) { <option [ngValue]="item.id">{{ item.name }}</option> }</select>
+          @if (feeTypeError()) { <span class="form-hint text-danger" role="alert">Impossible de charger les types de frais. Le choix actuel est conservé.</span> }
+          @else { <span class="form-hint">Le montant payé et le reste affichés pour chaque candidat, et à ses parents, viennent de ce type de frais.</span> }</label>
+      }
       <fieldset class="form-field-wide min-w-0 border-0 p-0" [disabled]="busy()"><legend class="form-label">Pièces demandées</legend><p class="form-hint">Adaptez cette liste à la circulaire de l’année.</p>
         @for (item of form.documents; track $index) { <div class="mt-2 flex gap-2"><input class="form-control" [name]="'examDocument' + $index" [attr.aria-label]="'Pièce ' + ($index + 1)" maxlength="120" required [(ngModel)]="item.label"><button class="btn btn-secondary icon-trash" type="button" [attr.aria-label]="'Retirer la pièce ' + item.label" (click)="removeDocument(form, $index)" [title]="'Retirer la pièce ' + item.label">Retirer</button></div> }
         <button class="btn btn-secondary mt-3 icon-paperclip" type="button" (click)="addDocument(form)">Ajouter une pièce</button></fieldset>

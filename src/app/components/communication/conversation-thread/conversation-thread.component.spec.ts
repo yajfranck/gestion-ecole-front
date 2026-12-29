@@ -40,9 +40,10 @@ describe('ConversationThreadComponent', () => {
     expect(root.textContent).not.toContain('messages plus anciens');
   });
 
-  it('marque la conversation comme lue seulement s’il reste des non lus', async () => {
-    await create();
-    expect(api.markRead).not.toHaveBeenCalled();
+  it('marque comme lu un message arrivé après le chargement de la liste', async () => {
+    await create(conversationFixture({ unreadCount: 0 }));
+    expect(api.markRead).toHaveBeenCalledOnceWith(scope, 'c1');
+    expect(summary.refresh).toHaveBeenCalledTimes(1);
     TestBed.resetTestingModule();
     const { changed } = await create(conversationFixture({ unreadCount: 2 }));
     expect(api.markRead).toHaveBeenCalledOnceWith(scope, 'c1');
@@ -52,6 +53,7 @@ describe('ConversationThreadComponent', () => {
 
   it('marque aussi les messages découverts par une actualisation', async () => {
     const { component } = await create();
+    api.markRead.calls.reset();
     component.load();
     expect(api.markRead).not.toHaveBeenCalled();
     api.messages.and.returnValue(of(pageOf([messageFixture('m3'), messageFixture('m2')])));

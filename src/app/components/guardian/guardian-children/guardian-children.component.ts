@@ -1,4 +1,3 @@
-import { GuardianPaymentNotificationsComponent } from '../guardian-payment-notifications/guardian-payment-notifications.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { GuardianChild } from '../../../models/guardian/guardian.model';
@@ -7,7 +6,7 @@ import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-guardian-children',
-  imports: [RouterLink, GuardianPaymentNotificationsComponent],
+  imports: [RouterLink],
   templateUrl: './guardian-children.component.html',
   styleUrl: './guardian-children.component.css'
 })

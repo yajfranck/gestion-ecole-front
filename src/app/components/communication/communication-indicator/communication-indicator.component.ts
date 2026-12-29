@@ -7,6 +7,8 @@ import { NotificationService } from '../../../service/notification-service/notif
 /** Cloche de l'en-tête : seul accès aux notifications, avec le nombre à traiter. */
 @Component({
   selector: 'app-communication-indicator',
+  // Retour sur l'onglet : un message a pu être lu ailleurs, par exemple sur le téléphone.
+  host: { '(window:focus)': 'communication.refreshOnNavigation()' },
   imports: [RouterLink],
   templateUrl: './communication-indicator.component.html',
   styleUrl: './communication-indicator.component.css'

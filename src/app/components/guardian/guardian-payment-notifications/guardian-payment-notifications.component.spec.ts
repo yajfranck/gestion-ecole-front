@@ -15,16 +15,16 @@ describe('GuardianPaymentNotificationsComponent', () => {
   async function create() {
     TestBed.configureTestingModule({ imports: [GuardianPaymentNotificationsComponent], providers: [provideZonelessChangeDetection(), { provide: PaymentScheduleService, useValue: api }] });
     const fixture = TestBed.createComponent(GuardianPaymentNotificationsComponent);
-    fixture.componentRef.setInput('children', [{ id: 'child', establishmentId: 'school', studentNumber: 'STU-1', firstName: 'Ada', lastName: 'Exemple' }]);
+    fixture.componentRef.setInput('studentId', 'child');
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
     return { fixture, root, click: async (text: string) => { [...root.querySelectorAll('button')].find(item => item.textContent?.trim() === text)!.click(); await fixture.whenStable(); } };
   }
 
-  it('affiche les alertes des seuls enfants présents dans le dossier du parent', async () => {
+  it('affiche les seules alertes de l’enfant consulté', async () => {
     api.guardianNotifications.and.returnValue(of([alert('50 XAF'), alert('étranger', 'foreign')]));
     const { root } = await create();
-    expect(root.textContent).toContain('Ada Exemple');
+    expect(root.textContent).toContain('Retard de paiement');
     expect(root.textContent).toContain('50 XAF');
     expect(root.textContent).not.toContain('étranger');
     expect(root.textContent).not.toContain('Afficher plus');
@@ -63,6 +63,6 @@ describe('GuardianPaymentNotificationsComponent', () => {
     await click('Réessayer');
     expect(root.querySelectorAll('li').length).toBe(24);
     expect(root.textContent).not.toContain('Afficher plus');
-    expect(api.guardianNotifications.calls.allArgs()).toEqual([[0, 20], [1, 20], [1, 20]]);
+    expect(api.guardianNotifications.calls.allArgs()).toEqual([[0, 20, 'child'], [1, 20, 'child'], [1, 20, 'child']]);
   });
 });

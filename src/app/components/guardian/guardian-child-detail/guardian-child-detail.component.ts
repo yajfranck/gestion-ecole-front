@@ -1,4 +1,6 @@
+import { GuardianExamsComponent } from '../guardian-exams/guardian-exams.component';
 import { GuardianOnlinePaymentsComponent } from '../guardian-online-payments/guardian-online-payments.component';
+import { GuardianPaymentNotificationsComponent } from '../guardian-payment-notifications/guardian-payment-notifications.component';
 import { GuardianReportCardsComponent } from '../guardian-report-cards/guardian-report-cards.component';
 import { paginate } from '../../../shared/pagination/paginate';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
@@ -6,7 +8,7 @@ import { TableActionDirective } from '../../../shared/table-actions/table-action
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { ReversalBadgeComponent } from '../../../shared/reversal-badge/reversal-badge.component';
 import { DatePipe } from '@angular/common';
-import { CurrencyLabelPipe, MoneyPipe } from '../../../shared/money/money.pipe';
+import { MoneyPipe } from '../../../shared/money/money.pipe';
 import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -30,9 +32,20 @@ import { WorkspaceContextService } from '../../../shared/workspace-context.servi
 import { apiError } from '../../../shared/api-error';
 import { paymentPeriod, validDateRange } from '../../../shared/date-range';
 
+type ChildTab = 'summary' | 'fees' | 'attendance' | 'timetable' | 'grades' | 'exams';
+
+const TABS: { id: ChildTab; label: string; module: SchoolModule | null }[] = [
+  { id: 'summary', label: 'Synthèse', module: null },
+  { id: 'fees', label: 'Frais et paiements', module: 'TUITION' },
+  { id: 'attendance', label: 'Présences', module: 'ATTENDANCE' },
+  { id: 'timetable', label: 'Emploi du temps', module: 'TIMETABLE' },
+  { id: 'grades', label: 'Bulletins', module: 'GRADES' },
+  { id: 'exams', label: 'Examens', module: 'EXAMS' }
+];
+
 @Component({
   selector: 'app-guardian-child-detail',
-  imports: [GuardianOnlinePaymentsComponent, GuardianReportCardsComponent, GuardianAbsenceJustificationsComponent, GuardianTimetableComponent, ReversalBadgeComponent, PaginationComponent, TableActionDirective, TableActionsComponent, FormsModule, RouterLink, CurrencyLabelPipe, MoneyPipe, DatePipe],
+  imports: [GuardianPaymentNotificationsComponent, GuardianExamsComponent, GuardianOnlinePaymentsComponent, GuardianReportCardsComponent, GuardianAbsenceJustificationsComponent, GuardianTimetableComponent, ReversalBadgeComponent, PaginationComponent, TableActionDirective, TableActionsComponent, FormsModule, RouterLink, MoneyPipe, DatePipe],
   templateUrl: './guardian-child-detail.component.html',
   styleUrl: './guardian-child-detail.component.css'
 })
@@ -65,7 +78,8 @@ export class GuardianChildDetailComponent {
   protected readonly paymentPage = computed(() => this.allPayments() ? this.allPaymentPages.info() : this.payments());
   protected readonly attendance = signal<Page<GuardianAttendanceEntry> | null>(null);
   protected readonly feePages = paginate(() => this.fees() ?? []);
-  protected readonly tab = signal<'summary' | 'fees' | 'attendance' | 'timetable' | 'grades'>('summary');
+  protected readonly tab = signal<ChildTab>('summary');
+  protected readonly tabs = computed(() => TABS.filter(item => !item.module || this.shows(item.module)));
   protected readonly downloading = signal(false);
   protected readonly loading = signal(false);
   protected readonly detailLoading = signal(false);
@@ -128,7 +142,11 @@ export class GuardianChildDetailComponent {
             if (!years) return of(null);
             const availableYears = years.filter((year) => year.enabled && year.establishmentId === child.establishmentId);
             this.years.set(availableYears);
-            if (!yearId) return of(null);
+            if (!yearId) {
+              const current = currentYear(availableYears);
+              if (current) this.goToYear(current.id, true);
+              return of(null);
+            }
             if (!availableYears.some((year) => year.id === yearId)) {
               this.yearId = '';
               this.error.set('Cette année scolaire n’est pas disponible pour cet établissement.');
@@ -164,20 +182,19 @@ export class GuardianChildDetailComponent {
     return this.access.moduleEnabled(this.child()?.establishmentId ?? '', module);
   }
 
-  protected selectYear(): void {
-    if (this.loading()) return;
-    if (!this.years().some((year) => year.id === this.yearId)) {
-      this.error.set('Sélectionnez une année scolaire disponible dans la liste.');
-      return;
-    }
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { academicYearId: this.yearId } });
+  protected selectYear(id: string): void {
+    if (!this.loading() && this.years().some((year) => year.id === id)) this.goToYear(id);
+  }
+
+  private goToYear(academicYearId: string, replaceUrl = false): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { academicYearId }, replaceUrl });
   }
 
   protected retryYears(): void {
     this.reloadVersion.update((version) => version + 1);
   }
 
-  protected open(tab: 'summary' | 'fees' | 'attendance' | 'timetable' | 'grades'): void {
+  protected open(tab: ChildTab): void {
     this.tab.set(tab);
     this.detailError.set(null);
     if (tab === 'fees' && this.fees() === null) this.loadFees();
@@ -289,4 +306,10 @@ export class GuardianChildDetailComponent {
     this.detailError.set(apiError(error));
     this.detailLoading.set(false);
   }
+}
+
+/** Année en cours, sinon la plus récente. */
+function currentYear(years: AcademicYear[]): AcademicYear | undefined {
+  const today = new Date().toISOString().slice(0, 10);
+  return years.find(year => year.startsOn <= today && today <= year.endsOn) ?? [...years].sort((a, b) => b.startsOn.localeCompare(a.startsOn))[0];
 }

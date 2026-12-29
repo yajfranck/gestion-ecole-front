@@ -5,6 +5,7 @@ import { dateWindows } from '../../shared/date-range';
 import { DEFAULT_PAGE_SIZE, Page } from '../../models/page/page.model';
 import { environment } from '../../../environments/environment';
 import { CertificateAvailability } from '../../models/enrollment-certificate/enrollment-certificate.model';
+import { GuardianExam } from '../../models/exam/exam.model';
 import { GuardianReportCard } from '../../models/grade/grade.model';
 import { GuardianAttendanceEntry, GuardianChildSummary, GuardianPayment, GuardianTimetable, GuardianTuitionFee } from '../../models/guardian/guardian-portal.model';
 
@@ -41,6 +42,11 @@ export class GuardianPortalService {
   /** Sans date, la semaine en cours. */
   timetable(establishmentId: string, studentId: string, yearId: string, date?: string) {
     return this.http.get<GuardianTimetable>(`${this.base(establishmentId, studentId, yearId)}/timetable`, { params: date ? { date } : {} });
+  }
+
+  /** Dossiers d'examen officiel de l'année ; vide si l'enfant n'est candidat à aucun. */
+  exams(establishmentId: string, studentId: string, yearId: string) {
+    return this.http.get<GuardianExam[]>(`${this.base(establishmentId, studentId, yearId)}/exams`);
   }
 
   /** Bulletins publiés, le plus récent d'abord. */

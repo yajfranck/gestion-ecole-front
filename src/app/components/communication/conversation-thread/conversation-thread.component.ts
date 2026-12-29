@@ -62,9 +62,9 @@ export class ConversationThreadComponent {
     this.error.set(null);
     this.request = this.api.messages(this.scope(), this.conversationId()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => {
-        // Lors d'une actualisation, le compteur de la liste peut dater d'avant les nouveaux messages.
+        // Le compteur de la liste peut dater d'avant ces messages : tout message reçu et affiché ici est lu.
         const known = this.messages();
-        const received = known.length > 0 && page.content.some(item => !item.mine && !known.some(message => message.id === item.id));
+        const received = page.content.some(item => !item.mine && !known.some(message => message.id === item.id));
         this.messages.set(page.content);
         this.hasOlder.set(!page.last);
         this.olderPage = 0;

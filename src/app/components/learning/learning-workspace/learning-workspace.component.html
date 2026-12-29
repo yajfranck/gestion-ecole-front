@@ -1,6 +1,6 @@
 <section class="page">
   <header class="page-header"><div>
-    @if (parent()) { <a class="text-sm text-brand-700 underline" [routerLink]="['/parent/children', scope() && $any(scope()).studentId]" [queryParams]="{ academicYearId: scope()?.academicYearId }">Dossier enfant</a> }
+    @if (parent()) { <a class="btn btn-quiet icon-back mb-1 w-fit" [routerLink]="['/parent/children', scope() && $any(scope()).studentId]" [queryParams]="{ academicYearId: scope()?.academicYearId }">Dossier enfant</a> }
     <h1 class="page-heading">Cours et devoirs</h1>
   </div>@if (allowed('create')) { <button class="btn btn-primary icon-plus" (click)="edit()" [disabled]="pending.saving()">Nouveau contenu</button> }</header>
   @if (!parent()) {

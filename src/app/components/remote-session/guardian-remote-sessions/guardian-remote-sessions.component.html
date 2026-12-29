@@ -1,7 +1,7 @@
 <section class="page">
   <header class="page-header">
     <div>
-      <a class="text-sm text-brand-700 underline" [routerLink]="['/parent/children', studentId()]" [queryParams]="{ academicYearId: yearId() }">Dossier enfant</a>
+      <a class="btn btn-quiet icon-back mb-1 w-fit" [routerLink]="['/parent/children', studentId()]" [queryParams]="{ academicYearId: yearId() }">Dossier enfant</a>
       <h1 class="page-heading">Séances à distance</h1>
       @if (child(); as current) { <p class="page-subtitle">{{ current.firstName }} {{ current.lastName }}</p> }
     </div>

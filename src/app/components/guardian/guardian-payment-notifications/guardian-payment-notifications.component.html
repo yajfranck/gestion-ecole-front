@@ -1,9 +1,9 @@
-<section class="section section-body mb-5" aria-label="Rappels de paiement des enfants">
-  <h2 class="section-title">Échéances et rappels de paiement</h2>
+<section class="section" aria-labelledby="payment-reminders">
+  <div class="section-header"><h2 id="payment-reminders" class="section-title">Échéances et rappels de paiement</h2></div>
   @if (alerts().length) {
     <ul class="divide-y divide-line-soft text-sm">
       @for (alert of alerts(); track alert.id) {
-        <li class="py-3"><p class="font-semibold">{{ alert.name }} · {{ alert.kind === 'OVERDUE' ? 'Retard de paiement' : 'Échéance à venir' }}</p><p>{{ alert.message }}</p><p class="text-xs text-ink-4">{{ alert.createdAt | date:'dd/MM/yyyy' }}</p></li>
+        <li class="flex flex-wrap items-start justify-between gap-3 px-5 py-3.5 sm:px-6"><div class="min-w-0 flex-1 basis-64"><p class="break-words text-ink">{{ alert.message }}</p><p class="mt-0.5 text-xs text-ink-4">{{ alert.createdAt | date:'dd/MM/yyyy' }}</p></div><span class="status-badge {{ alert.kind === 'OVERDUE' ? 'status-danger' : 'status-warning' }}">{{ alert.kind === 'OVERDUE' ? 'Retard de paiement' : 'Échéance à venir' }}</span></li>
       }
     </ul>
   } @else if (loaded() && !hasMore()) { <p class="state-empty">Aucun rappel de paiement enregistré.</p> }

@@ -31,6 +31,8 @@ describe('CommunicationIndicatorComponent', () => {
     const { fixture, links } = await create();
     await TestBed.inject(Router).navigateByUrl('/announcements');
     expect(summary.refreshOnNavigation).toHaveBeenCalledTimes(2);
+    window.dispatchEvent(new Event('focus'));
+    expect(summary.refreshOnNavigation).toHaveBeenCalledTimes(3);
     allowed.set(false); await fixture.whenStable();
     expect(links().length).toBe(0);
   });

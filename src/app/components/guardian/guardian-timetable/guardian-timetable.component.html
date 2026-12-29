@@ -1,8 +1,8 @@
-<section class="mt-4" [attr.aria-busy]="loading()">
+<section class="section" [attr.aria-busy]="loading()">
   @if (error()) {
     <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="retry()">Réessayer</button></div>
   } @else if (week(); as current) {
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="section-header">
       <button class="btn btn-secondary icon-back" type="button" (click)="go(-1)" [disabled]="loading() || !neighbour(-1)">Semaine précédente</button>
       <h2 class="section-title min-w-0 flex-1 text-center" aria-live="polite">Du {{ current.startsOn | date:'dd/MM/yyyy' }} au {{ current.endsOn | date:'dd/MM/yyyy' }}@if (current.classroomName) { · {{ current.classroomName }} }</h2>
       <button class="btn btn-secondary icon-next" type="button" (click)="go(1)" [disabled]="loading() || !neighbour(1)">Semaine suivante</button>
@@ -11,7 +11,7 @@
       <p class="state-empty">Votre enfant n’est pas encore affecté à une salle. Son emploi du temps s’affichera ensuite.</p>
     } @else {
       @if (!hasLessons(current)) { <p class="state-empty">Aucun cours prévu cette semaine.</p> }
-      <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div class="grid gap-4 p-5 sm:grid-cols-2 sm:p-6 xl:grid-cols-3">
         @for (day of current.days; track day.date) {
           @if (day.lessons.length || day.nonWorkingDay) {
             <article class="rounded-lg border border-line p-4">

@@ -38,6 +38,7 @@ export const API_PERMISSIONS = [
   ["POST", "/establishments/{establishmentId}/school-years/{academicYearId}/grades/classrooms/{classroomId}/results/{scopeId}/publication", "can_grade_publish"],
   ["DELETE", "/establishments/{establishmentId}/school-years/{academicYearId}/grades/classrooms/{classroomId}/results/{scopeId}/publication", "can_grade_publish"],
   ["GET", "/establishments/{establishmentId}/school-years/{academicYearId}/grades/classrooms/{classroomId}/results/{scopeId}/students/{studentId}/pdf", "can_grade_read"],
+  ["GET", "/establishments/{establishmentId}/guardians/me/children/{studentId}/school-years/{academicYearId}/exams", "can_guardian_read_children"],
   ["GET", "/establishments/{establishmentId}/guardians/me/children/{studentId}/school-years/{academicYearId}/report-cards", "can_guardian_read_children"],
   ["GET", "/establishments/{establishmentId}/guardians/me/children/{studentId}/school-years/{academicYearId}/report-cards/{reportCardId}/pdf", "can_guardian_read_children"],
   ["GET", "/establishments/{establishmentId}/school-years/{academicYearId}/absence-justifications", "can_attendance_write"],

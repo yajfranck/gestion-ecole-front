@@ -333,7 +333,7 @@ table,
   }
 
   .stat-grid dd {
-    @apply mt-1 font-display text-[1.75rem] leading-tight font-semibold text-ink tabular-nums;
+    @apply mt-1 font-display text-xl leading-tight font-semibold text-ink tabular-nums sm:text-[1.75rem];
   }
 
   /* Onglets d'une page : une seule ligne, qui défile sur mobile. */
@@ -342,7 +342,11 @@ table,
   }
 
   .tab {
-    @apply min-h-11 shrink-0 border-b-2 border-transparent px-3 text-[0.9375rem] font-semibold whitespace-nowrap text-ink-3 transition-colors hover:text-ink-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500 aria-pressed:border-brand-700 aria-pressed:text-brand-700;
+    @apply min-h-11 shrink-0 border-b-2 border-transparent px-3 text-[0.9375rem] font-semibold whitespace-nowrap text-ink-3 transition-colors hover:text-ink-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500 aria-pressed:border-brand-700 aria-pressed:text-brand-700 aria-selected:border-brand-700 aria-selected:text-brand-700;
+  }
+
+  a.tab {
+    @apply inline-flex items-center no-underline;
   }
 
   /* Structure des pages : en-tête compact, sections, états. */

@@ -54,6 +54,8 @@ export class MyAnnouncementsComponent {
 
   constructor() {
     effect(() => { this.paymentSchool(); this.parent(); this.unreadOnly(); untracked(() => this.reload()); });
+    // Un message lu ailleurs ne doit plus figurer ici.
+    this.notifications.refresh();
     inject(DestroyRef).onDestroy(() => this.sources().forEach(source => source.stop()));
   }
 

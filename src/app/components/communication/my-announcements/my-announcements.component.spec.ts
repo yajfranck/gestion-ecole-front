@@ -38,8 +38,9 @@ describe('MyAnnouncementsComponent', () => {
     notifications.pending.set([{ id: 'messages', text: 'Vous avez 2 messages non lus.', badge: 'Non lue', link: ['/parent/messages'] }]); await fixture.whenStable();
     expect(root.querySelector('a')?.getAttribute('href')).toBe('/parent/messages');
     expect(root.querySelector('a')?.textContent).toContain('Vous avez 2 messages non lus.');
-    fixture.componentInstance['refresh']();
     expect(notifications.refresh).toHaveBeenCalledTimes(1);
+    fixture.componentInstance['refresh']();
+    expect(notifications.refresh).toHaveBeenCalledTimes(2);
     notifications.pending.set([]);
   });
 

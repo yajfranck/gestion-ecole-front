@@ -1,4 +1,4 @@
-<section class="section mt-4" aria-labelledby="absence-justifications-title">
+<section class="section" aria-labelledby="absence-justifications-title">
   <div class="section-header">
     <div>
       <h2 id="absence-justifications-title" class="section-title">Justifications d’absence</h2>
@@ -24,7 +24,7 @@
   } @else if (items(); as list) {
     <ul class="divide-y divide-line-soft">
       @for (item of list; track item.id) {
-        <li class="space-y-2 px-5 py-4 text-sm">
+        <li class="space-y-2 px-5 py-4 text-sm sm:px-6">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <p class="font-semibold text-ink">{{ item.startsOn | date: 'dd/MM/yyyy' }}@if (item.endsOn !== item.startsOn) { – {{ item.endsOn | date: 'dd/MM/yyyy' }} }</p>
             <span class="status-badge" [class]="tones[item.status]">{{ labels[item.status] }}</span>

@@ -39,8 +39,9 @@ export class PaymentScheduleService {
   settings(school: string): Observable<ReminderSettings> { return this.http.get<{ settings: ReminderSettings }>(`${this.school(school)}/payment-reminder-settings`).pipe(map(result => result.settings)); }
   saveSettings(school: string, settings: ReminderSettings): Observable<ReminderSettings> { return this.http.put<{ settings: ReminderSettings }>(`${this.school(school)}/payment-reminder-settings`, settings).pipe(map(result => result.settings)); }
   /** Sans total : une page incomplète est la dernière. Le tableau est accepté seul ou sous `notifications`. */
-  guardianNotifications(page: number, size: number): Observable<PaymentNotification[]> {
-    return this.http.get<PaymentNotification[] | { notifications: PaymentNotification[] }>(`${environment.apiUrl}/guardian/payment-notifications`, { params: { page, size } })
+  /** `studentId` limite la liste à un enfant. */
+  guardianNotifications(page: number, size: number, studentId?: string): Observable<PaymentNotification[]> {
+    return this.http.get<PaymentNotification[] | { notifications: PaymentNotification[] }>(`${environment.apiUrl}/guardian/payment-notifications`, { params: { page, size, ...(studentId ? { studentId } : {}) } })
       .pipe(map(result => Array.isArray(result) ? result : result.notifications));
   }
   notifications(school: string, page = 0, size = 50): Observable<PaymentNotification[]> { return this.http.get<{ notifications: PaymentNotification[] }>(`${this.school(school)}/payment-notifications`, { params: { page, size } }).pipe(map(result => result.notifications)); }

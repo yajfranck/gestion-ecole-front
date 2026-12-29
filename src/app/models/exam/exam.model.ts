@@ -16,11 +16,14 @@ export interface SaveExamSessionRequest {
   name: string;
   registrationDeadline: string | null;
   startsOn: string | null;
+  /** Type de frais suivi pour les candidats ; `null` : le type système « Frais d’examen ». */
+  feeTypeId: string | null;
   documents: ExamDocument[];
 }
 
 export interface ExamSession extends SaveExamSessionRequest {
   id: string;
+  feeTypeName: string | null;
   candidates: number;
   submitted: number;
   admitted: number;
@@ -56,5 +59,25 @@ export interface UpdateExamCandidateRequest {
 export interface ExamCandidate extends UpdateExamCandidateRequest {
   id: string;
   student: ExamStudent;
+  fees: { currency: string; billed: number; paid: number }[] | null;
+}
+
+export type MissingExamInformation = 'DATE_OF_BIRTH' | 'PLACE_OF_BIRTH' | 'GENDER';
+
+/** Dossier d'examen vu par le parent. `fees` : `null` si l'école n'utilise pas la scolarité. */
+export interface GuardianExam {
+  id: string;
+  type: ExamType;
+  name: string;
+  registrationDeadline: string | null;
+  startsOn: string | null;
+  documents: { label: string; received: boolean }[];
+  missingInformation: MissingExamInformation[];
+  candidateNumber: string | null;
+  center: string | null;
+  series: string | null;
+  submittedOn: string | null;
+  result: ExamResult;
+  mention: string | null;
   fees: { currency: string; billed: number; paid: number }[] | null;
 }

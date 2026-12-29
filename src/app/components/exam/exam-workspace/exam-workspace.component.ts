@@ -7,10 +7,12 @@ import { finalize, Observable, Subscription } from 'rxjs';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { EXAM_RESULTS, EXAM_TYPES, ExamCandidate, ExamSession, ExamStudent, SaveExamSessionRequest, UpdateExamCandidateRequest } from '../../../models/exam/exam.model';
 import { SchoolClass } from '../../../models/school-class/school-class.model';
+import { TuitionFeeType } from '../../../models/tuition/tuition.model';
 import { AcademicYearService } from '../../../service/academic-year-service/academic-year.service';
 import { ExamScope, ExamService } from '../../../service/exam-service/exam.service';
 import { FileDownloadService } from '../../../service/file-download-service/file-download.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
+import { TuitionService } from '../../../service/tuition-service/tuition.service';
 import { apiError, apiErrorCode } from '../../../shared/api-error';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import { FormModalComponent } from '../../../shared/form-modal/form-modal.component';
@@ -23,8 +25,11 @@ const REFUSALS: Record<string, string> = {
   CANDIDATE_NUMBER_TAKEN: 'Ce numéro est déjà attribué à un autre candidat.',
   SESSION_HAS_CANDIDATES: 'Retirez d’abord les candidats de cette session.',
   DOCUMENT_RECEIVED: 'Une pièce déjà reçue d’un candidat ne peut pas être retirée de la liste.',
+  FEE_TYPE_UNAVAILABLE: 'Ce type de frais n’est plus disponible. Choisissez-en un autre.',
   CANDIDATE_HAS_RESULT: 'Ce candidat a un résultat. Remettez-le « En attente » avant de le retirer.'
 };
+/** Type système suivi quand la session n’en choisit aucun. */
+const EXAM_FEE_CODE = 'EXAMEN';
 /** Point de départ modifiable : les pièces exigées varient selon l'examen et la délégation. */
 const DEFAULT_DOCUMENTS = ['Copie certifiée de l’acte de naissance', 'Photos d’identité', 'Relevé ou diplôme précédent', 'Fiche d’inscription signée'];
 
@@ -36,6 +41,7 @@ const DEFAULT_DOCUMENTS = ['Copie certifiée de l’acte de naissance', 'Photos 
 export class ExamWorkspaceComponent {
   private readonly api = inject(ExamService);
   private readonly years = inject(AcademicYearService);
+  private readonly tuition = inject(TuitionService);
   private readonly access = inject(WorkspaceAccessService);
   private readonly confirmation = inject(ConfirmationDialogService);
   private readonly downloads = inject(FileDownloadService);
@@ -49,6 +55,15 @@ export class ExamWorkspaceComponent {
   protected readonly types = EXAM_TYPES;
   protected readonly resultOptions = EXAM_RESULTS;
   protected readonly canWrite = computed(() => this.access.hasPermission('can_exam_write', this.scope()?.establishmentId ?? ''));
+  protected readonly canChooseFee = computed(() => this.access.hasPermission('can_tuition_fee_type_read', this.scope()?.establishmentId ?? ''));
+  private readonly feeTypes = signal<TuitionFeeType[]>([]);
+  protected readonly feeTypeError = signal(false);
+  /** Le type déjà choisi reste proposé même désactivé ou si la liste n’a pas pu être chargée. */
+  protected readonly feeOptions = computed(() => {
+    const form = this.sessionForm();
+    const options = this.feeTypes().filter(item => item.enabled && item.code !== EXAM_FEE_CODE).map(({ id, name }) => ({ id, name }));
+    return form?.feeTypeId && form.feeTypeName && !options.some(item => item.id === form.feeTypeId) ? [{ id: form.feeTypeId, name: form.feeTypeName }, ...options] : options;
+  });
   protected readonly sessions = signal<ExamSession[]>([]);
   protected readonly selected = signal<ExamSession | null>(null);
   protected readonly candidates = signal<ExamCandidate[]>([]);
@@ -60,23 +75,29 @@ export class ExamWorkspaceComponent {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly formError = signal<string | null>(null);
-  protected readonly sessionForm = signal<(SaveExamSessionRequest & { id: string | null }) | null>(null);
+  protected readonly sessionForm = signal<(SaveExamSessionRequest & { id: string | null; feeTypeName: string | null }) | null>(null);
   protected readonly candidateForm = signal<(UpdateExamCandidateRequest & { id: string; name: string }) | null>(null);
   protected readonly incomplete = signal(false);
   protected readonly rows = computed(() => this.incomplete() ? this.candidates().filter(item => this.missing(item).length) : this.candidates());
   private request?: Subscription;
   private classRequest?: Subscription;
+  private feeRequest?: Subscription;
 
   constructor() {
     effect(() => { const scope = this.scope(); untracked(() => { this.close(); this.sessions.set([]); this.sessionForm.set(null); if (scope) this.load(); }); });
-    this.destroyRef.onDestroy(() => { this.request?.unsubscribe(); this.classRequest?.unsubscribe(); });
+    this.destroyRef.onDestroy(() => { this.request?.unsubscribe(); this.classRequest?.unsubscribe(); this.feeRequest?.unsubscribe(); });
   }
 
-  protected load(): void {
+  /** `reopen` : relit aussi les candidats affichés, dont les frais dépendent du type choisi. */
+  protected load(reopen = false): void {
     this.fetch(this.api.sessions(this.scope()!), sessions => {
       this.sessions.set(sessions);
       const selected = this.selected();
-      if (selected) this.selected.set(sessions.find(item => item.id === selected.id) ?? null);
+      if (selected) {
+        const current = sessions.find(item => item.id === selected.id) ?? null;
+        this.selected.set(current);
+        if (reopen && current) this.open(current);
+      }
     });
   }
 
@@ -114,7 +135,16 @@ export class ExamWorkspaceComponent {
   protected editSession(session?: ExamSession): void {
     this.formError.set(null);
     this.sessionForm.set(session ? { ...session, documents: session.documents.map(item => ({ ...item })) }
-      : { id: null, type: 'BEPC', name: '', registrationDeadline: null, startsOn: null, documents: DEFAULT_DOCUMENTS.map(label => ({ id: null, label })) });
+      : { id: null, type: 'BEPC', name: '', registrationDeadline: null, startsOn: null, feeTypeId: null, feeTypeName: null, documents: DEFAULT_DOCUMENTS.map(label => ({ id: null, label })) });
+    this.loadFeeTypes();
+  }
+
+  private loadFeeTypes(): void {
+    this.feeRequest?.unsubscribe();
+    this.feeTypes.set([]);
+    this.feeTypeError.set(false);
+    if (!this.canChooseFee()) return;
+    this.feeRequest = this.tuition.getTuitionFeeTypes(this.scope()!.establishmentId).subscribe({ next: types => this.feeTypes.set(types), error: () => this.feeTypeError.set(true) });
   }
 
   protected addDocument(form: SaveExamSessionRequest): void { form.documents.push({ id: null, label: '' }); }
@@ -124,8 +154,8 @@ export class ExamWorkspaceComponent {
     const form = this.sessionForm();
     if (!form) return;
     if (!form.name.trim() || form.documents.some(item => !item.label.trim())) { this.formError.set('Renseignez le nom de la session et de chaque pièce.'); return; }
-    const request: SaveExamSessionRequest = { type: form.type, name: form.name.trim(), registrationDeadline: form.registrationDeadline || null, startsOn: form.startsOn || null, documents: form.documents };
-    this.submit(this.api.save(this.scope()!, form.id, request), () => { this.sessionForm.set(null); this.toast.success('Session enregistrée.'); this.load(); });
+    const request: SaveExamSessionRequest = { type: form.type, name: form.name.trim(), registrationDeadline: form.registrationDeadline || null, startsOn: form.startsOn || null, feeTypeId: form.feeTypeId || null, documents: form.documents };
+    this.submit(this.api.save(this.scope()!, form.id, request), () => { this.sessionForm.set(null); this.toast.success('Session enregistrée.'); this.load(this.selected()?.id === form.id); });
   }
 
   protected removeSession(session: ExamSession): void {
