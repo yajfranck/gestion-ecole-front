@@ -43,7 +43,7 @@ describe('Navigation et sélection de l’année scolaire', () => {
             ]
           }]
         }], withRouterConfig({ paramsInheritanceStrategy: 'always' })),
-        { provide: AuthService, useValue: { logout: () => {} } },
+        { provide: AuthService, useValue: { session: () => null, logout: () => {} } },
         { provide: WorkspaceAccessService, useValue: withPermissionChecks({ has: (permission: string) => ['can_establishment_read', 'can_dashboard_read', 'can_employee_read_self', 'can_guardian_read_children'].includes(permission), hasPermission: (permission: string) => ['can_establishment_read', 'can_school_class_read', 'can_enrollment_read', 'can_tuition_read', 'can_academic_year_read'].includes(permission) }) },
         { provide: LicenseAccessService, useValue: { canRead: () => false, canUse: () => false, notice: () => null } }
       ]

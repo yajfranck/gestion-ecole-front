@@ -24,7 +24,7 @@
       </section>
     }
     @if (item.request.schoolMessage) {
-      <section class="section section-body"><h2 class="section-title">{{ item.request.status === 'REJECTED' ? 'Motif du refus' : 'Message de l’école' }}</h2><p class="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-ink-2">{{ item.request.schoolMessage }}</p></section>
+      <section class="section section-body"><h2 class="section-title">{{ item.request.status === 'REJECTED' ? 'Motif du refus' : 'Message de l’école' }}</h2><p class="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-ink-2" translate="no">{{ item.request.schoolMessage }}</p></section>
     }
     <section class="section">
       <div class="section-header"><h2 class="section-title">Enfant</h2>@if (editable()) { <button class="btn btn-secondary" type="button" aria-haspopup="dialog" [disabled]="busy()" (click)="editing.set(true)">Modifier</button> }</div>
@@ -36,7 +36,7 @@
     </section>
     <section class="section" [attr.aria-busy]="busy()">
       <div class="section-header"><h2 class="section-title">Pièces du dossier</h2>@if (editable()) { <p class="section-hint">PDF ou image, 10 Mo par fichier.</p> }</div>
-      @if (editable() && item.file.instructions) { <p class="whitespace-pre-wrap break-words border-b border-line-soft px-5 py-4 text-sm leading-6 text-ink-2 sm:px-6">{{ item.file.instructions }}</p> }
+      @if (editable() && item.file.instructions) { <p class="whitespace-pre-wrap break-words border-b border-line-soft px-5 py-4 text-sm leading-6 text-ink-2 sm:px-6" translate="no">{{ item.file.instructions }}</p> }
       <ul class="divide-y divide-line-soft">
         @for (piece of pieces(); track piece.type.id) {
           <li class="px-5 py-4 sm:px-6">

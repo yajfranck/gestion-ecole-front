@@ -11,6 +11,12 @@ export function clientMessageIdReused(error: unknown): boolean {
   return error instanceof HttpErrorResponse && error.status === 409 && error.error?.code === 'CLIENT_MESSAGE_ID_REUSED';
 }
 
+/** Code métier du serveur, quand la réponse en porte un. */
+export function apiErrorCode(error: unknown): string | null {
+  const code: unknown = error instanceof HttpErrorResponse ? error.error?.code : null;
+  return typeof code === 'string' ? code : null;
+}
+
 export function apiError(error: unknown, licenseBlocked = false): string {
   const blocked = paymentOrderError(error) ?? paymentRuleError(error) ?? permissionNotHeld(error) ?? subscriptionError(error) ?? subscriptionOperationError(error); if (blocked) return blocked;
   if (error instanceof LicenseBlockedError) return error.message;

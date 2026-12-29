@@ -1,3 +1,5 @@
+import { GuardianOnlinePaymentsComponent } from '../guardian-online-payments/guardian-online-payments.component';
+import { GuardianReportCardsComponent } from '../guardian-report-cards/guardian-report-cards.component';
 import { paginate } from '../../../shared/pagination/paginate';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
@@ -5,11 +7,11 @@ import { TableActionsComponent } from '../../../shared/table-actions/table-actio
 import { ReversalBadgeComponent } from '../../../shared/reversal-badge/reversal-badge.component';
 import { DatePipe } from '@angular/common';
 import { CurrencyLabelPipe, MoneyPipe } from '../../../shared/money/money.pipe';
-import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, combineLatest, of, switchMap } from 'rxjs';
+import { catchError, combineLatest, EMPTY, finalize, Observable, of, switchMap } from 'rxjs';
 import { AcademicYear } from '../../../models/academic-year/academic-year.model';
 import { AcademicYearService } from '../../../service/academic-year-service/academic-year.service';
 import { GuardianService } from '../../../service/guardian-service/guardian.service';
@@ -18,6 +20,10 @@ import { GuardianChild } from '../../../models/guardian/guardian.model';
 import { GuardianAttendanceEntry, GuardianChildSummary, GuardianPayment, GuardianTuitionFee } from '../../../models/guardian/guardian-portal.model';
 import { Page } from '../../../models/page/page.model';
 import { ATTENDANCE_STATUS_LABELS } from '../../../models/attendance/attendance.model';
+import { CERTIFICATE_CONFLICT_MESSAGES } from '../../../models/enrollment-certificate/enrollment-certificate.model';
+import { FileDownloadService } from '../../../service/file-download-service/file-download.service';
+import { GuardianAbsenceJustificationsComponent } from '../guardian-absence-justifications/guardian-absence-justifications.component';
+import { GuardianTimetableComponent } from '../guardian-timetable/guardian-timetable.component';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { SchoolModule } from '../../../models/school-module/school-module.model';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
@@ -26,7 +32,7 @@ import { paymentPeriod, validDateRange } from '../../../shared/date-range';
 
 @Component({
   selector: 'app-guardian-child-detail',
-  imports: [ReversalBadgeComponent, PaginationComponent, TableActionDirective, TableActionsComponent, FormsModule, RouterLink, CurrencyLabelPipe, MoneyPipe, DatePipe],
+  imports: [GuardianOnlinePaymentsComponent, GuardianReportCardsComponent, GuardianAbsenceJustificationsComponent, GuardianTimetableComponent, ReversalBadgeComponent, PaginationComponent, TableActionDirective, TableActionsComponent, FormsModule, RouterLink, CurrencyLabelPipe, MoneyPipe, DatePipe],
   templateUrl: './guardian-child-detail.component.html',
   styleUrl: './guardian-child-detail.component.css'
 })
@@ -34,6 +40,7 @@ export class GuardianChildDetailComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly guardians = inject(GuardianService);
+  private readonly files = inject(FileDownloadService);
   private readonly api = inject(GuardianPortalService);
   private readonly academicYearService = inject(AcademicYearService);
   private readonly destroyRef = inject(DestroyRef);
@@ -58,12 +65,16 @@ export class GuardianChildDetailComponent {
   protected readonly paymentPage = computed(() => this.allPayments() ? this.allPaymentPages.info() : this.payments());
   protected readonly attendance = signal<Page<GuardianAttendanceEntry> | null>(null);
   protected readonly feePages = paginate(() => this.fees() ?? []);
-  protected readonly tab = signal<'summary' | 'fees' | 'attendance'>('summary');
+  protected readonly tab = signal<'summary' | 'fees' | 'attendance' | 'timetable' | 'grades'>('summary');
+  protected readonly downloading = signal(false);
   protected readonly loading = signal(false);
   protected readonly detailLoading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly detailError = signal<string | null>(null);
   protected readonly selectedFee = signal<GuardianTuitionFee | null>(null);
+  /** Frais dont le formulaire de paiement en ligne est ouvert. */
+  protected readonly payingFee = signal<GuardianTuitionFee | null>(null);
+  protected readonly canPay = computed(() => this.access.hasPermission('can_guardian_payment_write'));
   protected readonly statusLabels = ATTENDANCE_STATUS_LABELS;
   protected yearId = '';
   protected from = '';
@@ -96,6 +107,7 @@ export class GuardianChildDetailComponent {
       this.paymentTo = '';
       this.attendance.set(null);
       this.selectedFee.set(null);
+      this.payingFee.set(null);
       this.tab.set('summary');
       this.error.set(null);
       this.detailError.set(null);
@@ -135,6 +147,8 @@ export class GuardianChildDetailComponent {
               this.from = summary.startsOn;
               const maximum = new Date(Date.parse(summary.startsOn) + 365 * 86400000).toISOString().slice(0, 10);
               this.to = summary.endsOn < maximum ? summary.endsOn : maximum;
+              // Retour d'un paiement en ligne.
+              if (params[1].get('tab') === 'fees') untracked(() => { if (this.shows('TUITION')) this.open('fees'); });
             }
           }
           this.loading.set(false);
@@ -163,7 +177,7 @@ export class GuardianChildDetailComponent {
     this.reloadVersion.update((version) => version + 1);
   }
 
-  protected open(tab: 'summary' | 'fees' | 'attendance'): void {
+  protected open(tab: 'summary' | 'fees' | 'attendance' | 'timetable' | 'grades'): void {
     this.tab.set(tab);
     this.detailError.set(null);
     if (tab === 'fees' && this.fees() === null) this.loadFees();
@@ -179,6 +193,12 @@ export class GuardianChildDetailComponent {
       next: (fees) => { if (version !== this.requestVersion) return; this.fees.set(fees); this.detailLoading.set(false); },
       error: (error) => this.fail(error, version)
     });
+  }
+
+  /** Un paiement en ligne a abouti : soldes et reçus changent. */
+  protected reloadAfterPayment(): void {
+    this.selectedFee.set(null);
+    this.loadFees();
   }
 
   protected loadPayments(fee = this.selectedFee(), page = 0): void {
@@ -215,6 +235,37 @@ export class GuardianChildDetailComponent {
     this.api.attendance(summary.establishmentId, summary.studentId, summary.academicYearId, this.range, page).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (history) => { if (version !== this.requestVersion) return; this.attendance.set(history); this.detailLoading.set(false); },
       error: (error) => this.fail(error, version)
+    });
+  }
+
+  protected downloadReceipt(payment: GuardianPayment): void {
+    const scope = this.requestContext();
+    if (!scope) return;
+    this.download(this.api.receipt(scope.establishmentId, scope.studentId, scope.academicYearId, payment.id), `recu-${payment.receiptNumber}.pdf`);
+  }
+
+  /** La disponibilité est demandée d'abord : elle dit ce qui manque, contrairement au refus du PDF. */
+  protected downloadCertificate(): void {
+    const scope = this.requestContext();
+    const summary = this.summary();
+    if (!scope || !summary) return;
+    const { establishmentId, studentId, academicYearId } = scope;
+    this.download(this.api.certificateAvailability(establishmentId, studentId, academicYearId).pipe(switchMap(availability => {
+      if (availability.available) return this.api.certificate(establishmentId, studentId, academicYearId);
+      const missing = availability.unpaidFeeTypes.length ? ` À régler : ${availability.unpaidFeeTypes.join(', ')}.` : '';
+      this.detailError.set((CERTIFICATE_CONFLICT_MESSAGES[availability.reason ?? ''] ?? 'Certificat indisponible.') + missing);
+      return EMPTY;
+    })), `certificat-scolarite-${summary.studentNumber}.pdf`);
+  }
+
+  private download(request: Observable<Blob>, fileName: string): void {
+    if (this.downloading()) return;
+    this.detailError.set(null);
+    this.downloading.set(true);
+    const version = this.requestVersion;
+    request.pipe(finalize(() => this.downloading.set(false)), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: blob => { if (version === this.requestVersion) this.files.save(blob, fileName); },
+      error: (error: unknown) => { if (version === this.requestVersion) this.detailError.set(apiError(error)); }
     });
   }
 

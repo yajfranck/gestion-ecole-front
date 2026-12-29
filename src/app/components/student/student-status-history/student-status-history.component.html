@@ -13,7 +13,7 @@
         @for (entry of entries(); track entry.id) {
           <li class="py-3 text-sm">
             <p class="flex flex-wrap items-center gap-2">@if (entry.fromStatus) { <app-student-status-badge [status]="entry.fromStatus" /><span aria-hidden="true">→</span><span class="sr-only">devient</span> }<app-student-status-badge [status]="entry.toStatus" /><span class="text-ink-3">le {{ entry.effectiveDate | date:'dd/MM/yyyy' }}</span></p>
-            @if (entry.reason) { <p class="mt-1 text-ink-2">{{ entry.reason }}</p> }
+            @if (entry.reason) { <p class="mt-1 text-ink-2" translate="no">{{ entry.reason }}</p> }
             @if (entry.destinationSchool) { <p class="mt-1 text-ink-3">École de destination : {{ entry.destinationSchool }}</p> }
             <p class="mt-1 text-xs text-ink-4">Enregistré le {{ entry.changedAt | date:'dd/MM/yyyy à HH:mm' }} par {{ entry.changedBy }}</p>
           </li>

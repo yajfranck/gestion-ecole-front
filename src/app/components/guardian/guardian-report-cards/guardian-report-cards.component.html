@@ -1,0 +1,10 @@
+@if (error()) { <div class="state-error mt-4" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="retry()">Réessayer</button></div> }
+@else if (cards(); as items) {
+  @for (item of items; track item.id; let first = $first) {
+    <details class="section mt-4" [open]="first">
+      <summary class="section-title cursor-pointer px-5 py-4 sm:px-6">{{ item.content.scopeName }} <span class="ml-2 text-sm font-normal text-ink-4">publié le {{ item.publishedAt | date:'dd/MM/yyyy' }}</span></summary>
+      <div class="section-body"><app-report-card [card]="item.content" />
+        <button class="btn btn-secondary mt-4" type="button" [disabled]="!!downloading()" (click)="download(item)">{{ downloading() === item.id ? 'Préparation…' : 'Télécharger le bulletin' }}</button></div>
+    </details>
+  } @empty { <p class="state-empty">Aucun bulletin n’est encore publié pour cette année.</p> }
+} @else { <p class="state-loading" role="status">Chargement des bulletins…</p> }

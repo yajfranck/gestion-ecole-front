@@ -6,7 +6,7 @@ import { Component, computed, DestroyRef, effect, inject, input, output, signal,
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
-import { Student } from '../../../models/student/student.model';
+import { Student, StudentGender, StudentProfile } from '../../../models/student/student.model';
 import { StudentService } from '../../../service/student-service/student.service';
 import { isPastOrPresentDate, localDateKey } from '../../../shared/date-range';
 import { apiError } from '../../../shared/api-error';
@@ -36,6 +36,9 @@ export class StudentFormComponent {
   protected lastName = '';
   protected dateOfBirth = '';
   protected healthNotes = '';
+  protected gender: StudentGender | '' = '';
+  protected placeOfBirth = '';
+  protected nationalStudentNumber = '';
   protected readonly today = localDateKey;
 
   /** À la création, la santé peut être saisie ; en modification, elle exige le droit de la lire. */
@@ -54,6 +57,7 @@ export class StudentFormComponent {
       untracked(() => {
         if (initial) {
           this.firstName = initial.firstName; this.lastName = initial.lastName; this.dateOfBirth = student?.dateOfBirth ?? '';
+          this.gender = student?.gender ?? ''; this.placeOfBirth = student?.placeOfBirth ?? ''; this.nationalStudentNumber = student?.nationalStudentNumber ?? '';
         }
         this.healthRequest?.unsubscribe();
         this.savedHealth.set(null);
@@ -92,13 +96,26 @@ export class StudentFormComponent {
     return notes === saved ? undefined : notes;
   }
 
+  /** Champs d'état civil modifiés ; une chaîne vide efface la valeur enregistrée, sauf le sexe, seulement corrigible. */
+  private civilChanges(): Partial<StudentProfile> {
+    if (!this.showDateOfBirth()) return {};
+    const student = this.student();
+    const placeOfBirth = this.placeOfBirth.trim();
+    const nationalStudentNumber = this.nationalStudentNumber.replace(/\s+/g, '').toUpperCase();
+    return {
+      ...(this.gender && this.gender !== student?.gender ? { gender: this.gender } : {}),
+      ...(placeOfBirth !== (student?.placeOfBirth ?? '') ? { placeOfBirth } : {}),
+      ...(nationalStudentNumber !== (student?.nationalStudentNumber ?? '') ? { nationalStudentNumber } : {})
+    };
+  }
+
   snapshot(): { firstName: string; lastName: string; healthNotes?: string } { const health = this.healthChange(); return { firstName: this.firstName, lastName: this.lastName, ...(health === undefined ? {} : { healthNotes: health }) }; }
   submit(): void { this.save(); }
 
   canClose(): boolean {
     if (this.saving()) return false;
     const student = this.student();
-    if (student ? this.firstName.trim() === student.firstName && this.lastName.trim() === student.lastName && this.healthChange() === undefined && this.dateOfBirth === (student.dateOfBirth ?? '') : !(this.firstName.trim() || this.lastName.trim() || this.dateOfBirth || this.healthNotes)) return true;
+    if (student ? this.firstName.trim() === student.firstName && this.lastName.trim() === student.lastName && this.healthChange() === undefined && this.dateOfBirth === (student.dateOfBirth ?? '') && !Object.keys(this.civilChanges()).length : !(this.firstName.trim() || this.lastName.trim() || this.dateOfBirth || this.healthNotes || Object.keys(this.civilChanges()).length)) return true;
     this.confirmation.confirm('Abandonner la saisie de cet élève ?', () => this.canceled.emit());
     return false;
   }
@@ -117,7 +134,9 @@ export class StudentFormComponent {
     // Le contrat autorise la correction de la date de naissance, jamais son effacement.
     if (existing && this.showDateOfBirth() && existing.dateOfBirth && !this.dateOfBirth) { this.error.set('La date de naissance peut être corrigée, mais pas effacée.'); return; }
     if (this.healthNotes.length > 4000) { this.error.set('Le champ Santé est limité à 4 000 caractères.'); return; }
-    const changes: Partial<Pick<Student, 'firstName' | 'lastName' | 'healthNotes' | 'dateOfBirth'>> = {};
+    const civil = this.civilChanges();
+    if (civil.nationalStudentNumber && !/^[A-Z0-9][A-Z0-9/-]{0,29}$/.test(civil.nationalStudentNumber)) { this.error.set('Le matricule national accepte 30 lettres, chiffres, tirets ou barres obliques.'); return; }
+    const changes: Partial<StudentProfile> = { ...civil };
     if (existing) {
       if (firstName !== existing.firstName) changes.firstName = firstName;
       if (lastName !== existing.lastName) changes.lastName = lastName;
@@ -132,14 +151,14 @@ export class StudentFormComponent {
     this.saving.set(true); this.busyChange.emit(true); this.error.set(null);
     const request = existing
       ? this.api.updateStudent(this.establishmentId(), existing.id, changes)
-      : this.api.createStudent(this.establishmentId(), { firstName, lastName, ...(this.healthNotes.trim() ? {healthNotes:this.healthNotes.trim()} : {}), ...(this.showDateOfBirth() && this.dateOfBirth ? { dateOfBirth: this.dateOfBirth } : {}) });
+      : this.api.createStudent(this.establishmentId(), { firstName, lastName, ...(this.healthNotes.trim() ? {healthNotes:this.healthNotes.trim()} : {}), ...(this.showDateOfBirth() && this.dateOfBirth ? { dateOfBirth: this.dateOfBirth } : {}), ...civil });
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (student) => {
         this.saving.set(false); this.busyChange.emit(false);
         if (existing) { this.updated.emit(student); }
-        else { this.firstName = ''; this.lastName = ''; this.dateOfBirth = ''; this.healthNotes = ''; this.created.emit(student); }
+        else { this.firstName = ''; this.lastName = ''; this.dateOfBirth = ''; this.healthNotes = ''; this.gender = ''; this.placeOfBirth = ''; this.nationalStudentNumber = ''; this.created.emit(student); }
       },
-      error: (error: unknown) => { this.saving.set(false); this.busyChange.emit(false); this.error.set(error instanceof HttpErrorResponse && error.status === 404 ? 'Cet établissement est absent ou inaccessible.' : apiError(error)); }
+      error: (error: unknown) => { this.saving.set(false); this.busyChange.emit(false); this.error.set(error instanceof HttpErrorResponse && error.status === 404 ? 'Cet établissement est absent ou inaccessible.' : error instanceof HttpErrorResponse && error.error?.code === 'NATIONAL_STUDENT_NUMBER_TAKEN' ? 'Ce matricule national est déjà porté par un autre élève de l’établissement.' : apiError(error)); }
     });
   }
 }

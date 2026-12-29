@@ -26,7 +26,9 @@ export class EstablishmentTypePickerComponent {
   }
 
   protected toggle(type: EstablishmentType, checked: boolean): void {
-    const current = this.value().filter((item) => item !== type);
+    // Un établissement est collège (privé) ou lycée (public), jamais les deux : cocher l'un décoche l'autre.
+    const excluded = !checked ? null : type === 'COLLEGE' ? 'LYCEE' : type === 'LYCEE' ? 'COLLEGE' : null;
+    const current = this.value().filter((item) => item !== type && item !== excluded);
     this.value.set(normalizeEstablishmentTypes(checked ? [...current, type] : current));
   }
 }

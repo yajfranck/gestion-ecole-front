@@ -50,5 +50,11 @@ describe('GuardianFormComponent', () => {
     fixture.componentInstance.submit();expect(submitted).toHaveBeenCalledWith([{...value,phone:'+237 123',postalAddress:'BP 10',relationship:'AUNT'}]);
     expect(fixture.nativeElement.querySelectorAll('select option').length).toBe(7);
   });
-
+  it('accepte un tuteur sans e-mail s’il a un numéro de mobile valide', async () => {
+    const fixture = await setup([{ ...value, email: '', phone: '222 11 22 33' } as typeof value]);
+    const submitted = jasmine.createSpy('submitted'); fixture.componentInstance.submitted.subscribe(submitted);
+    fixture.componentInstance.submit(); expect(submitted).not.toHaveBeenCalled();
+    fixture.componentRef.setInput('initialValues', [{ ...value, email: '', phone: '699 11 22 33' }]); fixture.detectChanges(); await fixture.whenStable();
+    fixture.componentInstance.submit(); expect(submitted).toHaveBeenCalledOnceWith([{ ...value, email: '', phone: '699 11 22 33' }]);
+  });
 });

@@ -6,7 +6,7 @@
       <p class="form-hint md:col-span-2">Ces trois champs valent pour tous les enfants de ce tuteur. Un nouvel e-mail annule les invitations en attente et en envoie une à la nouvelle adresse.</p>
       <label class="form-field"><span class="form-label is-required">Prénom</span><input class="form-control" name="guardianFirstName" maxlength="100" required [(ngModel)]="firstName"></label>
       <label class="form-field"><span class="form-label is-required">Nom</span><input class="form-control" name="guardianLastName" maxlength="100" required [(ngModel)]="lastName"></label>
-      <label class="form-field form-field-wide"><span class="form-label is-required">E-mail</span><input class="form-control" name="guardianEmail" type="email" maxlength="254" required [(ngModel)]="email"><span class="form-hint">Identifiant de connexion du tuteur ; il peut être corrigé mais pas effacé.</span></label>
+      <label class="form-field form-field-wide"><span class="form-label" [class.is-required]="!!guardian().email">E-mail</span><input class="form-control" name="guardianEmail" type="email" maxlength="254" [required]="!!guardian().email" [(ngModel)]="email"><span class="form-hint">Identifiant de connexion du tuteur ; il peut être corrigé mais pas effacé.</span></label>
     </fieldset>
     <fieldset class="form-row min-w-0 border-0 p-0" [disabled]="saving()">
       <p class="form-group-title md:col-span-2">Coordonnées pour cet élève</p>

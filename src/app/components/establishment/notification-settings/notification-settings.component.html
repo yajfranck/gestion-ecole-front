@@ -1,0 +1,21 @@
+<section class="section" aria-labelledby="notification-settings-title">
+  <div class="section-header"><div>
+    <h2 id="notification-settings-title" class="section-title">SMS aux parents</h2>
+    <p class="section-hint">Les SMS sont facturés à l’envoi.</p>
+  </div></div>
+  @if (settings(); as current) {
+    <form class="section-body space-y-4" (ngSubmit)="save()" [attr.aria-busy]="saving()">
+      @if (!current.smsAvailable) { <p class="rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" role="status">Aucun service SMS n’est configuré sur la plateforme : aucun SMS ne partira.</p> }
+      <fieldset class="m-0 min-w-0 space-y-2 border-0 p-0" [disabled]="saving() || !editable()">
+        <legend class="form-label">Envoyer un SMS pour</legend>
+        <label class="flex min-h-11 items-center gap-3 text-sm text-ink-2"><input type="checkbox" name="smsAbsence" [(ngModel)]="form.smsAbsence">Une absence non justifiée</label>
+        <label class="flex min-h-11 items-center gap-3 text-sm text-ink-2"><input type="checkbox" name="smsPaymentReminder" [(ngModel)]="form.smsPaymentReminder">Un rappel de paiement</label>
+        <label class="flex min-h-11 items-center gap-3 text-sm text-ink-2"><input type="checkbox" name="smsReportCard" [(ngModel)]="form.smsReportCard">La publication d’un bulletin</label>
+        <label class="form-field form-field-compact"><span class="form-label is-required">Limite de SMS par mois</span><input class="form-control" type="number" name="monthlySmsLimit" min="0" max="100000" step="1" required [(ngModel)]="form.monthlySmsLimit"></label>
+      </fieldset>
+      <p class="text-sm text-ink-3">Ce mois-ci : {{ current.smsUsedThisMonth }} SMS utilisés sur {{ current.monthlySmsLimit }}@if (current.smsFailedThisMonth) {, {{ current.smsFailedThisMonth }} non envoyés}.</p>
+      @if (editable()) { <div class="form-actions"><button class="btn btn-primary" type="submit" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer' }}</button></div> }
+    </form>
+  } @else if (!error()) { <p class="state-loading" aria-live="polite">Chargement des réglages…</p> }
+  @if (error()) { <div class="section-body"><p class="form-error" role="alert">{{ error() }}</p>@if (!settings()) { <button class="state-retry" type="button" (click)="load()">Réessayer</button> }</div> }
+</section>

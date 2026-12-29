@@ -1,0 +1,33 @@
+<section class="mt-4" [attr.aria-busy]="loading()">
+  @if (error()) {
+    <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="retry()">Réessayer</button></div>
+  } @else if (week(); as current) {
+    <div class="flex flex-wrap items-center gap-2">
+      <button class="btn btn-secondary" type="button" (click)="go(-1)" [disabled]="loading() || !neighbour(-1)">Semaine précédente</button>
+      <h2 class="section-title min-w-0 flex-1 text-center" aria-live="polite">Du {{ current.startsOn | date:'dd/MM/yyyy' }} au {{ current.endsOn | date:'dd/MM/yyyy' }}@if (current.classroomName) { · {{ current.classroomName }} }</h2>
+      <button class="btn btn-secondary" type="button" (click)="go(1)" [disabled]="loading() || !neighbour(1)">Semaine suivante</button>
+    </div>
+    @if (!current.classroomName) {
+      <p class="state-empty">Votre enfant n’est pas encore affecté à une salle. Son emploi du temps s’affichera ensuite.</p>
+    } @else {
+      @if (!hasLessons(current)) { <p class="state-empty">Aucun cours prévu cette semaine.</p> }
+      <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        @for (day of current.days; track day.date) {
+          @if (day.lessons.length || day.nonWorkingDay) {
+            <article class="rounded-lg border border-line p-4">
+              <h3 class="font-semibold first-letter:uppercase">{{ day.date | date:'EEEE d MMMM' }}</h3>
+              @if (day.nonWorkingDay) { <p class="mt-2 text-sm text-ink-4">{{ day.nonWorkingDay }}</p> }
+              <ul class="mt-2 grid gap-2 text-sm">
+                @for (lesson of day.lessons; track lesson.startTime) {
+                  <li><span class="font-medium">{{ time(lesson.startTime) }} – {{ time(lesson.endTime) }}</span> {{ lesson.subjectName }}
+                    @if (lesson.teacherName || lesson.roomCode) { <span class="block text-xs text-ink-4">{{ lesson.teacherName }}@if (lesson.teacherName && lesson.roomCode) { · }@if (lesson.roomCode) {Local {{ lesson.roomCode }}}</span> }
+                  </li>
+                }
+              </ul>
+            </article>
+          }
+        }
+      </div>
+    }
+  } @else { <p class="state-loading" role="status">Chargement de l’emploi du temps…</p> }
+</section>

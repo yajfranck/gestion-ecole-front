@@ -1,10 +1,11 @@
+import { INTL_LOCALE } from '../../../i18n/language';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SubscriptionAccessService } from '../../../core/subscription-access.service';
 import { SUBSCRIPTION_READ_ONLY_MESSAGE } from '../../../shared/subscription-error';
 import { formatMoney } from '../../../shared/tuition';
 
-const day = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' });
+const day = new Intl.DateTimeFormat(INTL_LOCALE, { dateStyle: 'long', timeZone: 'UTC' });
 
 /** Avertissement affiché dans l'espace de l'école : échéance proche, retard ou lecture seule. */
 @Component({

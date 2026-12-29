@@ -79,11 +79,15 @@ export class AuthService {
   /** Stable d'un renouvellement à l'autre, différent après chaque connexion ou déconnexion. */
   get connectionId(): number { return this.connection; }
 
-  login(credentials: LoginCredentials) {
+  login(credentials: LoginCredentials) { return this.connect('login', credentials); }
+
+  loginWithPhone(phone: string, code: string) { return this.connect('login/phone', { phone, code }); }
+
+  private connect(path: string, body: object) {
     return defer(() => {
       this.clearSession();
       const revision = this.sessionRevision;
-      return this.http.post<AuthTokens>(`${this.apiUrl}/login`, credentials)
+      return this.http.post<AuthTokens>(`${this.apiUrl}/${path}`, body)
         .pipe(tap((tokens) => {
           if (revision !== this.sessionRevision) return;
           this.connection++;
@@ -106,7 +110,8 @@ export class AuthService {
         if (connection !== this.connection || this.session()?.refreshToken !== refreshToken) return of(!!this.session() && !this.restoring());
         // Une panne réseau ne doit pas supprimer une session récupérable.
         if (error instanceof HttpErrorResponse && error.status === 401) this.clearSession();
-        return of(false);
+        // Page déjà ouverte : elle reste utilisable hors ligne, le serveur contrôle chaque requête à son retour.
+        return of(error instanceof HttpErrorResponse && error.status === 0 && !this.restoring());
       })
     );
   }

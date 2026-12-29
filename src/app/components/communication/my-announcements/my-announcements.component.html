@@ -22,7 +22,7 @@
               </span>
               @if (!item.read) { <span class="status-badge status-warning shrink-0">Non lue</span> }
             </button>
-            <p class="whitespace-pre-wrap break-words px-5 pb-5 text-sm leading-7 text-ink-2 sm:px-6" [id]="'announcement-' + item.id" [hidden]="openId() !== item.id">{{ item.body }}</p>
+            <p class="whitespace-pre-wrap break-words px-5 pb-5 text-sm leading-7 text-ink-2 sm:px-6" [id]="'announcement-' + item.id" [hidden]="openId() !== item.id" translate="no">{{ item.body }}</p>
           </li>
         } @empty { <li class="state-empty">{{ unreadOnly() ? 'Toutes vos annonces sont lues.' : 'Aucune annonce reçue.' }}</li> }
       </ul>

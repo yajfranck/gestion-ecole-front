@@ -19,6 +19,8 @@ import { ClassroomService } from '../../../service/classroom-service/classroom.s
 import { Classroom } from '../../../models/classroom/classroom.model';
 import { PendingChangesService } from '../../../shared/pending-changes.service';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
+import { OfflineStore, saveKey, unreachable } from '../../../core/offline-store';
+import { OfflineSyncService } from '../../../service/offline-sync-service/offline-sync.service';
 import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
@@ -38,6 +40,8 @@ export class AttendanceSheetComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private readonly years = inject(AcademicYearService);
   private readonly attendance = inject(AttendanceService);
+  private readonly offline = inject(OfflineStore);
+  private readonly sync = inject(OfflineSyncService);
   private readonly classroomsApi = inject(ClassroomService);
   protected readonly access = inject(WorkspaceAccessService);
   protected readonly context = inject(WorkspaceContextService);
@@ -68,6 +72,8 @@ export class AttendanceSheetComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.route.parent!.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.reset());
+    // La feuille porte alors une nouvelle version, exigée par la saisie suivante.
+    this.sync.sent.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(key => { if (key === this.offlineKey() && !this.pending.dirty()) this.load(); });
   }
 
   ngOnDestroy(): void {
@@ -260,11 +266,29 @@ export class AttendanceSheetComponent implements OnInit, OnDestroy {
         this.success.set('Appel enregistré.');
       },
       error: (error: unknown) => {
+        if (unreachable(error) && this.keepOffline(entries)) return;
         this.pending.saving.set(false);
         this.conflict.set(error instanceof HttpErrorResponse && error.status === 409);
         this.fail(error);
       }
     });
+  }
+
+  private offlineScope() {
+    const year = this.year();
+    return { establishmentId: year?.establishmentId ?? '', academicYearId: year?.id ?? '', classId: this.classId(), classroomId: this.classroomId(), date: this.date() };
+  }
+
+  private offlineKey(): string { return saveKey({ kind: 'ATTENDANCE', scope: this.offlineScope(), entries: [], label: '', savedAt: '' }); }
+
+  private keepOffline(entries: AttendanceInput[]): boolean {
+    const scope = this.offlineScope();
+    const label = `Appel du ${scope.date.split('-').reverse().join('/')} · ${this.rooms().find(room => room.id === scope.classroomId)?.name ?? ''}`;
+    if (!this.offline.add({ kind: 'ATTENDANCE', scope, entries, label, savedAt: new Date().toISOString() })) return false;
+    this.accept({ establishmentId: scope.establishmentId, academicYearId: scope.academicYearId, schoolClassId: scope.classId, classroomId: scope.classroomId, date: scope.date,
+      presentCount: this.present(), absentCount: this.absent(), lateCount: this.late(), unreportedCount: this.unreported(), entries: this.rows() });
+    this.success.set('Hors ligne : appel gardé sur cet appareil. Il partira au retour du réseau.');
+    return true;
   }
 
   private accept(sheet: AttendanceSheet): void {

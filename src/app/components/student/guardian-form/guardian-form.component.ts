@@ -1,7 +1,7 @@
 import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 import { FormControl, FormsModule, Validators } from '@angular/forms';
 import { LucidePencil, LucidePlus, LucideTrash2 } from '@lucide/angular';
-import { GUARDIAN_RELATIONSHIPS, GuardianRelationship, Guardian, LinkGuardianRequest } from '../../../models/guardian/guardian.model';
+import { GUARDIAN_RELATIONSHIPS, GuardianRelationship, Guardian, guardianKey, LinkGuardianRequest, validMobile } from '../../../models/guardian/guardian.model';
 
 interface GuardianRow {
   key: string;
@@ -31,7 +31,7 @@ export class GuardianFormComponent {
   private nextId = 0;
   protected readonly relationships = Object.entries(GUARDIAN_RELATIONSHIPS);
   protected readonly rows = computed<GuardianRow[]>(() => [
-    ...this.guardians().map(guardian => ({ key: `saved-${guardian.id}`, value: guardian, guardian, editing: false })),
+    ...this.guardians().map(guardian => ({ key: `saved-${guardian.id}`, value: { ...guardian, email: guardian.email ?? '' }, guardian, editing: false })),
     ...this.drafts()
   ]);
   protected readonly draftCount = computed(() => this.drafts().length);
@@ -40,8 +40,8 @@ export class GuardianFormComponent {
     effect(() => {
       const initial = this.initialValues();
       untracked(() => {
-        const registered = new Set(this.guardians().map(guardian => guardian.email.trim().toLowerCase()));
-        const values = initial.filter(value => this.hasContent(value) && !registered.has(value.email.trim().toLowerCase()));
+        const registered = new Set(this.guardians().map(guardianKey));
+        const values = initial.filter(value => this.hasContent(value) && !registered.has(guardianKey(value)));
         this.drafts.set((values.length ? values : !this.guardians().length && this.canLink() ? [{ firstName: '', lastName: '', email: '' }] : [])
           .map(value => this.row(value)));
       });
@@ -50,9 +50,8 @@ export class GuardianFormComponent {
 
   snapshot(): LinkGuardianRequest[] { return this.drafts().map(row => ({ ...row.value })); }
 
-  accept(guardian: Pick<Guardian, 'email'>): void {
-    const email = guardian.email.trim().toLowerCase();
-    this.drafts.update(rows => rows.filter(row => row.value.email.trim().toLowerCase() !== email));
+  accept(guardian: Pick<Guardian, 'email' | 'phone'>): void {
+    this.drafts.update(rows => rows.filter(row => guardianKey(row.value) !== guardianKey(guardian)));
     this.draftsChanged.emit();
   }
 
@@ -92,9 +91,9 @@ export class GuardianFormComponent {
     this.error.set(null);
     if (!requests.length && !this.guardians().length) { this.error.set('Renseignez au moins un tuteur.'); return; }
     if (requests.length && !this.canLink()) { this.error.set('Votre compte ne permet pas d’enregistrer ces tuteurs.'); return; }
-    if (requests.some(value => !this.valid(value))) { this.error.set('Vérifiez le prénom, le nom (100 caractères maximum chacun) et l’adresse e-mail (254 caractères maximum).'); return; }
-    const emails = [...this.guardians().map(value => value.email.trim().toLowerCase()), ...requests.map(value => value.email)];
-    if (new Set(emails).size !== emails.length) { this.error.set('Chaque tuteur doit avoir une adresse e-mail différente.'); return; }
+    if (requests.some(value => !this.valid(value))) { this.error.set('Vérifiez le prénom, le nom (100 caractères maximum chacun), l’adresse e-mail (254 caractères maximum) ou, sans e-mail, le numéro de mobile.'); return; }
+    const keys = [...this.guardians(), ...requests].map(guardianKey);
+    if (new Set(keys).size !== keys.length) { this.error.set('Chaque tuteur doit avoir une adresse e-mail différente, ou un numéro différent sans e-mail.'); return; }
     this.submitted.emit(requests);
   }
 
@@ -102,7 +101,7 @@ export class GuardianFormComponent {
   private hasContent(value: LinkGuardianRequest): boolean { return !!(value.firstName.trim() || value.lastName.trim() || value.email.trim() || value.phone?.trim() || value.postalAddress?.trim() || value.relationship); }
   private valid(value: LinkGuardianRequest): boolean {
     return !!value.firstName.trim() && value.firstName.trim().length <= 100 && !!value.lastName.trim() && value.lastName.trim().length <= 100
-      && !!value.email.trim() && value.email.trim().length <= 254 && !Validators.email(new FormControl(value.email.trim())) && (value.phone?.length ?? 0) <= 40 && (value.postalAddress?.length ?? 0) <= 254
+      && (value.email.trim() ? value.email.trim().length <= 254 && !Validators.email(new FormControl(value.email.trim())) : validMobile(value.phone)) && (value.phone?.length ?? 0) <= 40 && (value.postalAddress?.length ?? 0) <= 254
       && (!value.relationship || value.relationship in GUARDIAN_RELATIONSHIPS);
   }
 }

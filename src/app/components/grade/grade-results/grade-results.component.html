@@ -1,0 +1,41 @@
+<section class="section mt-5" aria-labelledby="grade-results-title" [attr.aria-busy]="busy()">
+  <div class="section-header"><div><h3 id="grade-results-title" class="section-title">Résultats</h3>
+      @if (results(); as current) { <p class="section-hint">{{ current.published ? 'Bulletins publiés : visibles par les parents, notes verrouillées.' : 'Calcul provisoire, visible seulement par l’école.' }}</p> }</div>
+    @if (canPublish() && results(); as current) {
+      @if (current.published) { <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="withdraw()">Retirer la publication</button> }
+      @else { <button class="btn btn-primary" type="button" [disabled]="busy() || !current.cards.length" (click)="publish()">Publier les bulletins</button> }
+    }
+  </div>
+  <div class="filter-bar"><label class="form-field"><span class="form-label">Période ou trimestre</span><select class="form-control" name="resultScope" [ngModel]="scopeId()" (ngModelChange)="scopeId.set($event)" [disabled]="busy()">
+    @for (item of options(); track item.id) { <option [value]="item.id">{{ item.name }}</option> }
+  </select></label></div>
+  @if (error() && !opened()) { <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="reload()">Recharger</button></div> }
+  @if (!options().length) { <p class="state-empty">Créez d’abord les périodes de l’année dans le calendrier scolaire.</p> }
+  @else if (busy() && !results()) { <p class="state-loading" role="status">Calcul des moyennes…</p> }
+  @else if (results()) {
+    <div class="table-wrap"><table class="w-full min-w-[40rem] text-left text-sm">
+      <caption class="sr-only">Classement de la salle</caption>
+      <thead class="table-head"><tr><th scope="col" class="px-5 py-3">Rang</th><th scope="col" class="px-5 py-3">Élève</th><th scope="col" class="px-5 py-3 text-right">Moyenne</th><th scope="col" class="px-5 py-3">Mention</th><th scope="col" class="px-5 py-3">Conseil de classe</th><th scope="col" class="px-5 py-3 text-right">Actions</th></tr></thead>
+      <tbody class="divide-y divide-line-soft">@for (card of cards(); track card.studentId) {
+        <tr><td class="px-5 py-3">{{ rank(card.rank) }}</td><th scope="row" class="px-5 py-3 font-medium text-ink">{{ card.lastName }} {{ card.firstName }}</th>
+          <td class="px-5 py-3 text-right font-semibold tabular-nums" [class.text-danger]="card.average !== null && card.average < card.passingAverage">{{ grade(card.average) }}</td><td class="px-5 py-3">{{ card.mention ?? '—' }}</td><td class="px-5 py-3 text-ink-3">{{ card.decision ?? card.appreciation ?? '—' }}</td>
+          <td class="px-5 py-3 text-right"><app-table-actions [label]="'Actions de ' + card.lastName + ' ' + card.firstName"><button appTableAction="view" type="button" (click)="open(card)">Voir le bulletin</button>@if (results()?.published) { <button appTableAction="receipt" type="button" [disabled]="busy()" (click)="download(card)">Télécharger le PDF</button> }</app-table-actions></td></tr>
+      } @empty { <tr><td class="px-5 py-3" colspan="6">Aucun élève n’est inscrit dans cette salle.</td></tr> }</tbody>
+    </table></div>
+  }
+</section>
+@if (opened(); as card) {
+  <app-dialog [title]="card.lastName + ' ' + card.firstName + ' · ' + card.scopeName" size="wide" [busy]="busy()" (dismiss)="opened.set(null)">
+    <div class="section-body">
+      <app-report-card [card]="card" />
+      @if (canPublish() && !results()?.published) {
+        <form class="form-grid mt-5 px-0" (ngSubmit)="saveCouncil(card)">
+          <label class="form-field form-field-wide"><span class="form-label">Appréciation du conseil de classe</span><textarea class="form-control" name="councilAppreciation" rows="3" maxlength="500" [(ngModel)]="appreciation" [disabled]="busy()"></textarea></label>
+          <label class="form-field form-field-wide"><span class="form-label">Décision</span><input class="form-control" name="councilDecision" list="council-decisions" maxlength="100" [(ngModel)]="decision" [disabled]="busy()"><datalist id="council-decisions">@for (item of decisions; track item) { <option [value]="item"></option> }</datalist></label>
+          @if (error()) { <p class="form-error form-field-wide" role="alert">{{ error() }}</p> }
+          <div class="form-actions"><button class="btn btn-primary" [disabled]="busy()">Enregistrer</button></div>
+        </form>
+      }
+    </div>
+  </app-dialog>
+}

@@ -9,7 +9,8 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const apiUrl = environment.apiUrl.replace(/\/$/, '');
   const isApiRequest = request.url === apiUrl || request.url.startsWith(`${apiUrl}/`);
   // Routes publiques : ni jeton, ni rafraîchissement sur 401 (sinon la déconnexion bouclerait).
-  const isAuthRequest = ['login', 'refresh', 'logout', 'password-resets', 'password-resets/confirm'].some((route) => request.url === `${apiUrl}/${route}`);
+  const isAuthRequest = ['login', 'login/methods', 'login/phone', 'login/phone/code', 'refresh', 'logout', 'password-resets', 'password-resets/confirm'].some((route) => request.url === `${apiUrl}/${route}`)
+    || request.url.startsWith(`${apiUrl}/document-verifications/`);
 
   if (!isApiRequest || isAuthRequest) {
     return next(request);

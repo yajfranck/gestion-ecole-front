@@ -1,0 +1,14 @@
+<div class="inline-flex divide-x divide-line-strong overflow-hidden rounded-lg border border-line-strong bg-surface" role="group" aria-label="Langue de l’interface">
+  @for (language of languages; track language.code) {
+    <button
+      class="min-h-11 min-w-11 px-3 text-sm font-semibold text-ink-3 uppercase transition-colors hover:text-brand-700 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500 aria-pressed:bg-brand-50 aria-pressed:text-brand-700"
+      type="button"
+      translate="no"
+      [attr.lang]="language.code"
+      [attr.aria-label]="language.name"
+      [attr.aria-pressed]="language.code === current"
+      [title]="language.name"
+      (click)="choose(language.code)"
+    >{{ language.code }}</button>
+  }
+</div>

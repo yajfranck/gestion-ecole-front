@@ -1,3 +1,4 @@
+import { INTL_LOCALE } from '../../../i18n/language';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -43,7 +44,7 @@ export class AuditLogComponent {
   protected readonly result = signal<AuditEventPage | null>(null);
   protected readonly timeZone = computed(() => this.result()?.timeZone);
   /** Le `DatePipe` n'accepte pas de fuseau nommé. */
-  private readonly dateFormat = computed(() => new Intl.DateTimeFormat('fr-FR', {
+  private readonly dateFormat = computed(() => new Intl.DateTimeFormat(INTL_LOCALE, {
     day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: this.timeZone()
   }));
   protected readonly loading = signal(false);

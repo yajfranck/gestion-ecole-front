@@ -1,3 +1,5 @@
+import { OnlinePaymentService } from '../../../service/online-payment-service/online-payment.service';
+import { AbsenceJustificationService } from '../../../service/absence-justification-service/absence-justification.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -9,7 +11,8 @@ import { pageOf } from '../../../testing/page-fixture';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { GuardianService } from '../../../service/guardian-service/guardian.service';
 import { GuardianPortalService } from '../../../service/guardian-service/guardian-portal.service';
-import { GuardianChildSummary } from '../../../models/guardian/guardian-portal.model';
+import { FileDownloadService } from '../../../service/file-download-service/file-download.service';
+import { GuardianChildSummary, GuardianPayment } from '../../../models/guardian/guardian-portal.model';
 import { AcademicYear } from '../../../models/academic-year/academic-year.model';
 import { AcademicYearService } from '../../../service/academic-year-service/academic-year.service';
 
@@ -24,7 +27,7 @@ describe('GuardianChildDetailComponent', () => {
   const query = new BehaviorSubject(convertToParamMap({ academicYearId: yearId }));
   const children = { getMyChildren: jasmine.createSpy('getMyChildren') };
   const calendar = jasmine.createSpyObj('AcademicYearService', ['getAcademicYears']);
-  const portal = jasmine.createSpyObj('GuardianPortalService', ['summary', 'fees', 'payments', 'allPayments', 'attendance']);
+  const portal = jasmine.createSpyObj('GuardianPortalService', ['summary', 'fees', 'payments', 'allPayments', 'attendance', 'timetable', 'receipt', 'certificate', 'certificateAvailability']);
   const summary = { studentId: 'child', establishmentId: 'school', academicYearId: yearId, firstName: 'Ada', lastName: 'Exemple', establishmentName: 'École', academicYearName: '2026-2027', schoolClassName: '6e', startsOn: '2026-09-01', endsOn: '2027-06-30', balances: [{ currency: 'XAF', amountBilled: 100, amountPaid: 30, balance: 70 }] } as GuardianChildSummary;
   beforeEach(() => {
     params.next(convertToParamMap({ studentId: 'child' }));
@@ -44,7 +47,7 @@ describe('GuardianChildDetailComponent', () => {
     portal.payments.and.returnValue(of(pageOf([])));
     TestBed.configureTestingModule({ imports: [GuardianChildDetailComponent], providers: [provideZonelessChangeDetection(), provideRouter([]), providePermissionFixture(['can_guardian_read_children']),
       { provide: ActivatedRoute, useValue: { paramMap: params, queryParamMap: query } },
-      { provide: GuardianService, useValue: children }, { provide: GuardianPortalService, useValue: portal },
+      { provide: GuardianService, useValue: children }, { provide: AbsenceJustificationService, useValue: { mine: () => of([]) } }, { provide: GuardianPortalService, useValue: portal }, { provide: OnlinePaymentService, useValue: { mine: () => of([]) } },
       { provide: AcademicYearService, useValue: calendar }] });
   });
 
@@ -64,11 +67,33 @@ describe('GuardianChildDetailComponent', () => {
     expect(portal.attendance).not.toHaveBeenCalled();
   });
 
+  it('rouvre les frais au retour d’un paiement en ligne', async () => {
+    query.next(convertToParamMap({ academicYearId: yearId, tab: 'fees' }));
+    await create();
+    expect(portal.fees).toHaveBeenCalledTimes(1);
+  });
+
   it('masque les rubriques des modules coupés pour l’école de l’enfant', async () => {
     spyOn(TestBed.inject(WorkspaceAccessService), 'moduleEnabled').and.callFake((id, module) => id !== 'school' || module === 'ATTENDANCE');
     const root = (await create()).nativeElement as HTMLElement;
     expect(root.textContent).toContain('Présences et absences');
-    for (const hidden of ['Frais et paiements', 'Total facturé', 'Cours et devoirs', 'Séances à distance']) expect(root.textContent).not.toContain(hidden);
+    for (const hidden of ['Frais et paiements', 'Total facturé', 'Cours et devoirs', 'Séances à distance', 'Emploi du temps']) expect(root.textContent).not.toContain(hidden);
+  });
+
+  it('télécharge le reçu, et le certificat seulement s’il peut être délivré', async () => {
+    const save = spyOn(TestBed.inject(FileDownloadService), 'save'); const blob = new Blob(['pdf']);
+    portal.receipt.and.returnValue(of(blob)); portal.certificate.and.returnValue(of(blob));
+    portal.certificateAvailability.and.returnValue(of({ available: false, reason: 'REQUIRED_FEES_UNPAID', unpaidFeeTypes: ['Inscription'] }));
+    const component = (await create()).componentInstance;
+    component['downloadReceipt']({ id: 'payment', receiptNumber: 'R-1' } as GuardianPayment);
+    expect(portal.receipt).toHaveBeenCalledOnceWith('school', 'child', yearId, 'payment');
+    expect(save).toHaveBeenCalledOnceWith(blob, 'recu-R-1.pdf');
+    component['downloadCertificate']();
+    expect(portal.certificate).not.toHaveBeenCalled(); expect(component['detailError']()).toContain('Inscription');
+    portal.certificateAvailability.and.returnValue(of({ available: true, reason: null, unpaidFeeTypes: [] }));
+    component['downloadCertificate']();
+    expect(portal.certificate).toHaveBeenCalledOnceWith('school', 'child', yearId);
+    expect(save).toHaveBeenCalledTimes(2); expect(component['downloading']()).toBeFalse();
   });
 
   it('ne consulte jamais un enfant non retourné par Mes enfants', async () => {

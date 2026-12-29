@@ -19,7 +19,7 @@ describe('AuthenticatedLayoutComponent', () => {
       provideRouter([]),
       provideHttpClient(),
       provideHttpClientTesting(),
-      { provide: AuthService, useValue: { logout: jasmine.createSpy('logout') } },
+      { provide: AuthService, useValue: { session: signal(null), logout: jasmine.createSpy('logout') } },
       { provide: LicenseAccessService, useValue: { canRead: () => true, canUse: () => false, notice: () => null } },
       { provide: WorkspaceAccessService, useValue: withPermissionChecks({ has: (permission: string) => ['can_establishment_read', 'can_dashboard_read', 'can_employee_read_self', 'can_guardian_read_children'].includes(permission), hasPermission: (permission: string) => permission === 'can_establishment_read' }) }
     ]

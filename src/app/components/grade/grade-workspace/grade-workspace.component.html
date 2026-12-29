@@ -1,0 +1,37 @@
+<section class="section" aria-labelledby="grades-title">
+  <div class="section-header"><div>
+    <h2 id="grades-title" class="page-heading">Notes et bulletins</h2>
+    <p class="section-hint">Saisissez les notes, contrôlez les moyennes, puis publiez les bulletins aux parents.</p>
+  </div></div>
+  <div class="flex flex-wrap gap-2 px-5 pb-4 sm:px-6" role="tablist" aria-label="Notes et bulletins">
+    <button class="btn btn-secondary" type="button" role="tab" [attr.aria-selected]="tab() === 'entry'" (click)="open('entry')">Saisie des notes</button>
+    <button class="btn btn-secondary" type="button" role="tab" [attr.aria-selected]="tab() === 'results'" (click)="open('results')">Résultats et bulletins</button>
+    @if (canConfigure()) { <button class="btn btn-secondary" type="button" role="tab" [attr.aria-selected]="tab() === 'settings'" (click)="open('settings')">Réglages</button> }
+  </div>
+  @if (error()) { <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="retry()">Réessayer</button></div> }
+  <div class="filter-bar">
+    <label class="form-field"><span class="form-label">Classe</span><select #classField class="form-control" name="gradeClass" [value]="classId()" (change)="selectClass(classField.value, classField)">
+      <option value="">Choisir une classe</option>@for (item of classes(); track item.id) { <option [value]="item.id" [selected]="item.id === classId()">{{ item.name }}{{ item.series ? ' ' + item.series : '' }}</option> }
+    </select></label>
+    @if (tab() !== 'settings') {
+      <label class="form-field"><span class="form-label">Salle</span><select #roomField class="form-control" name="gradeRoom" [value]="classroomId()" [disabled]="!classId()" (change)="selectRoom(roomField.value, roomField)">
+        <option value="">Choisir une salle</option>@for (item of rooms(); track item.id) { <option [value]="item.id" [selected]="item.id === classroomId()">{{ item.name }}</option> }
+      </select></label>
+    }
+  </div>
+</section>
+@if (scope(); as current) {
+  @if (settings(); as rules) {
+    @switch (tab()) {
+      @case ('entry') {
+        @if (classroomId()) { <app-grade-entry [scope]="current" [classId]="classId()" [classroomId]="classroomId()" [periods]="rules.periods" [scale]="rules.scale" /> }
+        @else { <p class="state-empty">Choisissez une classe et une salle.</p> }
+      }
+      @case ('results') {
+        @if (classroomId()) { <app-grade-results [scope]="current" [classroomId]="classroomId()" [settings]="rules" /> }
+        @else { <p class="state-empty">Choisissez une classe et une salle.</p> }
+      }
+      @case ('settings') { <app-grade-settings [scope]="current" [classId]="classId()" [settings]="rules" (saved)="settings.set($event)" /> }
+    }
+  } @else if (!error()) { <p class="state-loading" role="status">Chargement…</p> }
+}

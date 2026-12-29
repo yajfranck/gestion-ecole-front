@@ -1,0 +1,41 @@
+<section class="section mt-5" aria-labelledby="grade-rules-title">
+  <div class="section-header"><div><h3 id="grade-rules-title" class="section-title">Règles de l’année</h3><p class="section-hint">Valeurs proposées par défaut, à adapter à votre établissement. Elles valent pour toutes les classes.</p></div></div>
+  <form class="form-grid" (ngSubmit)="save()" [attr.aria-busy]="busy()">
+    <label class="form-field"><span class="form-label is-required">Barème</span><input class="form-control" type="number" min="1" max="100" step="any" name="scale" required [(ngModel)]="scale" [disabled]="busy()"></label>
+    <label class="form-field"><span class="form-label is-required">Moyenne de passage</span><input class="form-control" type="number" min="0" step="any" name="passingAverage" required [(ngModel)]="passingAverage" [disabled]="busy()"></label>
+    <fieldset class="form-field-wide min-w-0 border-0 p-0" [disabled]="busy()"><legend class="form-label">Mentions</legend>
+      @for (item of mentions(); track $index) {
+        <div class="mt-2 flex flex-wrap items-center gap-2"><label class="text-sm text-ink-3">À partir de <input class="form-control inline-block w-24" type="number" min="0" step="any" [name]="'mentionMin' + $index" [(ngModel)]="item.minimum" required></label><input class="form-control w-56" [name]="'mentionLabel' + $index" [attr.aria-label]="'Libellé de la mention ' + ($index + 1)" maxlength="60" [(ngModel)]="item.label" required><button class="btn btn-secondary" type="button" (click)="removeMention($index)" [attr.aria-label]="'Retirer la mention ' + item.label">Retirer</button></div>
+      }
+      <button class="btn btn-secondary mt-3" type="button" (click)="addMention()">Ajouter une mention</button>
+    </fieldset>
+    <fieldset class="form-field-wide min-w-0 border-0 p-0" [disabled]="busy()"><legend class="form-label">Trimestres</legend>
+      <p class="form-hint">Un trimestre fait la moyenne de ses périodes, selon leur poids.</p>
+      @for (term of terms(); track $index; let index = $index) {
+        <div class="mt-3 rounded-lg border border-line p-4">
+          <div class="flex flex-wrap items-center gap-2"><input class="form-control w-64" [name]="'termName' + index" [attr.aria-label]="'Nom du trimestre ' + (index + 1)" maxlength="100" [(ngModel)]="term.name" required><button class="btn btn-secondary" type="button" (click)="removeTerm(index)" [attr.aria-label]="'Retirer ' + term.name">Retirer</button></div>
+          @for (period of settings().periods; track period.id) {
+            <div class="mt-2 flex flex-wrap items-center gap-3 text-sm"><label class="inline-flex min-w-48 items-center gap-2"><input type="checkbox" [name]="'period' + index + period.id" [ngModel]="weight(term, period.id) !== null" (ngModelChange)="setWeight(index, period.id, $event ? 1 : null)">{{ period.name }}</label>
+              @if (weight(term, period.id) !== null) { <label class="text-ink-3">Poids <input class="form-control inline-block w-20" type="number" min="0.01" step="any" [name]="'weight' + index + period.id" [ngModel]="weight(term, period.id)" (ngModelChange)="setWeight(index, period.id, $event ?? 0)"></label> }</div>
+          } @empty { <p class="form-hint">Aucune période dans le calendrier scolaire.</p> }
+        </div>
+      }
+      <button class="btn btn-secondary mt-3" type="button" (click)="addTerm()">Ajouter un trimestre</button>
+    </fieldset>
+    @if (error()) { <p class="form-error form-field-wide" role="alert">{{ error() }}</p> }
+    <div class="form-actions"><button class="btn btn-primary" [disabled]="busy()">Enregistrer les règles</button></div>
+  </form>
+</section>
+<section class="section mt-5" aria-labelledby="coefficients-title">
+  <div class="section-header"><div><h3 id="coefficients-title" class="section-title">Coefficients de la classe</h3><p class="section-hint">Un bulletin déjà publié garde les coefficients du jour de sa publication.</p></div></div>
+  @if (!classId()) { <p class="state-empty">Choisissez une classe.</p> }
+  @else {
+    @if (coefficientError()) { <p class="state-error" role="alert">{{ coefficientError() }}</p> }
+    @if (coefficients().length) {
+      <form class="form-grid" (ngSubmit)="saveCoefficients()">
+        @for (item of coefficients(); track item.subjectId) { <label class="form-field"><span class="form-label">{{ item.subjectName }}</span><input class="form-control" type="number" min="0.01" max="100" step="any" [name]="'coefficient' + item.subjectId" required [(ngModel)]="item.coefficient" [disabled]="busy()"></label> }
+        <div class="form-actions"><button class="btn btn-primary" [disabled]="busy()">Enregistrer les coefficients</button></div>
+      </form>
+    } @else if (!coefficientError()) { <p class="state-empty">Aucune matière n’est rattachée à cette classe.</p> }
+  }
+</section>

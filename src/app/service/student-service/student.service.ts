@@ -4,7 +4,7 @@ import { inject, Injectable } from '@angular/core';
 import { EMPTY, expand, map, Observable, reduce } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Page } from '../../models/page/page.model';
-import { Student } from '../../models/student/student.model';
+import { Student, StudentProfile } from '../../models/student/student.model';
 import { StudentStatus, StudentStatusEntry, UpdateStudentStatusRequest } from '../../models/student/student-status.model';
 
 const MAX_PAGE_SIZE = 100;
@@ -38,7 +38,7 @@ export class StudentService {
 
   createStudent(
     establishmentId: string,
-    request: Pick<Student, 'firstName' | 'lastName' | 'healthNotes' | 'dateOfBirth'>
+    request: StudentProfile
   ): Observable<Student> {
     return this.http.post<Student>(
       `${this.apiUrl}/establishments/${establishmentId}/students`,
@@ -49,7 +49,7 @@ export class StudentService {
   updateStudent(
     establishmentId: string,
     studentId: string,
-    request: Partial<Pick<Student, 'firstName' | 'lastName' | 'healthNotes' | 'dateOfBirth'>>
+    request: Partial<StudentProfile>
   ): Observable<Student> {
     return this.http.patch<Student>(
       `${this.apiUrl}/establishments/${establishmentId}/students/${studentId}`,

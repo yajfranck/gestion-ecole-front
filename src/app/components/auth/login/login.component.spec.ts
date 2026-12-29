@@ -5,6 +5,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router, UrlTree } fro
 import { of, Subject, throwError } from 'rxjs';
 import { AuthService, AuthTokens } from '../../../core/auth.service';
 import { SchoolYearOnboardingService } from '../../../core/school-year-onboarding.service';
+import { PhoneAccessService } from '../../../service/phone-access-service/phone-access.service';
 import { LoginComponent } from './login.component';
 
 describe('LoginComponent', () => {
@@ -15,9 +16,11 @@ describe('LoginComponent', () => {
     establishmentId: signal<string | null>('school')
   };
   let requested: string | null;
+  let smsAvailable = false;
 
   beforeEach(() => {
     requested = null;
+    smsAvailable = false;
     auth.session.set(null);
     auth.login.calls.reset(); auth.login.and.returnValue(of({}));
     onboarding.canConfigureSchoolYear.and.returnValue(true);
@@ -28,6 +31,7 @@ describe('LoginComponent', () => {
       providers: [
         provideZonelessChangeDetection(), provideRouter([]),
         { provide: AuthService, useValue: auth },
+        { provide: PhoneAccessService, useValue: { loginMethods: () => of({ phone: smsAvailable }) } },
         { provide: SchoolYearOnboardingService, useValue: onboarding },
         { provide: ActivatedRoute, useValue: { snapshot: { get queryParamMap() { return convertToParamMap(requested ? { returnUrl: requested } : {}); } } } }
       ]
@@ -64,6 +68,15 @@ describe('LoginComponent', () => {
       expect(component['errorMessage']()).toBe(`Trop de tentatives de connexion. Réessayez dans ${delay}.`);
       expect(component['isSubmitting']()).toBeFalse();
       expect(navigate).not.toHaveBeenCalled();
+    });
+  }
+
+  for (const available of [true, false]) {
+    it(`propose la connexion par SMS seulement si elle est disponible (${available})`, () => {
+      smsAvailable = available;
+      const fixture = TestBed.createComponent(LoginComponent);
+      fixture.detectChanges();
+      expect(!!fixture.nativeElement.querySelector('a[href="/login/phone"]')).toBe(available);
     });
   }
 

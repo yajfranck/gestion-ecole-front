@@ -72,6 +72,7 @@
 </section>
 @if (selectedStudent(); as student) {
   <app-dialog [title]="student.firstName + ' ' + student.lastName" size="wide" [returnFocusTo]="profileTrigger" (dismiss)="selectedStudent.set(null)">
+    <div class="section-body"><app-picture-editor [path]="photoPath(establishmentId(), student.id)" label="Photo" [description]="'Photo de ' + student.firstName + ' ' + student.lastName" [editable]="student.enabled && access.hasPermission('can_student_update', establishmentId())" /></div>
     <app-student-status-history [student]="student" />
     @if (student.enabled) { <div class="section-body"><app-student-guardians [establishmentId]="establishmentId()" [studentId]="student.id" [readOnly]="true" /></div> }
     @if (student.enabled && canCertify(student)) { <app-enrollment-certificate [establishmentId]="establishmentId()" [academicYearId]="academicYear()" [academicYearName]="academicYearName()" [studentId]="student.id" [studentNumber]="student.studentNumber" /> }

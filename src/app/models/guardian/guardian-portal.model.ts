@@ -48,6 +48,23 @@ export interface GuardianPayment {
   reversedAmount: number;
 }
 
+export interface GuardianLesson {
+  /** `HH:mm:ss`. */
+  startTime: string;
+  endTime: string;
+  subjectName: string;
+  teacherName: string | null;
+  roomCode: string | null;
+}
+
+export interface GuardianTimetable {
+  startsOn: string;
+  endsOn: string;
+  /** `null` tant que l'école n'a pas affecté l'enfant à une salle. */
+  classroomName: string | null;
+  days: { date: string; withinAcademicYear: boolean; nonWorkingDay: string | null; lessons: GuardianLesson[] }[];
+}
+
 export interface GuardianAttendanceEntry {
   date: string;
   status: RecordedAttendanceStatus;

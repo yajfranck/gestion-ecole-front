@@ -1,3 +1,6 @@
+import { PictureService } from '../../../service/picture-service/picture.service';
+import { NEVER, of } from 'rxjs';
+import { NotificationSettingsService } from '../../../service/notification-settings-service/notification-settings.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { openFormModal } from '../../../testing/modal-fixture';
 import { withPermissionChecks } from '../../../testing/permission-fixture';
@@ -22,7 +25,7 @@ describe('EstablishmentSettingsComponent', () => {
     providers: [
       provideZonelessChangeDetection(),
       provideHttpClient(),
-      provideHttpClientTesting(),
+      provideHttpClientTesting(), { provide: PictureService, useValue: { getPicture: () => of(null) } }, { provide: NotificationSettingsService, useValue: { get: () => NEVER } },
       provideRouter([]),
       { provide: WorkspaceAccessService, useValue: withPermissionChecks({ canUpdateEstablishment: () => true, has: (permission: string) => ['can_establishment_read', 'can_establishment_update', 'can_academic_year_create', 'can_academic_year_read'].includes(permission), hasPermission: (permission: string) => ['can_establishment_read', 'can_establishment_update', 'can_academic_year_create', 'can_academic_year_read'].includes(permission) }) },
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ establishmentId: 'school-1' }) } } }

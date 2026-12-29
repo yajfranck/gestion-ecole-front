@@ -28,7 +28,7 @@
 @if (selected(); as detail) {
   <app-dialog [title]="'Demande à ' + detail.school.name" size="wide" [busy]="busy()" (dismiss)="selected.set(null)">
     <div class="section-body border-b border-line-soft">
-      @if (detail.file.instructions) { <p class="mb-4 whitespace-pre-wrap break-words text-sm leading-6 text-ink-2">{{ detail.file.instructions }}</p> }
+      @if (detail.file.instructions) { <p class="mb-4 whitespace-pre-wrap break-words text-sm leading-6 text-ink-2" translate="no">{{ detail.file.instructions }}</p> }
       <h3 class="section-title">Pièces à préparer</h3>
       <ul class="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-ink-2">
         @for (type of detail.file.documentTypes; track type.id) { <li>{{ type.label }} <span class="text-ink-4">({{ type.required ? 'obligatoire' : 'facultatif' }})</span>@if (type.instructions) { <span class="block text-ink-3">{{ type.instructions }}</span> }</li> }

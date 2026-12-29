@@ -1,0 +1,77 @@
+@if (canClose()) {
+  <section class="section" aria-labelledby="cash-desk-title">
+    <div class="section-header">
+      <div>
+        <h3 id="cash-desk-title" class="section-title">Ma caisse</h3>
+        <p class="section-hint">@if (desk(); as open) { Mouvements non clôturés depuis le {{ open.since | date: 'dd/MM/yyyy HH:mm' }}. } Comptez chaque moyen de paiement, puis signez.</p>
+      </div>
+      <button class="state-retry" type="button" [disabled]="busy()" (click)="refresh()">Actualiser</button>
+    </div>
+    @if (deskError()) { <p class="state-error" role="alert">{{ deskError() }}</p> }
+    @if (desk(); as open) {
+      @if (!open.lines.length) { <p class="state-empty">Aucun mouvement à clôturer.</p> }
+      @else {
+        <form (ngSubmit)="close()" [attr.aria-busy]="busy()">
+          <div class="table-wrap"><table class="w-full min-w-[56rem] text-left text-sm">
+            <caption class="sr-only">Montants attendus et comptés</caption>
+            <thead class="table-head"><tr>
+              <th scope="col" class="px-4 py-3">Moyen de paiement</th><th scope="col" class="px-4 py-3 text-right">Reçu</th><th scope="col" class="px-4 py-3 text-right">Rendu</th>
+              <th scope="col" class="px-4 py-3">Fonds de caisse</th><th scope="col" class="px-4 py-3 text-right">Attendu</th><th scope="col" class="px-4 py-3">Compté</th><th scope="col" class="px-4 py-3 text-right">Écart</th>
+            </tr></thead>
+            <tbody class="divide-y divide-line-soft">
+              @for (line of open.lines; track key(line)) {
+                <tr>
+                  <th scope="row" class="px-4 py-3 font-medium text-ink">{{ line.paymentMethodName }}</th>
+                  <td class="px-4 py-3 text-right tabular-nums">{{ line.received | money: line.currency }}</td>
+                  <td class="px-4 py-3 text-right tabular-nums">{{ line.returned | money: line.currency }}</td>
+                  <td class="px-4 py-3">@if (line.paymentMethodCode === cashMethod) { <input class="form-control" type="number" min="0" step="any" [name]="'float-' + key(line)" [attr.aria-label]="'Fonds de caisse en ' + line.currency" placeholder="0" [ngModel]="floats()[key(line)] ?? null" (ngModelChange)="setFloat(line, $event)" [disabled]="busy()"> } @else { — }</td>
+                  <td class="px-4 py-3 text-right font-semibold tabular-nums">{{ expected(line) | money: line.currency }}</td>
+                  <td class="px-4 py-3"><input class="form-control" type="number" min="0" step="any" required [name]="'counted-' + key(line)" [attr.aria-label]="'Montant compté : ' + line.paymentMethodName + ', ' + line.currency" [ngModel]="counted()[key(line)] ?? null" (ngModelChange)="setCounted(line, $event)" [disabled]="busy()"></td>
+                  <td class="px-4 py-3 text-right font-semibold tabular-nums" [class.text-danger]="!!difference(line)">{{ difference(line) | money: line.currency }}</td>
+                </tr>
+              }
+            </tbody>
+          </table></div>
+          <div class="form-grid">
+            <label class="form-field form-field-wide"><span class="form-label" [class.is-required]="hasDifference()">Commentaire{{ hasDifference() ? ' sur l’écart' : ' (facultatif)' }}</span>
+              <textarea class="form-control" name="closingComment" rows="2" maxlength="1000" [ngModel]="comment()" (ngModelChange)="comment.set($event)" [disabled]="busy()"></textarea></label>
+            @if (formError()) { <p class="state-error form-field-wide" role="alert">{{ formError() }}</p> }
+            <div class="form-actions"><button class="btn btn-primary" type="submit" [disabled]="busy() || !allCounted()">{{ busy() ? 'Signature…' : 'Signer et clôturer' }}</button></div>
+          </div>
+        </form>
+      }
+    } @else if (!deskError()) { <p class="state-loading" role="status">Chargement de la caisse…</p> }
+  </section>
+}
+<section class="section" aria-labelledby="closings-title" [attr.aria-busy]="closings.loading()">
+  <div class="section-header"><div><h3 id="closings-title" class="section-title">{{ canReadAll() ? 'Clôtures de l’établissement' : 'Mes clôtures' }}</h3></div></div>
+  <div class="filter-bar">
+    <label class="form-field"><span class="form-label">Du</span><input class="form-control" type="date" name="closingFrom" [max]="to()" [ngModel]="from()" (ngModelChange)="from.set($event ?? '')"></label>
+    <label class="form-field"><span class="form-label">Au</span><input class="form-control" type="date" name="closingTo" [min]="from()" [ngModel]="to()" (ngModelChange)="to.set($event ?? '')"></label>
+  </div>
+  @if (invalidPeriod()) { <p class="state-error" role="alert">La date de début doit précéder la date de fin.</p> }
+  @else if (listError()) { <div class="state-error" role="alert"><p>{{ listError() }}</p><button class="state-retry" type="button" (click)="closings.reload()">Réessayer</button></div> }
+  @else if (closings.page(); as page) {
+    <ul class="divide-y divide-line-soft">
+      @for (closing of page.content; track closing.id) {
+        <li class="space-y-3 px-5 py-5 text-sm sm:px-6">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div><h4 class="font-semibold text-ink [overflow-wrap:anywhere]">{{ closing.cashier }}</h4>
+              <p class="text-xs text-ink-4">Du {{ closing.periodStart | date: 'dd/MM/yyyy HH:mm' }} au {{ closing.closedAt | date: 'dd/MM/yyyy HH:mm' }}</p></div>
+            <span class="status-badge" [class]="closing.verifiedAt ? 'status-success' : 'status-warning'">{{ closing.verifiedAt ? 'Contresignée' : 'À contresigner' }}</span>
+          </div>
+          <dl class="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+            @for (line of closing.lines; track key(line)) {
+              <div><dt class="meta-label">{{ line.paymentMethodName }}</dt>
+                <dd class="text-ink-2">Attendu {{ line.expected | money: line.currency }} · compté {{ line.counted | money: line.currency }} · <span class="font-semibold" [class.text-danger]="line.difference !== 0">écart {{ line.difference | money: line.currency }}</span></dd></div>
+            }
+          </dl>
+          @if (closing.comment) { <p class="text-ink-2 [overflow-wrap:anywhere]"><span class="meta-label">Commentaire : </span>{{ closing.comment }}</p> }
+          <p class="text-xs text-ink-4 [overflow-wrap:anywhere]">Signée par {{ closing.cashier }} le {{ closing.closedAt | date: 'dd/MM/yyyy HH:mm' }}@if (closing.verifiedAt) { · contresignée par {{ closing.verifiedBy }} le {{ closing.verifiedAt | date: 'dd/MM/yyyy HH:mm' }} }</p>
+          @if (verifiable(closing)) { <button class="btn btn-secondary" type="button" [disabled]="busy()" [attr.aria-label]="'Contresigner la clôture de ' + closing.cashier" (click)="verify(closing)">Contresigner</button> }
+        </li>
+      } @empty { <li class="state-empty">Aucune clôture.</li> }
+    </ul>
+    @if (page.content.length) { <app-pagination [page]="page" noun="clôtures" [disabled]="closings.loading()" (pageChange)="closings.go($event)" /> }
+  } @else { <p class="state-loading" role="status">Chargement des clôtures…</p> }
+</section>

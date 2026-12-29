@@ -1,0 +1,73 @@
+@if (canConfigure()) {
+  <section class="section" aria-labelledby="online-settings-title">
+    <div class="section-header"><div>
+      <h3 id="online-settings-title" class="section-title">Compte de paiement</h3>
+      <p class="section-hint">Les parents paient par Orange Money ou MTN MoMo. L’argent arrive directement sur le compte Notch Pay de l’école.</p>
+    </div></div>
+    @if (settings(); as current) {
+      <div class="section-body space-y-4 text-sm">
+        @if (!current.ready) { <p class="rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-warning" role="status">La plateforme n’est pas encore prête : l’administrateur technique doit définir la clé de chiffrement.</p> }
+        @if (current.configured) {
+          <p><span class="status-badge" [class]="current.testMode ? 'status-warning' : 'status-success'">{{ current.testMode ? 'Mode test' : 'Ouvert' }}</span> Clé terminée par <span class="font-mono">{{ current.keyHint }}</span>, enregistrée le {{ current.configuredAt | date: 'dd/MM/yyyy' }}.</p>
+          @if (current.testMode) { <p class="text-warning">Les versements sont fictifs.</p> }
+        } @else { <p>Aucun compte enregistré : les parents ne peuvent pas payer en ligne.</p> }
+        <form class="flex flex-wrap items-end gap-3" (ngSubmit)="saveKey()" [attr.aria-busy]="busy()">
+          <label class="form-field min-w-0 flex-1"><span class="form-label is-required">{{ current.configured ? 'Nouvelle clé publique' : 'Clé publique Notch Pay' }}</span>
+            <input class="form-control font-mono" name="publicKey" autocomplete="off" spellcheck="false" maxlength="200" [(ngModel)]="publicKey" [disabled]="busy() || !current.ready"></label>
+          <button class="btn btn-primary" type="submit" [disabled]="busy() || !current.ready">{{ busy() ? 'Vérification…' : 'Enregistrer' }}</button>
+          @if (current.configured) { <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="removeKey()">Fermer le paiement en ligne</button> }
+        </form>
+      </div>
+    } @else if (!settingsError()) { <p class="state-loading" role="status">Chargement du compte…</p> }
+    @if (settingsError()) { <div class="state-error" role="alert"><p>{{ settingsError() }}</p>@if (!settings()) { <button class="state-retry" type="button" (click)="reload()">Réessayer</button> }</div> }
+  </section>
+}
+@if (canRead()) {
+  <section class="section" [class.mt-5]="canConfigure()" aria-labelledby="online-list-title">
+    <div class="section-header">
+      <div><h3 id="online-list-title" class="section-title">Paiements en ligne</h3>
+        <p class="section-hint">Les 100 plus récents. « À vérifier » : l’argent est reçu, mais aucun reçu n’a pu être créé.</p></div>
+      <button class="state-retry" type="button" (click)="reload()">Actualiser</button>
+    </div>
+    <div class="filter-bar">
+      <label class="form-field"><span class="form-label">État</span>
+        <select class="form-control" name="onlineStatus" [ngModel]="status()" (ngModelChange)="status.set($event)">
+          <option value="">Tous</option>
+          @for (option of statuses; track option[0]) { <option [value]="option[0]">{{ option[1] }}</option> }
+        </select></label>
+    </div>
+    @if (listError()) { <p class="state-error" role="alert">{{ listError() }}</p> }
+    @if (items(); as list) {
+      <ul class="divide-y divide-line-soft">
+        @for (item of list; track item.id) {
+          <li class="space-y-2 px-5 py-4 text-sm sm:px-6">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div><p class="font-semibold text-ink">{{ item.studentName ?? 'Élève' }} · {{ item.amount | money: item.currency }}</p>
+                <p class="text-xs text-ink-4">{{ item.feeName }} · {{ item.createdAt | date: 'dd/MM/yyyy HH:mm' }}@if (item.providerReference) { · réf. <span class="font-mono">{{ item.providerReference }}</span> }</p></div>
+              <span class="status-badge" [class]="tones[item.status]">{{ labels[item.status] }}</span>
+            </div>
+            @if (item.status === 'TO_REVIEW') {
+              <p class="text-warning">{{ issues[item.issue ?? ''] ?? 'Ce paiement n’a pas pu être imputé.' }}</p>
+              @if (canRecord()) {
+                @if (resolving() === item.id) {
+                  <form class="flex flex-wrap items-end gap-3" (ngSubmit)="resolve(item)">
+                    <label class="form-field min-w-0 flex-1"><span class="form-label is-required">Comment a-t-il été traité ?</span>
+                      <input class="form-control" name="resolutionNote" maxlength="500" placeholder="Remboursé au parent le…" [(ngModel)]="note"></label>
+                    <button class="btn btn-primary" type="submit" [disabled]="busy()">Classer</button>
+                    <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="resolving.set(null)">Annuler</button>
+                  </form>
+                } @else {
+                  <div class="flex flex-wrap gap-3">
+                    <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="retry(item)">Réessayer de créer le reçu</button>
+                    <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="openResolution(item)">Classer sans reçu</button>
+                  </div>
+                }
+              }
+            }
+            @if (item.resolutionNote) { <p class="text-ink-2 [overflow-wrap:anywhere]"><span class="meta-label">Traitement : </span>{{ item.resolutionNote }} ({{ item.resolvedBy }})</p> }
+          </li>
+        } @empty { <li class="state-empty">Aucun paiement en ligne.</li> }
+      </ul>
+    } @else if (!listError()) { <p class="state-loading" role="status">Chargement des paiements…</p> }
+  </section>
+}

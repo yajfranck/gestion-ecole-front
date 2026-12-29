@@ -1,0 +1,59 @@
+<section class="section mt-5" aria-labelledby="grade-entry-title" [attr.aria-busy]="loading() || saving()">
+  <div class="section-header"><h3 id="grade-entry-title" class="section-title">Évaluations</h3>
+    @if (canWrite() && subjectId() && periodId()) { <button class="btn btn-primary" type="button" aria-haspopup="dialog" (click)="edit()">Nouvelle évaluation</button> }
+  </div>
+  @if (!periods().length) { <p class="state-empty">Créez d’abord les périodes de l’année (séquences) dans le calendrier scolaire.</p> }
+  @else {
+    <div class="filter-bar">
+      <label class="form-field"><span class="form-label">Période</span><select #periodField class="form-control" name="gradePeriod" [disabled]="saving()" (change)="choose('period', periodField.value, periodField)">
+        @for (item of periods(); track item.id) { <option [value]="item.id" [selected]="item.id === periodId()">{{ item.name }}</option> }
+      </select></label>
+      <label class="form-field"><span class="form-label">Matière</span><select #subjectField class="form-control" name="gradeSubject" [disabled]="saving()" (change)="choose('subject', subjectField.value, subjectField)">
+        <option value="" [selected]="!subjectId()">Choisir une matière</option>@for (item of subjects(); track item.subjectId) { <option [value]="item.subjectId" [selected]="item.subjectId === subjectId()">{{ item.subjectName }}</option> }
+      </select></label>
+    </div>
+    @if (error()) { <div class="state-error" role="alert"><p>{{ error() }}</p>@if (!sheet()) { <button class="state-retry" type="button" (click)="reload()">Réessayer</button> }</div> }
+    @if (subjectId()) {
+      @if (loading() && !sheet()) { <p class="state-loading" role="status">Chargement…</p> }
+      @else if (!assessments().length && !error()) { <p class="state-empty">Aucune évaluation pour cette matière et cette période.</p> }
+      @else if (assessments().length) {
+        <div class="table-wrap"><table class="w-full min-w-[40rem] text-left text-sm">
+          <caption class="sr-only">Évaluations de la période</caption>
+          <thead class="table-head"><tr><th scope="col" class="px-5 py-3">Évaluation</th><th scope="col" class="px-5 py-3">Date</th><th scope="col" class="px-5 py-3 text-right">Notée sur</th><th scope="col" class="px-5 py-3 text-right">Poids</th><th scope="col" class="px-5 py-3 text-right">Saisies</th><th scope="col" class="px-5 py-3 text-right">Actions</th></tr></thead>
+          <tbody class="divide-y divide-line-soft">@for (item of assessments(); track item.id) {
+            <tr><th scope="row" class="px-5 py-3 font-medium text-ink">{{ item.title }}</th><td class="px-5 py-3">{{ item.assessedOn | date:'dd/MM/yyyy' }}</td><td class="px-5 py-3 text-right tabular-nums">{{ grade(item.maxScore) }}</td><td class="px-5 py-3 text-right tabular-nums">{{ grade(item.weight) }}</td><td class="px-5 py-3 text-right tabular-nums">{{ item.recordedScores }}</td>
+              <td class="px-5 py-3 text-right"><app-table-actions [label]="'Actions de ' + item.title"><button appTableAction="view" type="button" (click)="openSheet(item)">{{ canWrite() ? 'Saisir les notes' : 'Voir les notes' }}</button>@if (canWrite()) { <button appTableAction="edit" type="button" (click)="edit(item)">Modifier</button><button appTableAction="trash" actionDanger type="button" (click)="remove(item)">Supprimer</button> }</app-table-actions></td></tr>
+          }</tbody>
+        </table></div>
+      }
+    }
+  }
+</section>
+@if (sheet(); as current) {
+  <section class="section mt-5" aria-labelledby="score-sheet-title">
+    <div class="section-header"><div><h3 id="score-sheet-title" class="section-title">{{ current.assessment.title }}</h3><p class="section-hint">Sur {{ grade(current.assessment.maxScore) }}. {{ entered() }} élève(s) saisi(s) sur {{ rows().length }}. Un absent n’entre pas dans la moyenne ; saisissez 0 pour un zéro.</p></div></div>
+    <form (ngSubmit)="save()">
+      <div class="table-wrap"><table class="w-full text-left text-sm">
+        <caption class="sr-only">Notes des élèves</caption>
+        <thead class="table-head"><tr><th scope="col" class="px-5 py-3">Élève</th><th scope="col" class="px-5 py-3">Note</th><th scope="col" class="px-5 py-3">Absent</th></tr></thead>
+        <tbody class="divide-y divide-line-soft">@for (row of rows(); track row.studentId) {
+          <tr><th scope="row" class="px-5 py-2 font-medium text-ink">{{ row.lastName }} {{ row.firstName }}<span class="block font-mono text-xs font-normal text-ink-4">{{ row.studentNumber }}</span></th>
+            <td class="px-5 py-2"><input class="form-control w-28" type="number" inputmode="decimal" min="0" step="any" [max]="current.assessment.maxScore" [name]="'score-' + row.studentId" [attr.aria-label]="'Note de ' + row.lastName + ' ' + row.firstName" [attr.aria-invalid]="invalid(row)" [ngModel]="row.score" (ngModelChange)="change(row, { score: $event ?? null })" [disabled]="!canWrite() || saving() || row.absent"></td>
+            <td class="px-5 py-2"><input type="checkbox" [name]="'absent-' + row.studentId" [attr.aria-label]="row.lastName + ' ' + row.firstName + ' absent'" [ngModel]="row.absent" (ngModelChange)="change(row, { absent: $event, score: $event ? null : row.score })" [disabled]="!canWrite() || saving()"></td></tr>
+        } @empty { <tr><td class="px-5 py-3" colspan="3">Aucun élève n’est inscrit dans cette salle.</td></tr> }</tbody>
+      </table></div>
+      <div class="form-actions"><button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="askClose()">Fermer</button>@if (canWrite()) { <button class="btn btn-primary" type="submit" [disabled]="saving() || !rows().length">{{ saving() ? 'Enregistrement…' : 'Enregistrer les notes' }}</button> }</div>
+    </form>
+  </section>
+}
+@if (form(); as current) {
+  <app-form-modal [title]="current.id ? 'Modifier l’évaluation' : 'Nouvelle évaluation'" [busy]="saving()" [showTrigger]="false" [open]="true" [error]="formError()" (closed)="form.set(null)"><ng-template>
+    <form class="form-grid" (ngSubmit)="submit()">
+      <label class="form-field form-field-wide"><span class="form-label is-required">Titre</span><input class="form-control" name="assessmentTitle" maxlength="120" required [(ngModel)]="current.title" [disabled]="saving()" placeholder="Devoir surveillé 1"></label>
+      <label class="form-field"><span class="form-label is-required">Date</span><input class="form-control" type="date" name="assessmentDate" required [(ngModel)]="current.assessedOn" [disabled]="saving()"></label>
+      <label class="form-field"><span class="form-label is-required">Notée sur</span><input class="form-control" type="number" min="0.01" step="any" name="assessmentMax" required [(ngModel)]="current.maxScore" [disabled]="saving()"></label>
+      <label class="form-field"><span class="form-label is-required">Poids</span><input class="form-control" type="number" min="0.01" step="any" name="assessmentWeight" required [(ngModel)]="current.weight" [disabled]="saving()"><span class="form-hint">2 compte double dans la moyenne de la matière.</span></label>
+      <div class="form-actions"><button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="form.set(null)">Annuler</button><button class="btn btn-primary" [disabled]="saving()">Enregistrer</button></div>
+    </form>
+  </ng-template></app-form-modal>
+}

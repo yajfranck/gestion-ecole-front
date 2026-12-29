@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, concatMap, EMPTY, from, tap, throwError } from 'rxjs';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
-import { Guardian, GUARDIAN_CONFLICT_MESSAGES, GuardianConflictCode, GuardianLink, LinkGuardianRequest } from '../../../models/guardian/guardian.model';
+import { Guardian, GUARDIAN_CONFLICT_MESSAGES, GuardianConflictCode, GuardianLink, LinkGuardianRequest, validMobile } from '../../../models/guardian/guardian.model';
 import { Student } from '../../../models/student/student.model';
 import { EnrollmentContextService } from '../../../service/enrollment-context-service/enrollment-context.service';
 import { GuardianService } from '../../../service/guardian-service/guardian.service';
@@ -177,8 +177,27 @@ export class StudentGuardiansComponent implements OnInit {
     }, 'Renvoyer l’e-mail d’activation');
   }
 
+  /** Compte absent, ou compte sans e-mail dont l'école corrige le numéro. */
+  protected canOpenPhone(guardian: Guardian): boolean { return validMobile(guardian.phone) && (guardian.accountActive === false || guardian.accountActive === true && !guardian.email); }
+
+  protected openPhoneAccess(guardian: Guardian): void {
+    if (this.invitingId() || !this.access.hasPermission('can_guardian_link', this.establishmentId())) return;
+    this.confirmation.confirm(`Autoriser ${guardian.firstName} ${guardian.lastName} à se connecter avec le ${guardian.phone} ? Vérifiez ce numéro : son titulaire verra le dossier des enfants liés.`, () => {
+      if (this.destroyRef.destroyed || this.invitingId()) return;
+      this.invitingId.set(guardian.id); this.successMessage.set(null);
+      this.guardianService.openPhoneAccess(this.establishmentId(), this.studentId(), guardian.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: updated => {
+          this.invitingId.set(null);
+          this.updateGuardians(this.guardians().map(item => item.id === guardian.id ? updated : item));
+          this.successMessage.set('Accès par téléphone ouvert. Le parent en est informé par SMS.');
+        },
+        error: (error: unknown) => { this.invitingId.set(null); this.toast.error(this.invitationError(error)); }
+      });
+    }, 'Ouvrir l’accès par téléphone');
+  }
+
   private invitationError(error: unknown): string {
-    const code = error instanceof HttpErrorResponse && error.status === 409 ? (error.error as { code?: GuardianConflictCode } | null)?.code : undefined;
+    const code = error instanceof HttpErrorResponse && (error.status === 409 || error.status === 503) ? (error.error as { code?: GuardianConflictCode } | null)?.code : undefined;
     return (code && GUARDIAN_CONFLICT_MESSAGES[code]) ?? this.errorMessage(error);
   }
 
@@ -191,10 +210,10 @@ export class StudentGuardiansComponent implements OnInit {
     const subscription = subscriptionError(error);
     if (subscription) return subscription;
     if (error instanceof HttpErrorResponse) {
-      if (error.status === 400) return 'Vérifiez le prénom, le nom et l’adresse e-mail du tuteur.';
+      if (error.status === 400) return 'Vérifiez le prénom, le nom, l’adresse e-mail ou le numéro de mobile du tuteur.';
       if (error.status === 403) return 'Votre compte ne dispose pas de l’autorisation nécessaire pour cette opération.';
       if (error.status === 404) return 'L’élève, le tuteur ou ce lien est absent, désactivé ou inaccessible dans cet établissement.';
-      if (error.status === 409) return 'Ce tuteur est déjà lié à cet élève ou cette adresse e-mail est en conflit avec une autre identité. Vérifiez les liens existants et l’adresse saisie.';
+      if (error.status === 409) return 'Ce tuteur est déjà lié à cet élève ou son adresse e-mail est en conflit avec une autre identité. Vérifiez les liens existants et l’adresse saisie.';
       if (error.status === 503) return 'L’envoi de l’invitation est momentanément indisponible. Réessayez plus tard.';
     }
     return 'Impossible de charger ou d’enregistrer ces informations. Vérifiez le serveur puis réessayez.';

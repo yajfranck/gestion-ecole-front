@@ -42,6 +42,12 @@ export class EnrollmentService {
     );
   }
 
+  changeRepeating(establishmentId: string, academicYearId: string, enrollmentId: string, repeating: boolean): Observable<Enrollment> {
+    return this.http.put<Enrollment>(
+      `${this.apiUrl}/establishments/${establishmentId}/school-years/${academicYearId}/enrollments/${enrollmentId}/repeating`, { repeating }
+    );
+  }
+
   changeClassroom(establishmentId: string, academicYearId: string, enrollmentId: string, classroomId: string): Observable<Enrollment> {
     return this.http.patch<Enrollment>(
       `${this.apiUrl}/establishments/${establishmentId}/school-years/${academicYearId}/enrollments/${enrollmentId}`, { classroomId }

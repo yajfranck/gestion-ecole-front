@@ -1,3 +1,4 @@
+import { INTL_LOCALE } from '../i18n/language';
 export const CURRENCY_OPTIONS = [
   { code: 'XAF', label: 'Franc CFA d’Afrique centrale' },
   { code: 'XOF', label: 'Franc CFA d’Afrique de l’Ouest' }
@@ -11,11 +12,11 @@ const CFA_CURRENCIES: readonly string[] = CURRENCY_OPTIONS.map(option => option.
  */
 export function formatMoney(amount: number, currency: string): string {
   const digits = { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 };
-  if (CFA_CURRENCIES.includes(currency)) return `${new Intl.NumberFormat('fr-FR', digits).format(amount)}\u00a0FCFA`;
+  if (CFA_CURRENCIES.includes(currency)) return `${new Intl.NumberFormat(INTL_LOCALE, digits).format(amount)}\u00a0FCFA`;
   try {
-    return new Intl.NumberFormat('fr-FR', { style: 'currency', currency, ...digits }).format(amount);
+    return new Intl.NumberFormat(INTL_LOCALE, { style: 'currency', currency, ...digits }).format(amount);
   } catch {
-    return `${new Intl.NumberFormat('fr-FR', digits).format(amount)}\u00a0${currency}`;
+    return `${new Intl.NumberFormat(INTL_LOCALE, digits).format(amount)}\u00a0${currency}`;
   }
 }
 
@@ -29,7 +30,7 @@ export function currencyName(currency: string): string {
   const cfa = CURRENCY_OPTIONS.find(option => option.code === currency)?.label;
   if (cfa) return cfa;
   try {
-    return new Intl.DisplayNames('fr', { type: 'currency' }).of(currency) ?? currency;
+    return new Intl.DisplayNames(INTL_LOCALE, { type: 'currency' }).of(currency) ?? currency;
   } catch {
     return currency;
   }

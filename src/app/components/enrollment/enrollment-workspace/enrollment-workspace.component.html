@@ -65,6 +65,7 @@
                   @if (row.enrollment) { <a class="text-brand-500 no-underline hover:underline" [routerLink]="['/establishments', establishmentId(), 'school-years', academicYearId(), 'classes']" [queryParams]="{ classId: row.schoolClassId }" [attr.aria-label]="'Voir la classe ' + row.className">{{ row.className }}</a> }
                   @else { {{ row.className }} }
                   <span class="mt-1 block text-xs text-ink-4"><span class="sr-only">Salle / groupe : </span>{{ row.roomName }}</span>
+                  @if (row.enrollment?.repeating) { <span class="mt-1 inline-block rounded-full border border-line px-2 py-0.5 text-xs text-ink-3">Redoublant</span> }
                 </td>
                 <td class="px-4 py-4 text-xs leading-5 text-ink-4">{{ row.progress }}@if (row.enrollment?.paymentDecisionBy) { <span class="block">Inscription validée par {{ row.enrollment?.paymentDecisionBy }}</span> }</td>
                 <td class="whitespace-nowrap px-4 py-4 text-xs tabular-nums text-ink-4">@if (row.updatedAt) { {{ row.updatedAt | date:'dd/MM/yyyy à HH:mm' }} } @else { — }</td>
@@ -76,6 +77,7 @@
                     } @else if (row.enrollment; as enrollment) {
                       @if (row.status === 'COMPLETED') {
                         <button *appPermission="'can_enrollment_update'" appTableAction="move" type="button" aria-haspopup="dialog" (click)="startChangingRoom(enrollment)">Changer de salle</button>
+                        <button *appPermission="'can_enrollment_update'" appTableAction="edit" type="button" [disabled]="moving()" (click)="changeRepeating(enrollment)">{{ enrollment.repeating ? 'Indiquer non redoublant' : 'Indiquer redoublant' }}</button>
                         <button *appPermission="['can_enrollment_certificate_read', 'can_enrollment_certificate_send']; establishment: establishmentId()" appTableAction="receipt" type="button" aria-haspopup="dialog" (click)="openCertificate(row, $event)">Certificat de scolarité</button>
                       }
                     }

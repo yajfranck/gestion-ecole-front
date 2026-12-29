@@ -1,3 +1,5 @@
+import { PictureEditorComponent } from '../../../shared/picture-editor/picture-editor.component';
+import { PictureService } from '../../../service/picture-service/picture.service';
 import { DEFAULT_PAGE_SIZE } from '../../../models/page/page.model';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
@@ -34,7 +36,7 @@ import { ClassroomAssignmentComponent } from '../../enrollment/classroom-assignm
 
 @Component({
   selector: 'app-student-list',
-  imports: [PaginationComponent, RouterLink, PermissionDirective, TableActionDirective, TableActionsComponent, FormsModule, DialogComponent, StudentFormComponent, StudentGuardiansComponent, StudentStatusBadgeComponent, StudentStatusFormComponent, StudentStatusHistoryComponent, ClassroomAssignmentComponent, EnrollmentCertificateComponent],
+  imports: [PictureEditorComponent, PaginationComponent, RouterLink, PermissionDirective, TableActionDirective, TableActionsComponent, FormsModule, DialogComponent, StudentFormComponent, StudentGuardiansComponent, StudentStatusBadgeComponent, StudentStatusFormComponent, StudentStatusHistoryComponent, ClassroomAssignmentComponent, EnrollmentCertificateComponent],
   templateUrl: './student-list.component.html',
   styleUrl: './student-list.component.css'
 })
@@ -115,6 +117,8 @@ export class StudentListComponent {
   protected readonly resultCount = computed(() => this.pageInfo().totalElements);
   protected readonly canEnroll = computed(() => !!this.academicYear() && this.access.allows(FEATURE_PERMISSIONS.enroll, this.establishmentId()));
   private lastYear: string | null = null;
+
+  protected readonly photoPath = PictureService.studentPhotoPath;
 
   constructor() {
     // Changement d'année : la sélection et la fenêtre de rattachement appartiennent à l'ancien contexte.

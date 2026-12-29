@@ -21,8 +21,8 @@ export const ESTABLISHMENT_TYPE_GROUPS: readonly SubsystemGroup[] = [
     options: [
       { value: 'MATERNELLE', label: 'Maternelle', classes: 'PS, MS, GS' },
       { value: 'PRIMAIRE', label: 'Primaire', classes: 'SIL à CM2' },
-      { value: 'COLLEGE', label: 'Collège', classes: '6e à 3e' },
-      { value: 'LYCEE', label: 'Lycée', classes: '2nde à Terminale' }
+      { value: 'COLLEGE', label: 'Collège', classes: 'Privé · 6e à Terminale' },
+      { value: 'LYCEE', label: 'Lycée', classes: 'Public · 6e à Terminale' }
     ]
   },
   {

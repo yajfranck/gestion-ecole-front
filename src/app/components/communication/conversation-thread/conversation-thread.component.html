@@ -21,7 +21,7 @@
       @for (message of ordered(); track message.id) {
         <li class="max-w-[85%] rounded-xl border px-4 py-3" [class]="message.mine ? 'self-end border-brand-200 bg-brand-50' : 'self-start border-line bg-subtle'">
           <p class="text-xs text-ink-4"><span class="font-semibold text-ink-2">{{ message.mine ? 'Vous' : message.senderName }}</span>@if (message.fromSchool && conversation().kind === 'SCHOOL_GUARDIAN') { · École } · {{ message.sentAt | date:'dd/MM/yyyy HH:mm' }}</p>
-          <p class="mt-1 whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">{{ message.body }}</p>
+          <p class="mt-1 whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]" translate="no">{{ message.body }}</p>
         </li>
       } @empty { @if (!error()) { <li class="state-empty">Aucun message.</li> } }
     </ol>

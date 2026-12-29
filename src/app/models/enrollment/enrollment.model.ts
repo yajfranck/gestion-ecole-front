@@ -18,6 +18,8 @@ export interface Enrollment {
   cancelledBy?: string | null;
   cancellationReason?: string | null;
   paymentStatus?: EnrollmentPaymentStatus | null;
+  /** `null` tant que l’école ne l’a pas indiqué. */
+  repeating?: boolean | null;
 }
 
 /** Une inscription annulée reste dans l'historique mais n'empêche pas d'inscrire l'élève à nouveau. */

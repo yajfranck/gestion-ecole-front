@@ -78,6 +78,28 @@ describe('StudentFormComponent', () => {
     expect(api.updateStudent).toHaveBeenCalledOnceWith('school', 'student', { dateOfBirth: '2015-03-02' });
   });
 
+  it('transmet l’état civil normalisé et signale un matricule déjà utilisé', () => {
+    const component = create();
+    component['firstName'] = 'Awa'; component['lastName'] = 'Ngo'; component['gender'] = 'FEMALE';
+    component['placeOfBirth'] = ' Douala '; component['nationalStudentNumber'] = 'a;b'; component['save']();
+    expect(api.createStudent).not.toHaveBeenCalled();
+    component['nationalStudentNumber'] = 'ce 24-1';
+    api.createStudent.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'NATIONAL_STUDENT_NUMBER_TAKEN' } })));
+    component['save']();
+    expect(api.createStudent).toHaveBeenCalledOnceWith('school', { firstName: 'Awa', lastName: 'Ngo', gender: 'FEMALE', placeOfBirth: 'Douala', nationalStudentNumber: 'CE24-1' });
+    expect(component['error']()).toContain('matricule national est déjà porté');
+  });
+
+  it('efface le matricule enregistré et ne transmet que ce changement', () => {
+    const fixture = TestBed.createComponent(StudentFormComponent);
+    fixture.componentRef.setInput('establishmentId', 'school');
+    fixture.componentRef.setInput('student', { ...student, gender: 'FEMALE', nationalStudentNumber: 'CE24-1' });
+    fixture.detectChanges();
+    api.updateStudent.and.returnValue(of(student));
+    fixture.componentInstance['nationalStudentNumber'] = ''; fixture.componentInstance['save']();
+    expect(api.updateStudent).toHaveBeenCalledOnceWith('school', 'student', { nationalStudentNumber: '' });
+  });
+
   it('continue sans écriture lorsque l’identité est inchangée', () => {
     const component = edit().componentInstance;
     const updated = jasmine.createSpy('updated'); component.updated.subscribe(updated);

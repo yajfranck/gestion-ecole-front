@@ -48,7 +48,7 @@ describe('TuitionWorkspaceComponent', () => {
   it('ouvre Finances sur l’encaissement, avec les soldes à régler', () => {
     const { fixture, http } = create([], '');
     const tabs = Array.from(fixture.nativeElement.querySelectorAll('nav[aria-label="Rubriques financières"] button') as NodeListOf<HTMLButtonElement>);
-    expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Encaissement', 'Frais', 'Modèles de paiement', 'Historique', 'Configuration']);
+    expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Encaissement', 'Frais', 'Modèles de paiement', 'Historique', 'Paiement en ligne', 'Configuration']);
     // Le formulaire d'encaissement ne s'ouvre qu'à la demande.
     expect(fixture.nativeElement.querySelector('app-fee-collection')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Encaisser un frais');

@@ -1,3 +1,4 @@
+import { INTL_LOCALE } from '../../../i18n/language';
 import { TableActionDirective } from '../../../shared/table-actions/table-action.directive';
 import { DatePipe } from '@angular/common';
 import { Component, computed, input, output } from '@angular/core';
@@ -137,7 +138,7 @@ export class TimetableBoardComponent {
     return SUBJECT_COLORS[hash % SUBJECT_COLORS.length];
   }
   protected dayDate(date: string): string {
-    return new Intl.DateTimeFormat('fr-FR', {
+    return new Intl.DateTimeFormat(INTL_LOCALE, {
       day: '2-digit',
       month: 'short',
       timeZone: 'UTC',

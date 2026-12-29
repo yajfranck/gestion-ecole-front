@@ -1,19 +1,22 @@
+import { LanguageSwitchComponent } from '../../../shared/language-switch/language-switch.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { map, of, switchMap } from 'rxjs';
+import { catchError, map, of, switchMap } from 'rxjs';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
-import { tokenAuthorities } from '../../../core/auth-claims';
+import { homePath, requestedPath } from '../../../core/home-path';
 import { SchoolYearOnboardingService } from '../../../core/school-year-onboarding.service';
 import { AuthService } from '../../../core/auth.service';
 import { PasswordFieldComponent } from '../../../shared/password-field/password-field.component';
 import { retryDelay } from '../../../shared/retry-delay';
+import { PhoneAccessService } from '../../../service/phone-access-service/phone-access.service';
 import { AppLogoComponent } from '../../../shared/app-logo/app-logo.component';
 
 @Component({
   selector: 'app-login',
-  imports: [AppLogoComponent, FormsModule, PasswordFieldComponent, RouterLink],
+  imports: [LanguageSwitchComponent, AppLogoComponent, FormsModule, PasswordFieldComponent, RouterLink],
   templateUrl: './login.component.html',
   styleUrl: './login.component.css'
 })
@@ -23,6 +26,11 @@ export class LoginComponent {
   private readonly authService = inject(AuthService);
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly router = inject(Router);
+
+  private readonly returnUrl = this.activatedRoute.snapshot.queryParamMap.get('returnUrl');
+  protected readonly returnParams = this.returnUrl ? { returnUrl: this.returnUrl } : {};
+  /** Le lien n'apparaît que si la plateforme peut envoyer des SMS. */
+  protected readonly phoneLogin = toSignal(inject(PhoneAccessService).loginMethods().pipe(map(methods => methods.phone), catchError(() => of(false))), { initialValue: false });
 
   protected login = '';
   protected password = '';
@@ -41,23 +49,15 @@ export class LoginComponent {
     this.isSubmitting.set(true);
 
     this.authService.login({ login, password: this.password }).pipe(switchMap(() => {
-      const requested = this.activatedRoute.snapshot.queryParamMap.get('returnUrl');
-      const returnUrl = requested?.startsWith('/') && !requested.startsWith('//') ? requested : null;
+      const requested = requestedPath(this.returnUrl);
       if (this.onboarding.canConfigureSchoolYear()) {
         return this.onboarding.ensure(true).pipe(map((status) => {
-          const destination = returnUrl && !/^\/(?:dashboard(?:[?#]|$)|$)/.test(returnUrl)
-            ? returnUrl : '/establishments';
+          const destination = requested ?? '/establishments';
           return status === 'ready' ? destination
             : this.router.createUrlTree(['/setup/school-year'], { queryParams: { returnUrl: destination } });
         }));
       }
-      const permissions = tokenAuthorities(this.authService.session()?.accessToken);
-      const authorization = this.authService.session()?.authorization;
-      // Compte parent créé en ligne : sans école, il commence par en chercher une.
-      const withoutSchool = !!authorization && !authorization.platformScope && !Object.keys(authorization.establishmentPermissions ?? {}).length;
-      const home = withoutSchool && permissions.includes('can_guardian_admission_read') ? '/parent/schools'
-        : permissions.includes('can_guardian_read_children') && !permissions.includes('can_establishment_read') ? '/parent/children' : '/establishments';
-      return of(returnUrl && !/^\/(?:dashboard(?:[?#]|$)|$)/.test(returnUrl) ? returnUrl : home);
+      return of(requested ?? homePath(this.authService.session()));
     })).subscribe({
       next: (destination) => {
         this.isSubmitting.set(false);

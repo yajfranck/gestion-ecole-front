@@ -1,0 +1,87 @@
+<section class="section" aria-labelledby="exams-title" [attr.aria-busy]="loading() || busy()">
+  <div class="section-header"><div>
+      <h2 id="exams-title" class="page-heading">Examens officiels</h2>
+      <p class="section-hint">Suivi interne des dossiers. L’inscription officielle se fait toujours auprès de l’administration des examens.</p>
+    </div>
+    @if (canWrite()) { <button class="btn btn-primary" type="button" aria-haspopup="dialog" (click)="editSession()">Nouvelle session</button> }
+  </div>
+  @if (error()) { <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="selected() ? open(selected()!) : load()">Réessayer</button></div> }
+  @if (loading() && !sessions().length) { <p class="state-loading" role="status">Chargement…</p> }
+  @else if (!sessions().length && !error()) { <p class="state-empty">Aucune session d’examen cette année.</p> }
+  @else if (sessions().length) {
+    <div class="table-wrap"><table class="w-full min-w-[46rem] text-left text-sm">
+      <caption class="sr-only">Sessions d’examen</caption>
+      <thead class="table-head"><tr><th scope="col" class="px-5 py-3">Session</th><th scope="col" class="px-5 py-3">Fin des inscriptions</th><th scope="col" class="px-5 py-3 text-right">Candidats</th><th scope="col" class="px-5 py-3 text-right">Dossiers déposés</th><th scope="col" class="px-5 py-3 text-right">Admis</th><th scope="col" class="px-5 py-3 text-right">Actions</th></tr></thead>
+      <tbody class="divide-y divide-line-soft">@for (item of sessions(); track item.id) {
+        <tr [class.bg-surface-2]="selected()?.id === item.id"><th scope="row" class="px-5 py-3 font-medium text-ink">{{ item.name }}<span class="block text-xs font-normal text-ink-4">{{ typeLabel(item) }}</span></th><td class="px-5 py-3">{{ (item.registrationDeadline | date:'dd/MM/yyyy') ?? '—' }}</td><td class="px-5 py-3 text-right tabular-nums">{{ item.candidates }}</td><td class="px-5 py-3 text-right tabular-nums">{{ item.submitted }}</td><td class="px-5 py-3 text-right tabular-nums">{{ item.admitted }}</td>
+          <td class="px-5 py-3 text-right"><app-table-actions [label]="'Actions de ' + item.name"><button appTableAction="view" type="button" (click)="open(item)">Voir les candidats</button><button appTableAction="receipt" type="button" [disabled]="busy()" (click)="export(item)">Exporter la liste</button>@if (canWrite()) { <button appTableAction="edit" type="button" (click)="editSession(item)">Modifier</button><button appTableAction="trash" actionDanger type="button" (click)="removeSession(item)">Supprimer</button> }</app-table-actions></td></tr>
+      }</tbody>
+    </table></div>
+  }
+</section>
+@if (selected(); as session) {
+  <section class="section mt-5" aria-labelledby="candidates-title">
+    <div class="section-header"><div><h3 id="candidates-title" class="section-title">Candidats · {{ session.name }}</h3>
+        <p class="section-hint">{{ session.admitted }} admis, {{ session.failed }} refusé(s), {{ session.absent }} absent(s) sur {{ session.candidates }}.</p></div>
+      <div class="flex gap-2"><button class="btn btn-secondary" type="button" (click)="close()">Fermer</button>@if (canWrite()) { <button class="btn btn-primary" type="button" aria-haspopup="dialog" (click)="startAdding()">Ajouter des candidats</button> }</div>
+    </div>
+    <div class="filter-bar"><label class="inline-flex items-center gap-2 text-sm"><input type="checkbox" name="incomplete" [ngModel]="incomplete()" (ngModelChange)="incomplete.set($event)">Dossiers incomplets seulement</label></div>
+    @if (loading()) { <p class="state-loading" role="status">Chargement…</p> }
+    @else if (!rows().length) { <p class="state-empty">{{ candidates().length ? 'Tous les dossiers sont complets.' : 'Aucun candidat dans cette session.' }}</p> }
+    @else {
+      <div class="table-wrap"><table class="w-full min-w-[56rem] text-left text-sm">
+        <caption class="sr-only">Candidats de la session</caption>
+        <thead class="table-head"><tr><th scope="col" class="px-5 py-3">Élève</th><th scope="col" class="px-5 py-3">N° candidat</th><th scope="col" class="px-5 py-3">Dossier</th><th scope="col" class="px-5 py-3">Frais d’examen</th><th scope="col" class="px-5 py-3">Résultat</th>@if (canWrite()) { <th scope="col" class="px-5 py-3 text-right">Actions</th> }</tr></thead>
+        <tbody class="divide-y divide-line-soft">@for (item of rows(); track item.id) {
+          <tr><th scope="row" class="px-5 py-3 font-medium text-ink">{{ item.student.lastName }} {{ item.student.firstName }}<span class="block text-xs font-normal text-ink-4">{{ item.student.classroomName ?? item.student.className }} · {{ item.student.nationalStudentNumber ?? 'matricule national absent' }}{{ item.student.activeEnrollment ? '' : ' · inscription annulée' }}</span></th>
+            <td class="px-5 py-3 font-mono">{{ item.candidateNumber ?? '—' }}</td>
+            <td class="px-5 py-3">@if (item.submittedOn) { Déposé le {{ item.submittedOn | date:'dd/MM/yyyy' }} } @if (missing(item).length) { <span class="block text-xs text-danger">Manque : {{ missing(item).join(', ') }}</span> } @else if (!item.submittedOn) { Complet }</td>
+            <td class="px-5 py-3">{{ item.fees ? fees(item) : 'Non accessible' }}</td><td class="px-5 py-3">{{ resultLabel(item) }}{{ item.mention ? ' · ' + item.mention : '' }}</td>
+            @if (canWrite()) { <td class="px-5 py-3 text-right"><app-table-actions [label]="'Actions de ' + item.student.lastName + ' ' + item.student.firstName"><button appTableAction="edit" type="button" (click)="editCandidate(item)">Dossier et résultat</button><button appTableAction="trash" actionDanger type="button" (click)="removeCandidate(item)">Retirer</button></app-table-actions></td> }</tr>
+        }</tbody>
+      </table></div>
+    }
+  </section>
+}
+@if (sessionForm(); as form) {
+  <app-form-modal [title]="form.id ? 'Modifier la session' : 'Nouvelle session d’examen'" [busy]="busy()" [showTrigger]="false" [open]="true" [error]="formError()" (closed)="sessionForm.set(null)"><ng-template>
+    <form class="form-grid" (ngSubmit)="saveSession()">
+      <label class="form-field"><span class="form-label is-required">Examen</span><select class="form-control" name="examType" [(ngModel)]="form.type" [disabled]="busy()">@for (item of types; track item.code) { <option [value]="item.code">{{ item.label }}</option> }</select></label>
+      <label class="form-field"><span class="form-label is-required">Nom de la session</span><input class="form-control" name="examName" maxlength="120" required placeholder="BEPC 2027" [(ngModel)]="form.name" [disabled]="busy()"></label>
+      <label class="form-field"><span class="form-label">Fin des inscriptions</span><input class="form-control" type="date" name="examDeadline" [(ngModel)]="form.registrationDeadline" [disabled]="busy()"></label>
+      <label class="form-field"><span class="form-label">Début des épreuves</span><input class="form-control" type="date" name="examStart" [(ngModel)]="form.startsOn" [disabled]="busy()"></label>
+      <fieldset class="form-field-wide min-w-0 border-0 p-0" [disabled]="busy()"><legend class="form-label">Pièces demandées</legend><p class="form-hint">Adaptez cette liste à la circulaire de l’année.</p>
+        @for (item of form.documents; track $index) { <div class="mt-2 flex gap-2"><input class="form-control" [name]="'examDocument' + $index" [attr.aria-label]="'Pièce ' + ($index + 1)" maxlength="120" required [(ngModel)]="item.label"><button class="btn btn-secondary" type="button" [attr.aria-label]="'Retirer la pièce ' + item.label" (click)="removeDocument(form, $index)">Retirer</button></div> }
+        <button class="btn btn-secondary mt-3" type="button" (click)="addDocument(form)">Ajouter une pièce</button></fieldset>
+      <div class="form-actions"><button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="sessionForm.set(null)">Annuler</button><button class="btn btn-primary" [disabled]="busy()">Enregistrer</button></div>
+    </form>
+  </ng-template></app-form-modal>
+}
+@if (adding()) {
+  <app-form-modal title="Ajouter des candidats" [busy]="busy()" [showTrigger]="false" [open]="true" [error]="formError()" (closed)="stopAdding()"><ng-template>
+    <form class="form-grid" (ngSubmit)="register()">
+      <label class="form-field form-field-wide"><span class="form-label is-required">Classe</span><select #classField class="form-control" name="examClass" [disabled]="busy()" (change)="chooseClass(classField.value)"><option value="">Choisir une classe</option>@for (item of classes(); track item.id) { <option [value]="item.id">{{ item.name }}{{ item.series ? ' ' + item.series : '' }}</option> }</select></label>
+      @if (eligible(); as students) {
+        <fieldset class="form-field-wide min-w-0 border-0 p-0" [disabled]="busy()"><legend class="form-label">Élèves ({{ chosen().size }} sur {{ students.length }})</legend>
+          @for (item of students; track item.id) { <label class="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" [name]="'eligible' + item.id" [checked]="chosen().has(item.id)" (change)="toggle(item.id)">{{ item.lastName }} {{ item.firstName }}</label> }
+          @empty { <p class="form-hint">Tous les élèves de cette classe sont déjà candidats.</p> }</fieldset>
+      }
+      <div class="form-actions"><button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="stopAdding()">Annuler</button><button class="btn btn-primary" [disabled]="busy() || !chosen().size">Ajouter</button></div>
+    </form>
+  </ng-template></app-form-modal>
+}
+@if (candidateForm(); as form) {
+  <app-form-modal [title]="'Dossier de ' + form.name" [busy]="busy()" [showTrigger]="false" [open]="true" [error]="formError()" (closed)="candidateForm.set(null)"><ng-template>
+    <form class="form-grid" (ngSubmit)="saveCandidate()">
+      <fieldset class="form-field-wide min-w-0 border-0 p-0" [disabled]="busy()"><legend class="form-label">Pièces reçues</legend>
+        @for (item of selected()?.documents; track item.id) { <label class="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" [name]="'received' + item.id" [checked]="form.receivedDocumentIds.includes(item.id!)" (change)="toggleDocument(form, item.id!)">{{ item.label }}</label> } @empty { <p class="form-hint">Aucune pièce demandée.</p> }</fieldset>
+      <label class="form-field"><span class="form-label">Dossier déposé le</span><input class="form-control" type="date" name="submittedOn" [(ngModel)]="form.submittedOn" [disabled]="busy()"></label>
+      <label class="form-field"><span class="form-label">N° de candidat</span><input class="form-control" name="candidateNumber" maxlength="40" [(ngModel)]="form.candidateNumber" [disabled]="busy()"></label>
+      <label class="form-field"><span class="form-label">Centre d’examen</span><input class="form-control" name="center" maxlength="120" [(ngModel)]="form.center" [disabled]="busy()"></label>
+      <label class="form-field"><span class="form-label">Série</span><input class="form-control" name="series" maxlength="40" [(ngModel)]="form.series" [disabled]="busy()"></label>
+      <label class="form-field"><span class="form-label is-required">Résultat</span><select class="form-control" name="result" [(ngModel)]="form.result" [disabled]="busy()">@for (item of resultOptions; track item.code) { <option [value]="item.code">{{ item.label }}</option> }</select></label>
+      @if (form.result === 'ADMITTED') { <label class="form-field"><span class="form-label">Mention</span><input class="form-control" name="mention" maxlength="60" [(ngModel)]="form.mention" [disabled]="busy()"></label> }
+      <div class="form-actions"><button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="candidateForm.set(null)">Annuler</button><button class="btn btn-primary" [disabled]="busy()">Enregistrer</button></div>
+    </form>
+  </ng-template></app-form-modal>
+}

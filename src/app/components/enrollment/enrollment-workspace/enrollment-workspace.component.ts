@@ -1,3 +1,4 @@
+import { apiError } from '../../../shared/api-error';
 import { paginate } from '../../../shared/pagination/paginate';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { PaymentReceiptDownloadComponent } from '../../tuition/payment-receipt-download/payment-receipt-download.component';
@@ -229,6 +230,20 @@ export class EnrollmentWorkspaceComponent {
     const rooms = this.roomsByClass()[enrollment.schoolClassId] ?? [];
     this.targetRoomId = rooms.some((room) => room.id === enrollment.classroomId) ? enrollment.classroomId : '';
     this.changingId.set(enrollment.id); this.actionError.set(null);
+  }
+
+  protected changeRepeating(enrollment: Enrollment): void {
+    if (this.moving() || !this.access.hasPermission('can_enrollment_update', this.establishmentId())) return;
+    this.moving.set(true);
+    this.enrollmentService.changeRepeating(this.establishmentId(), this.academicYearId(), enrollment.id, !enrollment.repeating)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: updated => {
+          this.enrollments.update(items => items.map(item => item.id === updated.id ? { ...updated, paymentStatus: item.paymentStatus } : item));
+          this.moving.set(false);
+          this.toast.success(`${this.studentNameFor(updated.studentId)} est ${updated.repeating ? 'indiqué comme redoublant' : 'indiqué comme non redoublant'}.`);
+        },
+        error: (error: unknown) => { this.moving.set(false); this.toast.error(apiError(error)); }
+      });
   }
 
   protected changeRoom(enrollment: Enrollment): void {

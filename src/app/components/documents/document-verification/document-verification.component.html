@@ -1,0 +1,34 @@
+<main class="min-h-screen bg-canvas px-5 py-10 text-ink sm:py-16">
+  <section class="mx-auto w-full max-w-xl">
+    <p class="inline-flex min-h-11 items-center gap-3 text-sm font-semibold text-ink-2"><app-logo class="size-10" />Gestion École</p>
+    <div class="mt-8 rounded-xl border border-line bg-white p-6 sm:p-8">
+      <h1 class="text-2xl font-semibold leading-tight text-ink">Vérification d’un document</h1>
+      @if (loading()) {
+        <p class="mt-5 text-sm text-ink-3" role="status">Vérification en cours…</p>
+      } @else if (error()) {
+        <div class="state-error mt-5" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="load()">Réessayer</button></div>
+      } @else if (unknown()) {
+        <p class="mt-5 rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-sm font-semibold text-danger" role="alert">Document inconnu. Aucun document délivré ne porte ce code.</p>
+        <p class="mt-4 text-sm leading-6 text-ink-3">Contactez l’établissement nommé sur le document avant de l’accepter.</p>
+      } @else {
+        @if (result(); as document) {
+          @switch (document.status) {
+            @case ('VALID') { <p class="mt-5 rounded-lg border border-success-line bg-success-soft px-4 py-3 text-sm font-semibold text-success" role="status">{{ labels().valid }}</p> }
+            @case ('PARTIALLY_REVERSED') { <p class="mt-5 rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm font-semibold text-warning" role="status">Reçu authentique, mais remboursé en partie : {{ formatMoney(document.reversedAmount!, document.currency!) }}.</p> }
+            @default { <p class="mt-5 rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-sm font-semibold text-danger" role="alert">{{ labels().cancelled }}</p> }
+          }
+          <dl class="mt-6 grid gap-4 text-sm sm:grid-cols-2">
+            <div class="sm:col-span-2"><dt class="meta-label">Établissement</dt><dd class="mt-1 text-ink-2">{{ document.establishmentName }} ({{ document.establishmentCode }})</dd></div>
+            <div><dt class="meta-label">Élève</dt><dd class="mt-1 text-ink-2">{{ document.studentName }}</dd></div>
+            <div><dt class="meta-label">Année scolaire</dt><dd class="mt-1 text-ink-2">{{ document.academicYearName }}</dd></div>
+            <div><dt class="meta-label">{{ receipt() ? 'Numéro du reçu' : 'Matricule' }}</dt><dd class="mt-1 font-mono text-ink-2">{{ document.reference }}</dd></div>
+            <div><dt class="meta-label">{{ labels().subject }}</dt><dd class="mt-1 text-ink-2">{{ document.subject }}</dd></div>
+            @if (document.amount !== null && document.currency) { <div><dt class="meta-label">Montant payé</dt><dd class="mt-1 font-semibold tabular-nums text-ink">{{ formatMoney(document.amount, document.currency) }}</dd></div> }
+            <div><dt class="meta-label">{{ labels().date }}</dt><dd class="mt-1 text-ink-2">{{ document.recordedAt | date:'dd/MM/yyyy' }}</dd></div>
+          </dl>
+          <p class="mt-6 text-sm leading-6 text-ink-3">Comparez ces informations avec celles du papier. Une différence indique un document modifié.</p>
+        }
+      }
+    </div>
+  </section>
+</main>

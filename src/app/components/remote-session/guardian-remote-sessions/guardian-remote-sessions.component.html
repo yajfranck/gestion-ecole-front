@@ -22,7 +22,7 @@
               <p class="text-sm font-semibold break-words">{{ item.title }}</p>
               <p class="mt-0.5 text-sm text-ink-2">{{ item.startsAt | date:'EEEE d MMMM, HH:mm' }} · {{ item.durationMinutes }} min</p>
               <p class="mt-0.5 text-xs text-ink-4">{{ item.subjectName }} · {{ item.teacherName }}</p>
-              @if (item.instructions) { <p class="mt-2 text-sm leading-6 whitespace-pre-wrap break-words">{{ item.instructions }}</p> }
+              @if (item.instructions) { <p class="mt-2 text-sm leading-6 whitespace-pre-wrap break-words" translate="no">{{ item.instructions }}</p> }
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <span class="status-badge" [class]="tone(item)">{{ item.status === 'CANCELLED' ? 'Annulée' : phases[item.phase] }}</span>

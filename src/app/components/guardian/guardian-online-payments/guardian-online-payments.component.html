@@ -1,0 +1,68 @@
+@if (items().length || listError()) {
+  <section class="section mt-4" aria-labelledby="online-payments-title">
+    <div class="section-header"><div>
+      <h2 id="online-payments-title" class="section-title">Paiements en ligne</h2>
+      @if (pending().length) { <p class="section-hint">Un paiement en attente est vérifié automatiquement toutes les quelques secondes.</p> }
+    </div></div>
+    @if (listError()) { <p class="state-error" role="alert">{{ listError() }}</p> }
+    <ul class="divide-y divide-line-soft" aria-live="polite">
+      @for (item of items(); track item.id) {
+        <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm">
+          <div>
+            <p class="font-semibold text-ink">{{ item.feeName }} · {{ item.amount | money: item.currency }}</p>
+            <p class="text-xs text-ink-4">{{ item.createdAt | date: 'dd/MM/yyyy HH:mm' }}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="status-badge" [class]="tones[item.status]">{{ labels[item.status] }}</span>
+            @if (item.status === 'PENDING' && canPay()) {
+              @if (item.authorizationUrl) { <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="resume(item)">Continuer</button> }
+              <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="cancel(item)">Annuler</button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  </section>
+}
+@if (fee(); as current) {
+  <app-dialog [title]="'Payer · ' + current.name" [busy]="busy()" (dismiss)="closed.emit()">
+    @if (options(); as choice) {
+      @if (choice.pending; as waiting) {
+        <div class="space-y-4 px-4 py-5 text-sm sm:px-6">
+          <p>Un paiement de {{ waiting.amount | money: waiting.currency }} est déjà en attente pour ce frais. Terminez-le ou annulez-le.</p>
+          @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+          <div class="flex flex-wrap gap-3">
+            @if (waiting.authorizationUrl) { <button class="btn btn-primary" type="button" [disabled]="busy()" (click)="resume(waiting)">Continuer le paiement</button> }
+            <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="cancel(waiting)">Annuler ce paiement</button>
+          </div>
+        </div>
+      } @else if (!choice.available) {
+        <p class="state-empty">Le paiement en ligne n’est pas disponible pour ce frais. Réglez-le auprès de l’école.</p>
+      } @else {
+        <form class="form-grid" (ngSubmit)="pay()" [attr.aria-busy]="busy()">
+          <p class="form-field-wide text-sm text-ink-3">Reste à payer : <strong class="text-ink">{{ choice.balance | money: choice.currency }}</strong></p>
+          <label class="form-field form-field-wide"><span class="form-label is-required">Montant (FCFA)</span>
+            <input class="form-control" type="number" inputmode="numeric" name="onlineAmount" min="100" step="1" [max]="choice.balance" [(ngModel)]="amount" required>
+            @if (!choice.partialAllowed && choice.expectedAmount > 0) { <span class="form-hint">L’école demande au moins {{ choice.expectedAmount | money: choice.currency }}.</span> }
+          </label>
+          <fieldset class="form-field-wide m-0 border-0 p-0"><legend class="form-label is-required">Moyen de paiement</legend>
+            @for (method of choice.methods; track method.code) {
+              <label class="flex min-h-11 items-center gap-3 text-sm text-ink-2"><input type="radio" name="onlineMethod" [value]="method.code" [(ngModel)]="methodCode">{{ method.name }}</label>
+            }
+          </fieldset>
+          <label class="form-field form-field-wide"><span class="form-label is-required">Numéro à débiter</span>
+            <input class="form-control" type="tel" name="onlinePhone" autocomplete="tel" maxlength="40" placeholder="699 11 22 33" [(ngModel)]="phone" required>
+            <span class="form-hint">Vous validerez le débit sur ce téléphone. Des frais de l’opérateur peuvent s’ajouter.</span>
+          </label>
+          @if (error()) { <p class="state-error form-field-wide" role="alert">{{ error() }}</p> }
+          <div class="form-actions">
+            <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="closed.emit()">Fermer</button>
+            <button class="btn btn-primary" type="submit" [disabled]="busy()">{{ busy() ? 'Ouverture…' : 'Continuer vers le paiement' }}</button>
+          </div>
+        </form>
+      }
+    } @else if (error()) {
+      <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="loadOptions()">Réessayer</button></div>
+    } @else { <p class="state-loading" role="status">Chargement…</p> }
+  </app-dialog>
+}

@@ -12,6 +12,8 @@
     @if (canView('models')) { <button class="tab" type="button" (click)="selectView('models')" [attr.aria-pressed]="activeView() === 'models'">Modèles de paiement</button> }
     @if (canView('history')) { <button class="tab" type="button" (click)="selectView('history')" [attr.aria-pressed]="activeView() === 'history'">Historique</button> }
     @if (canView('changes')) { <button class="tab" type="button" (click)="selectView('changes')" [attr.aria-pressed]="activeView() === 'changes'">Validations{{ alerts.count() ? ' (' + alerts.count() + ')' : '' }}</button> }
+    @if (canView('closings')) { <button class="tab" type="button" (click)="selectView('closings')" [attr.aria-pressed]="activeView() === 'closings'">Clôture de caisse</button> }
+    @if (canView('online')) { <button class="tab" type="button" (click)="selectView('online')" [attr.aria-pressed]="activeView() === 'online'">Paiement en ligne</button> }
     @if (canView('settings')) { <button class="tab" type="button" (click)="selectView('settings')" [attr.aria-pressed]="activeView() === 'settings'">Configuration</button> }
     @if (canView('installments')) { <button class="tab" type="button" (click)="selectView('installments')" [attr.aria-pressed]="activeView() === 'installments'">Échéances</button> }
   </nav>
@@ -30,6 +32,12 @@
   }
   @if (activeView() === 'changes' && canView('changes')) {
     <app-payment-change-review [establishmentId]="establishmentId()" (applied)="loadFees()" />
+  }
+  @if (activeView() === 'closings' && canView('closings')) {
+    <app-cash-closing [establishmentId]="establishmentId()" />
+  }
+  @if (activeView() === 'online' && canView('online')) {
+    <app-online-payments [establishmentId]="establishmentId()" (recorded)="loadFees()" />
   }
   @if (activeView() === 'installments' && canView('installments')) {
     <app-payment-schedule-workspace [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [students]="students()" [classes]="classes()" [feeTypes]="feeTypes()" [paymentMethods]="paymentMethods()" [initialStudentId]="initialStudentId()" />

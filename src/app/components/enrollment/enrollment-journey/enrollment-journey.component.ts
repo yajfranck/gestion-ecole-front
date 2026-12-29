@@ -96,7 +96,7 @@ export class EnrollmentJourneyComponent implements OnDestroy {
         this.healthNotesOmitted.set(this.currentDraft.healthNotesOmitted === true && this.currentDraft.identity.healthNotes == null);
         this.identityInitial.set(this.currentDraft.identity);
         this.guardiansInitial.set(this.currentDraft.guardians?.length ? this.currentDraft.guardians : [this.currentDraft.guardian]);
-        this.guardianPending.set(this.guardiansInitial().some(guardian => !!(guardian.firstName.trim() || guardian.lastName.trim() || guardian.email.trim())));
+        this.guardianPending.set(this.guardiansInitial().some(guardian => !!(guardian.firstName.trim() || guardian.lastName.trim() || guardian.email.trim() || guardian.phone?.trim())));
         this.selectionInitial.set(this.currentDraft.selection);
         this.mode.set(this.access.hasPermission('can_student_create', establishmentId) ? 'new' : 'existing');
         const id = this.currentDraft.studentId || this.initialStudentId();
@@ -265,7 +265,7 @@ export class EnrollmentJourneyComponent implements OnDestroy {
     if (guardians) {
       this.currentDraft.guardians = guardians;
       this.currentDraft.guardian = guardians[0] ?? { firstName: '', lastName: '', email: '' };
-      this.guardianPending.set(guardians.some(guardian => !!(guardian.firstName.trim() || guardian.lastName.trim() || guardian.email.trim())));
+      this.guardianPending.set(guardians.some(guardian => !!(guardian.firstName.trim() || guardian.lastName.trim() || guardian.email.trim() || guardian.phone?.trim())));
     }
     const selection = this.step() === 3 ? this.enrollmentForm()?.snapshot() : undefined;
     if (selection) this.currentDraft.selection = selection;

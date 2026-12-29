@@ -1,3 +1,4 @@
+import { INTL_LOCALE } from '../../../i18n/language';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -43,7 +44,7 @@ export class EnrollmentCertificateComponent {
     const current = this.availability();
     if (!current || current.available) return null;
     if (current.reason !== 'REQUIRED_FEES_UNPAID') return CERTIFICATE_CONFLICT_MESSAGES[current.reason ?? 'ENROLLMENT_NOT_ACTIVE'];
-    const types = new Intl.ListFormat('fr', { type: 'conjunction' }).format(current.unpaidFeeTypes.map(name => `« ${name} »`));
+    const types = new Intl.ListFormat(INTL_LOCALE, { type: 'conjunction' }).format(current.unpaidFeeTypes.map(name => `« ${name} »`));
     return `Certificat indisponible : l’élève doit d’abord régler entièrement ${types}.`;
   });
   private availabilityRequest?: Subscription;

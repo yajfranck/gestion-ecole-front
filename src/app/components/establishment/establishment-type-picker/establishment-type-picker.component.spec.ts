@@ -23,6 +23,26 @@ describe('EstablishmentTypePickerComponent', () => {
     expect(text).toContain('Sous-système anglophone');
   });
 
+  it('présente les mêmes classes pour le collège privé et le lycée public', () => {
+    expect(box('COLLEGE').closest('label')?.textContent).toContain('Privé · 6e à Terminale');
+    expect(box('LYCEE').closest('label')?.textContent).toContain('Public · 6e à Terminale');
+  });
+
+  it('remplace le collège par le lycée, et inversement, sans toucher aux autres cycles', () => {
+    box('PRIMAIRE').click();
+    box('COLLEGE').click();
+    fixture.detectChanges();
+    expect(box('COLLEGE').checked).toBeTrue();
+    box('LYCEE').click();
+    fixture.detectChanges();
+    expect(component.value()).toEqual(['PRIMAIRE', 'LYCEE']);
+    expect(box('COLLEGE').checked).toBeFalse();
+    box('COLLEGE').click();
+    fixture.detectChanges();
+    expect(component.value()).toEqual(['PRIMAIRE', 'COLLEGE']);
+    expect(box('LYCEE').checked).toBeFalse();
+  });
+
   it('cumule les cycles cochés dans l’ordre du contrat, quel que soit l’ordre des clics', () => {
     box('LYCEE').click();
     box('MATERNELLE').click();

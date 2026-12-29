@@ -75,7 +75,10 @@
         <a *appPermission="'can_guardian_admission_read'; global: true" class="nav-link" routerLink="/parent/schools" routerLinkActive="is-active" ariaCurrentWhenActive="page">Trouver une école</a>
         <a *appPermission="'can_guardian_admission_read'; global: true" class="nav-link" routerLink="/parent/admissions" routerLinkActive="is-active" ariaCurrentWhenActive="page">Mes demandes</a>
         @if (parentMessages()) { <a class="nav-link" routerLink="/parent/messages" routerLinkActive="is-active" ariaCurrentWhenActive="page">Messages de l’école</a> }
-        <a *appPermission="features.password; global: true" class="nav-link" routerLink="/account/password" routerLinkActive="is-active" ariaCurrentWhenActive="page">Mot de passe</a>
+        <a *appPermission="'can_guardian_read_children'; global: true" class="nav-link" routerLink="/parent/phone-access" routerLinkActive="is-active" ariaCurrentWhenActive="page">Connexion par téléphone</a>
+        @if (!passwordless()) {
+          <a *appPermission="features.password; global: true" class="nav-link" routerLink="/account/password" routerLinkActive="is-active" ariaCurrentWhenActive="page">Mot de passe</a>
+        }
       </section>
     </nav>
   </aside>
@@ -101,6 +104,7 @@
         }
       </div>
       <div class="flex shrink-0 items-center gap-2">
+        <app-language-switch />
         <app-payment-change-indicator />
         <app-communication-indicator />
         <button
@@ -120,6 +124,7 @@
 
     <main class="mx-auto w-full max-w-[1440px] px-5 py-5 sm:px-8 sm:py-6 lg:px-10">
       @if (workspace()) { <app-subscription-banner /> }
+      <app-offline-status />
       <router-outlet />
     </main>
   </div>

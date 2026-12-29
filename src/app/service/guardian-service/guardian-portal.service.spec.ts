@@ -32,6 +32,19 @@ describe('GuardianPortalService', () => {
     http.expectOne(`${root}/school-years/year/attendance/search?from=2026-01-01&to=2026-02-01&page=1&size=10`).flush({ content: [] });
   });
 
+  it('demande l’emploi du temps, le reçu et le certificat de l’enfant', () => {
+    service.timetable('school', 'child', 'year').subscribe();
+    http.expectOne(`${root}/school-years/year/timetable`).flush({});
+    service.timetable('school', 'child', 'year', '2026-10-05').subscribe();
+    http.expectOne(`${root}/school-years/year/timetable?date=2026-10-05`).flush({});
+    service.certificateAvailability('school', 'child', 'year').subscribe();
+    http.expectOne(`${root}/school-years/year/enrollment-certificate`).flush({});
+    service.receipt('school', 'child', 'year', 'payment').subscribe();
+    expect(http.expectOne(`${root}/school-years/year/payments/payment/receipt/pdf`).request.responseType).toBe('blob');
+    service.certificate('school', 'child', 'year').subscribe();
+    expect(http.expectOne(`${root}/school-years/year/enrollment-certificate/pdf`).request.responseType).toBe('blob');
+  });
+
   it('respecte une période inclusive de 366 jours maximum', () => {
     expect(validDateRange('2024-01-01', '2024-12-31')).toBeTrue();
     expect(validDateRange('2024-01-01', '2025-01-01')).toBeFalse();

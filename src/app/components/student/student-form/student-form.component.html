@@ -37,6 +37,21 @@
       [max]="today()"
       [disabled]="saving()"
   />@if (student()?.dateOfBirth) { <span class="form-hint">Corrigible, mais pas effaçable.</span> }</label>
+  <label class="form-field"
+    ><span class="form-label">Sexe (facultatif)</span
+    ><select class="form-control" name="studentGender" [(ngModel)]="gender" [disabled]="saving()">
+      <option value="" [disabled]="!!student()?.gender">Non renseigné</option>
+      <option value="FEMALE">Féminin</option>
+      <option value="MALE">Masculin</option>
+    </select></label>
+  <label class="form-field"
+    ><span class="form-label">Lieu de naissance (facultatif)</span
+    ><input class="form-control" name="studentPlaceOfBirth" [(ngModel)]="placeOfBirth" maxlength="150" [disabled]="saving()"
+  /></label>
+  <label class="form-field"
+    ><span class="form-label">Matricule national (facultatif)</span
+    ><input class="form-control" name="studentNationalNumber" [(ngModel)]="nationalStudentNumber" maxlength="40" autocomplete="off" [disabled]="saving()"
+  /><span class="form-hint">Attribué par le ministère, distinct du numéro interne.</span></label>
   }
   @if (healthAllowed()) {
   @if (healthError()) {

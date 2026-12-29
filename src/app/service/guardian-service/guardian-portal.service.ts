@@ -4,7 +4,9 @@ import { forkJoin, map, Observable } from 'rxjs';
 import { dateWindows } from '../../shared/date-range';
 import { DEFAULT_PAGE_SIZE, Page } from '../../models/page/page.model';
 import { environment } from '../../../environments/environment';
-import { GuardianAttendanceEntry, GuardianChildSummary, GuardianPayment, GuardianTuitionFee } from '../../models/guardian/guardian-portal.model';
+import { CertificateAvailability } from '../../models/enrollment-certificate/enrollment-certificate.model';
+import { GuardianReportCard } from '../../models/grade/grade.model';
+import { GuardianAttendanceEntry, GuardianChildSummary, GuardianPayment, GuardianTimetable, GuardianTuitionFee } from '../../models/guardian/guardian-portal.model';
 
 @Injectable({ providedIn: 'root' })
 export class GuardianPortalService {
@@ -34,6 +36,32 @@ export class GuardianPortalService {
   attendance(establishmentId: string, studentId: string, yearId: string, range: { from: string; to: string }, page = 0) {
     return this.http.get<Page<GuardianAttendanceEntry>>(`${this.base(establishmentId, studentId, yearId)}/attendance/search`,
       { params: { ...range, page, size: DEFAULT_PAGE_SIZE } });
+  }
+
+  /** Sans date, la semaine en cours. */
+  timetable(establishmentId: string, studentId: string, yearId: string, date?: string) {
+    return this.http.get<GuardianTimetable>(`${this.base(establishmentId, studentId, yearId)}/timetable`, { params: date ? { date } : {} });
+  }
+
+  /** Bulletins publiés, le plus récent d'abord. */
+  reportCards(establishmentId: string, studentId: string, yearId: string) {
+    return this.http.get<GuardianReportCard[]>(`${this.base(establishmentId, studentId, yearId)}/report-cards`);
+  }
+
+  reportCardPdf(establishmentId: string, studentId: string, yearId: string, id: string): Observable<Blob> {
+    return this.http.get(`${this.base(establishmentId, studentId, yearId)}/report-cards/${id}/pdf`, { responseType: 'blob' });
+  }
+
+  receipt(establishmentId: string, studentId: string, yearId: string, paymentId: string): Observable<Blob> {
+    return this.http.get(`${this.base(establishmentId, studentId, yearId)}/payments/${paymentId}/receipt/pdf`, { responseType: 'blob' });
+  }
+
+  certificateAvailability(establishmentId: string, studentId: string, yearId: string) {
+    return this.http.get<CertificateAvailability>(`${this.base(establishmentId, studentId, yearId)}/enrollment-certificate`);
+  }
+
+  certificate(establishmentId: string, studentId: string, yearId: string): Observable<Blob> {
+    return this.http.get(`${this.base(establishmentId, studentId, yearId)}/enrollment-certificate/pdf`, { responseType: 'blob' });
   }
 
   private base(establishmentId: string, studentId: string, yearId: string) {

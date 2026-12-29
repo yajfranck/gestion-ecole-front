@@ -23,7 +23,7 @@ export class GuardianContactEditorComponent {
   protected readonly saving=signal(false);protected readonly error=signal<string|null>(null);private readonly toast=inject(ToastService);
   protected firstName='';protected lastName='';protected email='';
   protected phone='';protected postalAddress='';protected relationship:GuardianRelationship|''='';protected readonly relationships=Object.entries(GUARDIAN_RELATIONSHIPS);
-  constructor(){effect(()=>{const g=this.guardian();this.firstName=g.firstName;this.lastName=g.lastName;this.email=g.email;this.phone=g.phone??'';this.postalAddress=g.postalAddress??'';this.relationship=g.relationship??'';});}
+  constructor(){effect(()=>{const g=this.guardian();this.firstName=g.firstName;this.lastName=g.lastName;this.email=g.email??'';this.phone=g.phone??'';this.postalAddress=g.postalAddress??'';this.relationship=g.relationship??'';});}
 
   /** Corps partiel : seuls les champs modifiés partent, un champ absent conserve sa valeur. */
   private changes(): UpdateGuardianRequest | null {
@@ -31,7 +31,7 @@ export class GuardianContactEditorComponent {
     const firstName=this.firstName.trim(),lastName=this.lastName.trim(),email=this.email.trim();
     if(firstName!==current.firstName)request.firstName=firstName;
     if(lastName!==current.lastName)request.lastName=lastName;
-    if(email!==current.email)request.email=email;
+    if(email!==(current.email??''))request.email=email;
     // Chaîne vide : le serveur efface le téléphone et l'adresse, qui ne valent que pour cet élève.
     if(this.phone.trim()!==(current.phone??''))request.phone=this.phone.trim();
     if(this.postalAddress.trim()!==(current.postalAddress??''))request.postalAddress=this.postalAddress.trim();

@@ -1,0 +1,21 @@
+<dl class="grid gap-4 text-sm sm:grid-cols-4">
+  <div><dt class="meta-label">Moyenne générale</dt><dd class="mt-1 text-lg font-semibold tabular-nums text-ink">{{ grade(card().average) }}@if (card().average !== null) { /{{ grade(card().scale) }} }</dd></div>
+  <div><dt class="meta-label">Rang</dt><dd class="mt-1 text-ink-2">{{ card().rank === null ? 'Non classé' : rank(card().rank) + ' sur ' + card().rankedCount }}</dd></div>
+  <div><dt class="meta-label">Mention</dt><dd class="mt-1 text-ink-2">{{ card().mention ?? '—' }}</dd></div>
+  <div><dt class="meta-label">Moyenne de la classe</dt><dd class="mt-1 tabular-nums text-ink-2">{{ grade(card().classAverage) }} (de {{ grade(card().lowestAverage) }} à {{ grade(card().highestAverage) }})</dd></div>
+</dl>
+<div class="table-wrap mt-4" role="region" aria-label="Résultats par matière" tabindex="0">
+  <table class="w-full min-w-[44rem] text-left text-sm">
+    <caption class="sr-only">Résultats par matière</caption>
+    <thead class="table-head"><tr><th scope="col" class="px-3 py-2">Matière</th><th scope="col" class="px-3 py-2 text-right">Moyenne</th><th scope="col" class="px-3 py-2 text-right">Coef.</th><th scope="col" class="px-3 py-2 text-right">Points</th><th scope="col" class="px-3 py-2 text-right">Rang</th><th scope="col" class="px-3 py-2 text-right">Classe</th><th scope="col" class="px-3 py-2">Mention</th></tr></thead>
+    <tbody class="divide-y divide-line-soft">
+      @for (line of card().lines; track line.subjectId) {
+        <tr><th scope="row" class="px-3 py-2 font-medium text-ink">{{ line.subject }}@if (line.teacher) { <span class="block text-xs font-normal text-ink-4">{{ line.teacher }}</span> }@if (line.periods.length) { <span class="block text-xs font-normal text-ink-4">{{ periods(line) }}</span> }</th>
+          <td class="px-3 py-2 text-right font-semibold tabular-nums">{{ grade(line.average) }}</td><td class="px-3 py-2 text-right tabular-nums">{{ grade(line.coefficient) }}</td><td class="px-3 py-2 text-right tabular-nums">{{ grade(line.points) }}</td><td class="px-3 py-2 text-right">{{ rank(line.rank) }}</td><td class="px-3 py-2 text-right tabular-nums">{{ grade(line.classAverage) }}</td><td class="px-3 py-2">{{ line.mention ?? '—' }}</td></tr>
+      } @empty { <tr><td class="px-3 py-3" colspan="7">Aucune note enregistrée.</td></tr> }
+    </tbody>
+  </table>
+</div>
+<p class="mt-4 text-sm text-ink-3">Absences : {{ card().unjustifiedAbsences }} jour(s) non justifié(s), {{ card().justifiedAbsences }} justifié(s).</p>
+@if (card().appreciation) { <p class="mt-2 text-sm text-ink-2"><strong>Conseil de classe :</strong> {{ card().appreciation }}</p> }
+@if (card().decision) { <p class="mt-2 text-sm text-ink-2"><strong>Décision :</strong> {{ card().decision }}</p> }

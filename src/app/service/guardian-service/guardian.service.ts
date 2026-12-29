@@ -21,7 +21,7 @@ export class GuardianService {
   }
 
   linkGuardian(establishmentId: string, studentId: string, request: LinkGuardianRequest): Observable<GuardianLink> {
-    return this.http.post<GuardianLink>(this.url(establishmentId, studentId), request);
+    return this.http.post<GuardianLink>(this.url(establishmentId, studentId), { ...request, email: request.email || undefined });
   }
 
   /** PATCH partiel : identité commune au tuteur, coordonnées et relation propres à cet élève. */
@@ -31,6 +31,10 @@ export class GuardianService {
   /** Renvoie l'e-mail d'activation ; les liens précédents cessent de fonctionner. */
   resendInvitation(establishmentId: string, studentId: string, guardianId: string): Observable<GuardianLink> {
     return this.http.post<GuardianLink>(`${this.url(establishmentId, studentId)}/${guardianId}/invitation`, null);
+  }
+  /** Ouvre l'accès parent avec le numéro de la fiche, ou remplace le numéro d'un compte sans e-mail. */
+  openPhoneAccess(establishmentId: string, studentId: string, guardianId: string): Observable<Guardian> {
+    return this.http.post<Guardian>(`${this.url(establishmentId, studentId)}/${guardianId}/phone-access`, null);
   }
   unlinkGuardian(establishmentId: string, studentId: string, guardianId: string): Observable<void> {
     return this.http.delete<void>(`${this.url(establishmentId, studentId)}/${guardianId}`);

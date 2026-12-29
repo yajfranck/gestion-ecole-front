@@ -32,11 +32,22 @@
       <button class="btn btn-secondary" role="tab" [attr.aria-selected]="tab() === 'summary'" (click)="open('summary')">Synthèse</button>
       @if (shows('TUITION')) { <button class="btn btn-secondary" role="tab" [attr.aria-selected]="tab() === 'fees'" (click)="open('fees')">Frais et paiements</button> }
       @if (shows('ATTENDANCE')) { <button class="btn btn-secondary" role="tab" [attr.aria-selected]="tab() === 'attendance'" (click)="open('attendance')">Présences et absences</button> }
+      @if (shows('TIMETABLE')) { <button class="btn btn-secondary" role="tab" [attr.aria-selected]="tab() === 'timetable'" (click)="open('timetable')">Emploi du temps</button> }
+      @if (shows('GRADES')) { <button class="btn btn-secondary" role="tab" [attr.aria-selected]="tab() === 'grades'" (click)="open('grades')">Bulletins</button> }
       @if (shows('LEARNING_CONTENT')) { <a class="btn btn-secondary" [routerLink]="['/parent/children', child()!.id, 'school-years', selectedYearId(), 'learning']">Cours et devoirs</a> }
       @if (shows('REMOTE_SESSIONS')) { <a class="btn btn-secondary" [routerLink]="['/parent/children', child()!.id, 'school-years', selectedYearId(), 'remote-sessions']">Séances à distance</a> }
     </div>
     @if (detailError()) { <p class="state-error mt-4" role="alert">{{ detailError() }}</p> }
     @if (detailLoading()) { <p class="state-loading" role="status">Chargement…</p> }
+    @if (tab() === 'summary' && summary()) {
+      <button class="btn btn-secondary mt-4" type="button" (click)="downloadCertificate()" [disabled]="downloading()">{{ downloading() ? 'Préparation…' : 'Télécharger le certificat de scolarité' }}</button>
+    }
+    @if (tab() === 'timetable' && summary(); as school) {
+      <app-guardian-timetable [establishmentId]="school.establishmentId" [studentId]="school.studentId" [academicYearId]="school.academicYearId" [startsOn]="school.startsOn" [endsOn]="school.endsOn" />
+    }
+    @if (tab() === 'grades' && summary(); as school) {
+      <app-guardian-report-cards [establishmentId]="school.establishmentId" [studentId]="school.studentId" [academicYearId]="school.academicYearId" />
+    }
     @if (tab() === 'summary' && shows('TUITION') && summary(); as school) {
       <div class="table-wrap mt-4"><table class="w-full min-w-xl text-left text-sm"><thead><tr><th>Devise</th><th>Total facturé</th><th>Payé</th><th>Restant</th><th class="text-right">Actions</th></tr></thead><tbody>
         @for (balance of school.balances; track balance.currency) { <tr><td>{{ balance.currency | currencyLabel: 'name' }}</td><td>{{ balance.amountBilled | money: balance.currency }}</td><td>{{ balance.amountPaid | money: balance.currency }}</td><td>{{ balance.balance | money: balance.currency }}</td><td class="text-right">
@@ -48,11 +59,14 @@
     @if (tab() === 'fees') {
       <div class="table-wrap mt-4"><table class="w-full min-w-xl text-left text-sm"><thead><tr><th>Frais</th><th>Prochaine échéance</th><th>Facturé</th><th>Payé</th><th>Restant</th><th class="text-right">Actions</th></tr></thead><tbody>
         @for (fee of feePages.rows(); track fee.chargeId) { <tr><td>{{ fee.name }} @if (fee.overdue) { <span class="status-badge status-danger">En retard</span> }</td><td>{{ (fee.nextDueDate | date:'dd/MM/yyyy') ?? '—' }}@if (fee.overdue && fee.overdueBalance) { <span class="mt-0.5 block text-xs text-danger">{{ fee.overdueBalance | money: fee.currency }} en retard</span> }</td><td>{{ fee.amount | money: fee.currency }}</td><td>{{ fee.totalPaid | money: fee.currency }}</td><td>{{ fee.balance | money: fee.currency }}</td><td class="text-right">
-<app-table-actions [label]="'Actions du frais ' + fee.name"><button (click)="loadPayments(fee)" [disabled]="detailLoading()" appTableAction="pay">Paiements</button></app-table-actions>
+<app-table-actions [label]="'Actions du frais ' + fee.name"><button (click)="loadPayments(fee)" [disabled]="detailLoading()" appTableAction="receipt">Paiements</button>@if (canPay() && fee.balance > 0) { <button (click)="payingFee.set(fee)" appTableAction="pay">Payer en ligne</button> }</app-table-actions>
 </td></tr> }
         @empty { @if (!detailLoading()) { <tr><td colspan="6">Aucun frais disponible.</td></tr> } }
       </tbody></table></div>
       <app-pagination [page]="feePages.info()" noun="frais" (pageChange)="feePages.go($event)" />
+      @if (summary(); as school) {
+        <app-guardian-online-payments [establishmentId]="school.establishmentId" [studentId]="school.studentId" [academicYearId]="school.academicYearId" [fee]="payingFee()" (closed)="payingFee.set(null)" (recorded)="reloadAfterPayment()" />
+      }
     }
     @if (tab() === 'attendance') {
       <form class="mt-4 flex flex-wrap items-end gap-3" (ngSubmit)="loadAttendance()">
@@ -69,9 +83,11 @@
         <p class="form-hint basis-full" id="payment-period-hint">Laissez les dates vides pour voir tous les paiements, y compris avant la rentrée.</p>
       </form>
       <h2 class="section-title mt-4">Paiements · {{ selectedFee()!.name }}</h2>
-      <div class="table-wrap"><table class="w-full min-w-xl text-left text-sm"><thead><tr><th>Date</th><th>Reçu</th><th>Montant</th><th>Mode</th><th>Référence</th><th>Description</th></tr></thead><tbody>
-        @for (payment of paymentRows() ?? []; track payment.id) { <tr><td>{{ payment.receivedAt | date:'short' }}</td><td>{{ payment.receiptNumber }}</td><td>{{ payment.amount | money: payment.currency }} <app-reversal-badge [amount]="payment.amount" [reversed]="payment.reversedAmount" [currency]="payment.currency" /></td><td>{{ payment.paymentMethodName }}</td><td>{{ payment.reference || '—' }}</td><td class="max-w-xs break-words">{{ payment.description || '—' }}</td></tr> }
-        @empty { @if (!detailLoading() && paymentRows()) { <tr><td colspan="6">Aucun paiement{{ payments() ? ' sur cette période' : '' }}.</td></tr> } }
+      <div class="table-wrap"><table class="w-full min-w-xl text-left text-sm"><thead><tr><th>Date</th><th>Reçu</th><th>Montant</th><th>Mode</th><th>Référence</th><th>Description</th><th class="text-right">Actions</th></tr></thead><tbody>
+        @for (payment of paymentRows() ?? []; track payment.id) { <tr><td>{{ payment.receivedAt | date:'short' }}</td><td>{{ payment.receiptNumber }}</td><td>{{ payment.amount | money: payment.currency }} <app-reversal-badge [amount]="payment.amount" [reversed]="payment.reversedAmount" [currency]="payment.currency" /></td><td>{{ payment.paymentMethodName }}</td><td>{{ payment.reference || '—' }}</td><td class="max-w-xs break-words" translate="no">{{ payment.description || '—' }}</td><td class="text-right">
+<app-table-actions [label]="'Actions du reçu ' + payment.receiptNumber"><button (click)="downloadReceipt(payment)" [disabled]="downloading()" appTableAction="receipt">Télécharger le reçu</button></app-table-actions>
+</td></tr> }
+        @empty { @if (!detailLoading() && paymentRows()) { <tr><td colspan="7">Aucun paiement{{ payments() ? ' sur cette période' : '' }}.</td></tr> } }
       </tbody></table></div>
       @if (paymentPage(); as result) { <app-pagination [page]="result" noun="paiements" [disabled]="detailLoading()" (pageChange)="loadPayments(selectedFee(), $event)" /> }
     }
@@ -81,6 +97,9 @@
         @empty { <tr><td colspan="4">Aucun pointage renseigné sur cette période.</td></tr> }
       </tbody></table></div>
       <app-pagination [page]="history" noun="pointages" [disabled]="detailLoading()" (pageChange)="loadAttendance($event)" />
+    }
+    @if (tab() === 'attendance' && summary(); as school) {
+      <app-guardian-absence-justifications [establishmentId]="school.establishmentId" [studentId]="school.studentId" [academicYearId]="school.academicYearId" [startsOn]="school.startsOn" [endsOn]="school.endsOn" />
     }
   }
 </section>

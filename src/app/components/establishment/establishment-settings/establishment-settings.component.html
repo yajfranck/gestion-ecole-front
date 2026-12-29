@@ -8,6 +8,7 @@
         <div><dt class="meta-label">Nom</dt><dd class="mt-1 text-ink-2">{{ current.name }}</dd></div>
         <div><dt class="meta-label">Code</dt><dd class="mt-1 font-mono text-ink-2">{{ current.code }}</dd></div>
         <div><dt class="meta-label">État</dt><dd class="mt-1 text-ink-2">{{ current.enabled ? 'Actif' : 'Désactivé' }}</dd></div>
+        <div class="sm:col-span-3"><dt class="meta-label">Logo imprimé sur les documents</dt><dd class="mt-2"><app-picture-editor [path]="logoPath(current.id)" label="Logo" [description]="'Logo de ' + current.name" [editable]="access.canUpdateEstablishment(current.id)" /></dd></div>
         <div class="sm:col-span-3"><dt class="meta-label">Cycles scolaires</dt><dd class="mt-1 text-ink-2" data-testid="establishment-types">{{ current.types.length ? formatTypes(current.types) : 'Non renseignés' }}</dd></div>
       </dl>
       @if (!current.types.length) {
@@ -40,6 +41,8 @@
       <p class="state-empty">Les informations de l’établissement ne sont pas disponibles pour votre compte.</p>
     }
   </section>
+
+  @if (establishment(); as current) { <app-notification-settings [establishmentId]="current.id" [editable]="access.canUpdateEstablishment(current.id)" /> }
 
   <section *appPermission="['can_academic_year_read', 'can_academic_year_create']" class="section" aria-labelledby="school-years-title">
     <div class="section-header">

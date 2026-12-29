@@ -1,0 +1,13 @@
+<div class="flex flex-wrap items-center gap-4" [attr.aria-busy]="loading() || saving()">
+  <div class="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-subtle">
+    @if (source(); as image) { <img class="max-h-full max-w-full object-contain" [src]="image" [alt]="description()"> }
+    @else { <span class="px-2 text-center text-xs text-ink-4">{{ loading() ? 'Chargement…' : label() === 'Photo' ? 'Aucune photo' : 'Aucun logo' }}</span> }
+  </div>
+  @if (editable()) {
+    <div class="flex flex-wrap gap-2">
+      <label class="btn btn-secondary cursor-pointer focus-within:outline-2">{{ saving() ? 'Enregistrement…' : source() ? 'Remplacer' : 'Ajouter' }}<input class="sr-only" type="file" accept="image/png,image/jpeg" [attr.aria-label]="'Choisir ' + (label() === 'Photo' ? 'une photo' : 'un logo')" [disabled]="saving() || loading()" (change)="choose($event)"></label>
+      @if (source()) { <button class="btn btn-secondary" type="button" [disabled]="saving()" (click)="remove()">Retirer</button> }
+    </div>
+  }
+  @if (error()) { <p class="form-error w-full" role="alert">{{ error() }}</p> }
+</div>

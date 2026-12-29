@@ -1,3 +1,5 @@
+import { PictureService } from '../../../service/picture-service/picture.service';
+import { of } from 'rxjs';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
@@ -18,7 +20,7 @@ describe('StudentListComponent', () => {
   const student = { id: 'st-1', establishmentId: 'school-1', studentNumber: 'STU-00000001', firstName: 'Adèle', lastName: 'Lovelace', enabled: true };
   beforeEach(() => TestBed.configureTestingModule({
     imports: [StudentListComponent], providers: [providePermissionFixture(['can_student_read', 'can_student_create', 'can_student_update', 'can_student_delete', 'can_guardian_read', 'can_guardian_link', 'can_guardian_unlink']),
-      provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+      provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(), { provide: PictureService, useValue: { getPicture: () => of(null) } }, provideRouter([]),
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ establishmentId: 'school-1' }), queryParamMap: convertToParamMap({}) } } }]
   }));
   afterEach(() => TestBed.inject(HttpTestingController).verify());
@@ -26,7 +28,7 @@ describe('StudentListComponent', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [StudentListComponent], providers: [providePermissionFixture(permissions),
-        provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(), { provide: PictureService, useValue: { getPicture: () => of(null) } }, provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ establishmentId: 'school-1' }), queryParamMap: convertToParamMap({}) } } }]
     });
   }

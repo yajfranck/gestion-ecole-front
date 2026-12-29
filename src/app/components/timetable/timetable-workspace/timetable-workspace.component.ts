@@ -1,3 +1,4 @@
+import { INTL_LOCALE } from '../../../i18n/language';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import {
@@ -57,7 +58,7 @@ function mondayOf(date: string): string {
   return shiftCalendarDate(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
 }
 function calendarLabel(date: string, options: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat('fr-FR', { ...options, timeZone: 'UTC' }).format(
+  return new Intl.DateTimeFormat(INTL_LOCALE, { ...options, timeZone: 'UTC' }).format(
     new Date(`${date}T00:00:00Z`),
   );
 }

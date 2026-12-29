@@ -1,5 +1,5 @@
 /** Modules que la plateforme peut couper pour une école ; mêmes codes que `SchoolModule` côté serveur. */
-export type SchoolModule = 'TUITION' | 'ATTENDANCE' | 'LEARNING_CONTENT' | 'REMOTE_SESSIONS' | 'TIMETABLE'
+export type SchoolModule = 'TUITION' | 'ATTENDANCE' | 'LEARNING_CONTENT' | 'REMOTE_SESSIONS' | 'TIMETABLE' | 'GRADES' | 'EXAMS'
   | 'COMMUNICATION' | 'PARENT_PORTAL' | 'MULTI_CAMPUS' | 'STUDENT_IMPORT' | 'STUDENT_REPORTS' | 'ADMISSIONS';
 
 export interface SchoolModuleState {
@@ -29,6 +29,8 @@ export const SCHOOL_MODULES: readonly { code: SchoolModule; label: string; hint:
   { code: 'STUDENT_REPORTS', label: 'Rapports élèves', hint: 'Rapports financiers des élèves. Exige aussi le module Finances.' },
   { code: 'ATTENDANCE', label: 'Présences et absences', hint: 'Feuilles d’appel et historique des présences.' },
   { code: 'TIMETABLE', label: 'Emploi du temps', hint: 'Emplois du temps des salles.' },
+  { code: 'GRADES', label: 'Notes et bulletins', hint: 'Évaluations, moyennes et bulletins publiés aux parents.' },
+  { code: 'EXAMS', label: 'Examens officiels', hint: 'Sessions, dossiers des candidats et résultats.' },
   { code: 'LEARNING_CONTENT', label: 'Cours et devoirs', hint: 'Leçons, devoirs et pièces jointes.' },
   { code: 'REMOTE_SESSIONS', label: 'Séances à distance', hint: 'Visioconférences programmées par classe.' },
   { code: 'COMMUNICATION', label: 'Annonces et messages', hint: 'Annonces de l’école et conversations avec les familles.' },
@@ -41,7 +43,7 @@ export const SCHOOL_MODULES: readonly { code: SchoolModule; label: string; hint:
 /** Permissions retirées avec chaque module, comme dans l'énumération `SchoolModule` du serveur. */
 const PERMISSION_PREFIXES: readonly (readonly [string, SchoolModule])[] = [
   ['can_tuition_', 'TUITION'], ['can_payment_', 'TUITION'], ['can_attendance_', 'ATTENDANCE'],
-  ['can_learning_content_', 'LEARNING_CONTENT'], ['can_remote_session_', 'REMOTE_SESSIONS'], ['can_timetable_', 'TIMETABLE'],
+  ['can_learning_content_', 'LEARNING_CONTENT'], ['can_remote_session_', 'REMOTE_SESSIONS'], ['can_timetable_', 'TIMETABLE'], ['can_grade_', 'GRADES'], ['can_exam_', 'EXAMS'],
   ['can_announcement_', 'COMMUNICATION'], ['can_conversation_', 'COMMUNICATION'], ['can_campus_', 'MULTI_CAMPUS'],
   ['can_admission_', 'ADMISSIONS'], ['can_student_import', 'STUDENT_IMPORT'], ['can_student_report_', 'STUDENT_REPORTS']
 ];

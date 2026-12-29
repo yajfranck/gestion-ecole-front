@@ -1,3 +1,6 @@
+import { NotificationSettingsComponent } from '../notification-settings/notification-settings.component';
+import { PictureEditorComponent } from '../../../shared/picture-editor/picture-editor.component';
+import { PictureService } from '../../../service/picture-service/picture.service';
 import { paginate } from '../../../shared/pagination/paginate';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { DatePipe } from '@angular/common';
@@ -22,12 +25,14 @@ import { subscriptionError } from '../../../shared/subscription-error';
 
 @Component({
   selector: 'app-establishment-settings',
-  imports: [PaginationComponent, DatePipe, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, RouterLink, EstablishmentTypePickerComponent],
+  imports: [NotificationSettingsComponent, PictureEditorComponent, PaginationComponent, DatePipe, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, RouterLink, EstablishmentTypePickerComponent],
   templateUrl: './establishment-settings.component.html',
   styleUrl: './establishment-settings.component.css'
 })
 export class EstablishmentSettingsComponent implements OnInit {
   private readonly toast = inject(ToastService);
+
+  protected readonly logoPath = PictureService.logoPath;
 
   constructor() {
     this.toast.connect(this.updateSuccess, 'success');

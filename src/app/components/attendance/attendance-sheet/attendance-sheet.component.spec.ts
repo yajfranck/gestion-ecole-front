@@ -13,6 +13,9 @@ import { PendingChangesService } from '../../../shared/pending-changes.service';
 import { WorkspaceContextService } from '../../../shared/workspace-context.service';
 import { AttendanceSheetComponent } from './attendance-sheet.component';
 
+import { AuthService } from '../../../core/auth.service';
+import { OfflineStore } from '../../../core/offline-store';
+
 describe('AttendanceSheetComponent', () => {
   const base = `${environment.apiUrl}/establishments/school-1/school-years/year-1`;
   const year = { id: 'year-1', establishmentId: 'school-1', name: '2026-2027', startsOn: '2026-09-01', endsOn: '2027-06-30', enabled: true };
@@ -58,6 +61,23 @@ describe('AttendanceSheetComponent', () => {
     fixture.detectChanges();
     return { fixture, component, http, sheet, pending: TestBed.inject(PendingChangesService) };
   }
+
+  it('garde l’appel sur l’appareil quand le serveur est injoignable, sans perdre une saisie ultérieure', () => {
+    const { component, http, pending } = setup();
+    const store = TestBed.inject(OfflineStore);
+    TestBed.inject(AuthService).session.set({ accessToken: `h.${btoa(JSON.stringify({ sub: 'essai-hors-ligne' }))}.s` } as never);
+    const drop = () => http.expectOne(`${base}/classes/class-1/attendance/2026-10-16`).error(new ProgressEvent('error'));
+    component['update']('student-1', { status: 'ABSENT' });
+    component['save'](); drop();
+    expect(pending.dirty()).toBeFalse();
+    expect(component['success']()).toContain('gardé sur cet appareil');
+    component['update']('student-3', { status: 'LATE' });
+    component['save'](); drop();
+    const saves = store.saves();
+    expect(saves.length).toBe(1);
+    expect((saves[0] as { entries: unknown[] }).entries.length).toBe(2);
+    store.remove(saves[0]);
+  });
 
   it('distingue absent, présent et non renseigné avec les totaux', () => {
     const { component, fixture } = setup();
