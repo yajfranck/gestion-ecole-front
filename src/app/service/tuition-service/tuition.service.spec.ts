@@ -82,11 +82,6 @@ describe('TuitionService', () => {
     expect(createRequest.request.body).toEqual(feeRequest);
     createRequest.flush({ fee: {}, chargesCreated: 2 });
 
-    service.applyTuitionFee('school-1', 'year-1', 'fee-1').subscribe();
-    const applyRequest = http.expectOne(`${feesUrl}/fee-1/apply`);
-    expect(applyRequest.request.method).toBe('POST');
-    applyRequest.flush({ chargesCreated: 1 });
-
     service.getOutstandingCharges('school-1', 'year-1').subscribe();
     http.expectOne(`${feesUrl}/outstanding?page=0&size=10`).flush({ content: [], totals: [] });
     service.getOutstandingCharges('school-1', 'year-1', { page: 2, search: ' ada ', dueStatus: 'NOT_OVERDUE', schoolClassId: 'class-1', feeTypeId: 'type-1' }).subscribe();
@@ -105,12 +100,6 @@ describe('TuitionService', () => {
     const request = http.expectOne(feesUrl);
     expect(request.request.body).toEqual(body);
     request.flush({ fee: { id: 'fee-1', schoolClassIds: ['class-2', 'class-1'], schoolClassId: null, scope: 'SCHOOL_CLASS' }, chargesCreated: 5 });
-
-    service.applyTuitionFee('school-1', 'year-1', 'fee-1').subscribe(({ chargesCreated }) => expect(chargesCreated).toBe(0));
-    const apply = http.expectOne(`${feesUrl}/fee-1/apply`);
-    expect(apply.request.method).toBe('POST');
-    expect(apply.request.body).not.toEqual(jasmine.objectContaining({ schoolClassIds: jasmine.anything() }));
-    apply.flush({ chargesCreated: 0 });
   });
 
   it('records a payment and retrieves its receipt', () => {
@@ -134,13 +123,5 @@ describe('TuitionService', () => {
     expect(call.request.responseType).toBe('blob');
     expect(call.request.url).not.toContain('token');
     call.flush(pdf);
-  });
-
-  it('transmet le motif d’approbation du report lors de l’application d’un frais', () => {
-    const url = `${apiUrl}/establishments/school-1/school-years/year-1/tuition-fees/fee-1/apply`;
-    service.applyTuitionFee('school-1', 'year-1', 'fee-1').subscribe();
-    const plain = http.expectOne(url); expect(plain.request.body).toEqual({}); plain.flush({ chargesCreated: 0 });
-    service.applyTuitionFee('school-1', 'year-1', 'fee-1', 'Accord').subscribe();
-    const approved = http.expectOne(url); expect(approved.request.body).toEqual({ deferralApprovalReason: 'Accord' }); approved.flush({ chargesCreated: 1 });
   });
 });

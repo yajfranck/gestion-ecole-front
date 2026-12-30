@@ -22,6 +22,23 @@
   font-size: 0;
 }
 
+/* Sur téléphone, les actions d'une ligne de tableau se réduisent à leur icône ; le libellé reste lu par les lecteurs d'écran. */
+@media (max-width: 639px) {
+  td.cell-actions .btn[class*='icon-'] {
+    width: 2.75rem;
+    min-width: 0;
+    height: 2.75rem;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+  }
+
+  td.cell-actions .btn[class*='icon-']::before {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+
 /* Le retour et la poursuite se lisent dans le sens de la flèche. */
 .btn.icon-next::before {
   order: 1;

@@ -20,8 +20,9 @@
         </app-table-actions>
       }
       @if (activeView() === 'collections' && canView('collections')) {
-        @if (canCreateStudent()) { <button class="btn btn-secondary icon-user-plus" type="button" aria-haspopup="dialog" (click)="startNewStudent($event)">Nouvel élève</button> }
-        <button *appPermission="collectPermission" class="btn btn-primary" type="button" aria-haspopup="dialog" title="Convient aussi à un élève sans créance : préinscription, tenue, cotisation…" (click)="openCollection($event)"><svg lucidePlus [size]="16" aria-hidden="true"></svg>Encaisser un frais</button>
+        @if (canCreateStudent()) { <button class="btn btn-primary icon-user-plus" type="button" aria-haspopup="dialog" (click)="startNewStudent($event)">Nouvel élève</button> }
+        <!-- Avec la liste des soldes, chaque ligne a déjà son bouton « Encaisser ». -->
+        @if (!access.hasPermission('can_tuition_outstanding_read', establishmentId())) { <button *appPermission="collectPermission" class="btn btn-primary" type="button" aria-haspopup="dialog" title="Convient aussi à un élève sans créance : préinscription, tenue, cotisation…" (click)="openCollection($event)"><svg lucidePlus [size]="16" aria-hidden="true"></svg>Encaisser un frais</button> }
       }
     </div>
   </header>
@@ -229,7 +230,7 @@
     <div class="section-header">
       <div>
         <h3 id="fees-title" class="section-title">Frais de l’année</h3>
-        <p class="section-hint">Chaque nouvelle inscription reçoit les frais qui la concernent. Le montant et l’échéance sont définitifs ; des classes peuvent être ajoutées.</p>
+        <p class="section-hint">Chaque nouvelle inscription reçoit les frais qui la concernent. Le montant et l’échéance restent modifiables tant qu’aucun élève ne doit le frais.</p>
       </div>
       <div class="flex flex-wrap items-center gap-4">
         <button *appPermission="'can_tuition_read'" class="state-retry" type="button" (click)="loadFees()">Actualiser</button>
@@ -237,67 +238,9 @@
       </div>
     </div>
     @if (feeWizardOpen()) {
-      <app-tuition-fee-wizard [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [academicYearStartsOn]="academicYearStartsOn()" [academicYearEndsOn]="academicYearEndsOn()" [classes]="availableClasses()" [students]="knownStudents()" [feeTypes]="feeTypes()" [paymentPlans]="paymentPlans()" (created)="onFeeCreated($event)" (feeTypeCreated)="onFeeTypeCreated($event)" (closed)="feeWizardOpen.set(false)" />
+      <app-tuition-fee-wizard [fee]="editedFee()" (updated)="onFeeUpdated($event)" [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [academicYearStartsOn]="academicYearStartsOn()" [academicYearEndsOn]="academicYearEndsOn()" [classes]="availableClasses()" [students]="knownStudents()" [feeTypes]="feeTypes()" [paymentPlans]="paymentPlans()" (created)="onFeeCreated($event)" (feeTypeCreated)="onFeeTypeCreated($event)" (closed)="feeWizardOpen.set(false)" />
     }
     <ng-container *appPermission="'can_tuition_read'">
-    @if (deferralFee(); as fee) {
-      <app-dialog title="Approuver le report de paiement" [busy]="!!applyingFeeId()" (dismiss)="closeDeferral()">
-        <form class="section-body space-y-4" (ngSubmit)="applyFee(fee, deferralReason().trim())">
-          <p class="text-sm text-ink-3">« {{ fee.name }} » laisse un solde à payer plus tard à des élèves déjà inscrits.</p>
-          <app-deferral-approval [allowed]="access.hasPermission('can_payment_schedule_override', establishmentId())" [disabled]="!!applyingFeeId()" [(reason)]="deferralReason" />
-          <div class="form-actions">
-            <button class="btn btn-secondary icon-x" type="button" [disabled]="!!applyingFeeId()" (click)="closeDeferral()">Annuler</button>
-            @if (access.hasPermission('can_payment_schedule_override', establishmentId())) {
-              <button class="btn btn-primary icon-check" type="submit" [disabled]="!!applyingFeeId() || !deferralReason().trim()">{{ applyingFeeId() ? 'Application…' : 'Approuver et appliquer' }}</button>
-            }
-          </div>
-        </form>
-      </app-dialog>
-    }
-    @if (extensionFee(); as fee) {
-      <app-dialog title="Ajouter des classes au frais" [busy]="extending()" (dismiss)="closeClassExtension()">
-        <form class="section-body space-y-5" (ngSubmit)="addClasses(fee)">
-          <div class="rounded-lg border border-line bg-subtle px-4 py-3">
-            <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <p class="font-semibold text-ink">{{ fee.name }}</p>
-              <p class="whitespace-nowrap font-semibold tabular-nums text-ink">{{ formatAmount(fee.amount, fee.currency) }}</p>
-            </div>
-            <p class="mt-1 text-xs leading-5 text-ink-4">Déjà appliqué à : {{ feeClassNames(fee) }}</p>
-          </div>
-          <fieldset class="min-w-0" [disabled]="extending()">
-            <legend class="sr-only">Classes à ajouter</legend>
-            <div class="mb-2 flex min-h-11 items-center justify-between gap-3">
-              <span class="form-label is-required" aria-hidden="true">Classes à ajouter</span>
-              @if (missingClasses(fee).length > 1) {
-                <button class="btn btn-quiet" type="button" (click)="toggleAllAddedClasses(fee)">{{ allClassesAdded(fee) ? 'Tout désélectionner' : 'Tout sélectionner' }}</button>
-              }
-            </div>
-            <div class="grid max-h-72 gap-2 overflow-y-auto sm:grid-cols-2">
-              @for (item of missingClasses(fee); track item.id) {
-                <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-line px-3 py-2 text-sm transition-colors hover:bg-subtle has-checked:border-brand-500 has-checked:bg-brand-50">
-                  <input class="size-4 shrink-0 accent-brand-500" type="checkbox" [checked]="addedClassIds().includes(item.id)" (change)="toggleAddedClass(item.id)">
-                  <span class="min-w-0 flex-1 font-medium text-ink">{{ item.name }}{{ item.series ? ' · ' + item.series : '' }}</span>
-                  <span class="shrink-0 text-xs tabular-nums text-ink-4">{{ item.enrolledStudentCount }} élève{{ item.enrolledStudentCount > 1 ? 's' : '' }}</span>
-                </label>
-              }
-            </div>
-          </fieldset>
-          <div class="rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm leading-6 text-warning" role="status">
-            @if (addedStudentCount(); as count) { <p class="font-semibold">{{ count }} élève{{ count > 1 ? 's' : '' }} déjà inscrit{{ count > 1 ? 's' : '' }} : ce frais sera dû dès l’ajout.</p> }
-            @else { <p>Les élèves déjà inscrits dans les classes choisies devront ce frais dès l’ajout.</p> }
-            <p>Une classe ajoutée ne peut plus être retirée.</p>
-          </div>
-          @if (extensionDeferral()) {
-            <app-deferral-approval [allowed]="access.hasPermission('can_payment_schedule_override', establishmentId())" [disabled]="extending()" [(reason)]="extensionReason" />
-          }
-          @if (extensionError()) { <p class="form-error" role="alert">{{ extensionError() }}</p> }
-          <div class="form-actions">
-            <button class="btn btn-secondary icon-x" type="button" [disabled]="extending()" (click)="closeClassExtension()">Annuler</button>
-            <button class="btn btn-primary icon-plus" type="submit" [disabled]="extending() || !addedClassIds().length || extensionDeferral() && !extensionReason().trim()">{{ extending() ? 'Enregistrement…' : addedClassIds().length > 1 ? 'Ajouter ' + addedClassIds().length + ' classes' : 'Ajouter la classe' }}</button>
-          </div>
-        </form>
-      </app-dialog>
-    }
     @if (isLoadingFees()) {
       <p class="state-loading" aria-live="polite">Chargement des frais…</p>
     } @else if (feesError()) {
@@ -314,9 +257,7 @@
                 <td class="text-ink-3">{{ scopeLabel(fee) }}</td>
                 <td class="whitespace-nowrap text-right font-semibold text-ink">{{ formatAmount(fee.amount, fee.currency) }}</td>
                 <td class="whitespace-nowrap text-ink-3">{{ fee.dueDate | date:'dd/MM/yyyy' }}</td>
-                <td class="text-right">
-<app-table-actions [label]="'Actions du frais ' + fee.name"><button *appPermission="'can_tuition_apply'" type="button" (click)="applyFee(fee)" [disabled]="!!applyingFeeId()" appTableAction="check">{{ applyingFeeId() === fee.id ? 'Application…' : 'Appliquer aux inscriptions' }}</button>@if (missingClasses(fee).length) { <button *appPermission="'can_tuition_create'" type="button" aria-haspopup="dialog" (click)="openClassExtension(fee)" appTableAction="edit">Ajouter des classes</button> }</app-table-actions>
-</td>
+                <td class="cell-actions text-right"><button *appPermission="{all: ['can_tuition_create', 'can_tuition_fee_type_read']}" class="btn btn-secondary icon-edit" type="button" aria-haspopup="dialog" [attr.aria-label]="'Modifier · ' + fee.name" (click)="openFeeWizard(fee)">Modifier</button></td>
               </tr>
             }
           </tbody>

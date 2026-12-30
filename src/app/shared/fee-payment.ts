@@ -141,3 +141,32 @@ export function previewFeePayment(draft: FeePaymentDraft, price: number | null, 
     },
   };
 }
+
+/** Règles sans leurs valeurs par défaut, pour comparer deux écritures équivalentes. */
+function withoutDefaults(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutDefaults);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value)
+    .map(([key, item]) => [key, withoutDefaults(item)] as const)
+    .filter(([, item]) => item !== null && item !== undefined && item !== false && item !== 0 && item !== 'ALLOWED' && !(Array.isArray(item) && !item.length))
+    .sort(([a], [b]) => a.localeCompare(b)));
+}
+
+/** Saisie correspondant à des règles enregistrées ; `null` si le formulaire ne peut pas toutes les représenter. */
+export function feePaymentFromTerms(terms: PaymentPlanTerms, dueDate: string, price: number, start: string, end: string): FeePaymentDraft | null {
+  const items = terms.installments ?? [];
+  const detailed = terms.mode === 'INSTALLMENTS' || (terms.mode === 'PERIODIC' && terms.periodicity === 'CUSTOM');
+  const draft: FeePaymentDraft = {
+    ...newFeePayment(), mode: terms.mode, dueDate: (detailed ? null : items[0]?.due.date) ?? dueDate, graceDays: terms.graceDays ?? 0,
+    deposit: terms.deposit?.percentage ?? terms.deposit?.amount ?? null, depositPercentage: terms.deposit?.percentage != null,
+    depositRequired: terms.depositRequired ?? false, minimum: terms.minimumAtEnrollment?.amount ?? null,
+    items: detailed ? items.map((item, index) => ({
+      id: index + 1, label: item.label, value: item.value?.percentage ?? item.value?.amount ?? null, percentage: item.value?.percentage != null,
+      dueDate: item.due.date ?? '', requiredAtEnrollment: item.requiredAtEnrollment ?? false
+    })) : [],
+    periodicity: terms.periodicity ?? 'MONTHLY', startsOn: terms.startsOn ?? '', endsOn: terms.endsOn ?? '',
+    installmentCount: terms.installmentCount ?? null, paymentDay: terms.paymentDay ?? null, recurring: terms.chargeMode === 'RECURRING'
+  };
+  const rebuilt = previewFeePayment(draft, price, start, end).terms;
+  return rebuilt && JSON.stringify(withoutDefaults(rebuilt)) === JSON.stringify(withoutDefaults(terms)) ? draft : null;
+}

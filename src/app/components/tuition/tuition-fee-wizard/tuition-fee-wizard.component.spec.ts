@@ -3,7 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { providePermissionFixture } from '../../../testing/permission-fixture';
-import type { TuitionFeeScope } from '../../../models/tuition/tuition.model';
+import type { PaymentPlan, PaymentPlanTerms } from '../../../models/payment-schedule/payment-schedule.model';
+import { newFeePayment, previewFeePayment } from '../../../shared/fee-payment';
+import type { TuitionFee, TuitionFeeScope } from '../../../models/tuition/tuition.model';
 import { TuitionFeeWizardComponent } from './tuition-fee-wizard.component';
 
 const TYPE = { id: 'fee-type-1', establishmentId: 'school-1', code: 'TUITION', name: 'Scolarité', enabled: true, createdAt: '', updatedAt: '' };
@@ -88,7 +90,7 @@ describe('TuitionFeeWizardComponent', () => {
     const { fixture, component } = create();
     fixture.detectChanges();
     expect(component['currency']()).toBe('XOF');
-    expect(component['currencyOptions'].map((option: { code: string }) => option.code)).toEqual(['XAF', 'XOF']);
+    expect(component['currencyOptions']().map((option: { code: string }) => option.code)).toEqual(['XAF', 'XOF']);
   });
 
   it('ne permet pas d’atteindre une étape non validée depuis le stepper', () => {
@@ -173,7 +175,7 @@ describe('TuitionFeeWizardComponent', () => {
       const { text } = reachSummary('SCHOOL_CLASS');
       expect(text()).toContain('Scolarité T1');
       expect(text()).toContain('Classe 1, Classe 2 (2 classes)');
-      expect(text()).toContain('Un frais ne peut plus être modifié');
+      expect(text()).toContain('Dès qu’un élève doit le frais, seuls son nom');
     });
 
     it('envoie un seul frais pour plusieurs classes avec schoolClassIds', () => {
@@ -503,4 +505,114 @@ describe('TuitionFeeWizardComponent', () => {
       expect(http.expectOne(url).request.body.deferralApprovalReason).toBe('Accord');
     });
   }
+
+  describe('modification', () => {
+    const FEE = { id: 'fee-1', establishmentId: 'school-1', academicYearId: 'year-1', name: 'Scolarité', feeTypeId: 'fee-type-1', feeTypeCode: 'TUITION', feeTypeName: 'Scolarité', amount: 100000,
+      currency: 'XAF', dueDate: '2026-12-12', scope: 'SCHOOL_CLASS', schoolClassId: 'class-1', schoolClassIds: ['class-1'], studentId: null, createdAt: '', billed: false } as TuitionFee;
+    const TERMS = previewFeePayment({ ...newFeePayment(), mode: 'INSTALLMENTS', items: [
+      { id: 1, label: 'T1', value: 50, percentage: true, dueDate: '2026-10-31', requiredAtEnrollment: true }, { id: 2, label: 'T2', value: 50, percentage: true, dueDate: '2026-12-12', requiredAtEnrollment: false }
+    ] }, 100000, '2026-09-01', '2027-06-30').terms!;
+    const plan = (overrides: Partial<PaymentPlan> = {}) => ({ id: 'plan-1', establishmentId: 'school-1', feeTypeId: 'fee-type-1', feeId: 'fee-1', academicYearId: 'year-1', name: 'Scolarité', defaultPlan: true, enabled: true,
+      // Écriture du serveur : valeurs par défaut explicites.
+      terms: { ...TERMS, depositDate: null, maximumDeferred: null, deferralApprovalRequired: false, partialPaymentPolicy: 'ALLOWED', discountOffer: null } as PaymentPlanTerms, ...overrides }) as PaymentPlan;
+    const ALL = ['can_tuition_create', 'can_tuition_fee_type_read', 'can_tuition_fee_type_create', 'can_payment_plan_create', 'can_payment_plan_read', 'can_payment_plan_delete'];
+
+    function edit(fee: Partial<TuitionFee> = {}, plans: PaymentPlan[] = [], permissions = ALL) {
+      const opened = create(permissions);
+      opened.fixture.destroy();
+      const fixture = TestBed.createComponent(TuitionFeeWizardComponent);
+      for (const [name, value] of Object.entries({ establishmentId: 'school-1', academicYearId: 'year-1', academicYearStartsOn: '2026-09-01', academicYearEndsOn: '2027-06-30', classes: CLASSES,
+        students: [STUDENT], feeTypes: [TYPE, { ...TYPE, id: 'fee-type-2', code: 'CANTEEN', name: 'Cantine' }], paymentPlans: plans, fee: { ...FEE, ...fee } })) fixture.componentRef.setInput(name, value);
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      const root = fixture.nativeElement as HTMLElement;
+      const save = () => { component['submit'](); return opened.http.expectOne(request => request.method === 'PUT' && request.url.endsWith('/tuition-fees/fee-1')).request.body; };
+      const show = (step: number) => { component['goTo'](step); fixture.detectChanges(); return root.textContent ?? ''; };
+      return { fixture, component, root, save, show, http: opened.http };
+    }
+
+    it('reprend tous les champs du formulaire de création, préremplis', () => {
+      const { component, root, save, show } = edit({}, [plan()]);
+      expect(root.textContent).toContain('Modifier le frais');
+      for (const name of ['feeName', 'feeTypeId', 'feeDescription', 'feeAmount', 'feeCurrency']) expect(root.querySelector(`[name="${name}"]`)).withContext(name).not.toBeNull();
+      expect(component['paymentDraft']().items.map(item => item.label)).toEqual(['T1', 'T2']);
+      expect(show(3)).toContain('T2');
+      component['name'].set('Scolarité 2026');
+      expect(save()).toEqual({ name: 'Scolarité 2026', feeTypeId: 'fee-type-1', description: null, amount: 100000, currency: 'XAF', dueDate: '2026-12-12', schoolClassIds: ['class-1'], studentId: null });
+    });
+
+    it('envoie le type, la portée et le nouveau règlement', () => {
+      const { component, save, show } = edit({}, [plan()]);
+      component['selectType']('fee-type-2');
+      component['selectScope']('ACADEMIC_YEAR');
+      component['paymentDraft'].set({ ...newFeePayment(), dueDate: '2027-01-15' });
+      expect(show(3)).toContain('32 élèves déjà inscrits');
+      const body = save();
+      expect(body).toEqual(jasmine.objectContaining({ feeTypeId: 'fee-type-2', schoolClassIds: [], studentId: null, dueDate: '2027-01-15' }));
+      expect(body.paymentTerms.mode).toBe('FULL');
+    });
+
+    it('retire le règlement propre lorsque le frais suit le modèle du type', () => {
+      const { component, save } = edit({}, [plan(), plan({ id: 'plan-2', feeId: null })]);
+      expect(component['usesModel']()).toBeFalse();
+      component['setOwnRules'](false);
+      const body = save();
+      expect(body.removePaymentTerms).toBeTrue();
+      expect(body.paymentTerms).toBeUndefined();
+    });
+
+    it('garde un règlement que le formulaire ne sait pas représenter', () => {
+      const { component, save, show } = edit({}, [plan({ terms: { ...TERMS, deferralApprovalRequired: true } })]);
+      expect(show(2)).toContain('Garder le règlement actuel');
+      component['setOwnRules'](true);
+      expect(component['ownTerms']()).toBeTrue();
+      component['keepRules']();
+      const body = save();
+      expect(body.paymentTerms).toBeUndefined();
+      expect(body.dueDate).toBe('2026-12-12');
+    });
+
+    it('garde le règlement illisible pour ce compte', () => {
+      expect(edit({}, [], ['can_tuition_create', 'can_tuition_fee_type_read', 'can_payment_plan_create']).component['keepsRules']()).toBeTrue();
+    });
+
+    it('fige ce qu’un élève doit déjà, sauf le nom, la description et l’ajout de classes', async () => {
+      const { fixture, component, root, save, show } = edit({ billed: true }, [plan()]);
+      await fixture.whenStable();
+      const field = (name: string) => root.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
+      for (const name of ['feeTypeId', 'feeAmount', 'feeCurrency']) expect(field(name).disabled).withContext(name).toBeTrue();
+      expect(field('feeName').disabled).toBeFalse();
+      expect([...root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map(box => box.disabled)).toEqual([true, false]);
+      component['toggleAllClasses']();
+      component['toggleAllClasses']();
+      expect(component['selectedClassIds']()).toEqual(['class-1']);
+      component['toggleClass']('class-2', true);
+      component['selectScope']('ACADEMIC_YEAR');
+      expect(show(2)).toContain('ne change plus ici');
+      expect(root.querySelector('app-fee-payment-editor')!.closest('fieldset')!.disabled).toBeTrue();
+      const body = save();
+      expect(body).toEqual(jasmine.objectContaining({ amount: 100000, dueDate: '2026-12-12', schoolClassIds: ['class-1', 'class-2'] }));
+      expect(body.paymentTerms).toBeUndefined();
+    });
+
+    it('accepte un type désactivé et une autre devise déjà enregistrés', () => {
+      expect(edit({ feeTypeId: 'old', feeTypeCode: 'OLD', currency: 'USD' }).component['isValid'](1)).toBeTrue();
+    });
+
+    it('explique un refus et ne demande confirmation qu’après une saisie', () => {
+      const { fixture, component, root, show, http } = edit();
+      const closed = jasmine.createSpy();
+      component.closed.subscribe(closed);
+      component['requestClose']();
+      expect(closed).toHaveBeenCalledTimes(1);
+      show(3);
+      component['submit']();
+      http.expectOne(request => request.method === 'PUT').flush({ code: 'FEE_ALREADY_BILLED' }, { status: 409, statusText: 'Conflict' });
+      fixture.detectChanges();
+      expect(root.textContent).toContain('Un élève doit maintenant ce frais');
+      component['name'].set('Autre');
+      component['requestClose']();
+      expect(closed).toHaveBeenCalledTimes(1);
+    });
+  });
 });

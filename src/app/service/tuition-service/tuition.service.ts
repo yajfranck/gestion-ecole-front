@@ -4,7 +4,6 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
-  ApplyTuitionFeeResponse,
   CreateTuitionFeeTypeRequest,
   CreateTuitionFeeRequest,
   FeeCreationResponse,
@@ -19,6 +18,7 @@ import {
   RecordTuitionPaymentRequest,
   StudentFeeCharge,
   TuitionFee,
+  UpdateTuitionFeeRequest,
   TuitionFeeType,
   TuitionPayment,
   TuitionPaymentMethod
@@ -116,18 +116,10 @@ export class TuitionService {
     );
   }
 
-  applyTuitionFee(establishmentId: string, academicYearId: string, feeId: string, deferralApprovalReason = ''): Observable<ApplyTuitionFeeResponse> {
-    return this.http.post<ApplyTuitionFeeResponse>(
-      `${this.apiUrl}/establishments/${establishmentId}/school-years/${academicYearId}/tuition-fees/${feeId}/apply`,
-      deferralApprovalReason ? { deferralApprovalReason } : {}
-    );
-  }
-
-  /** Ajoute des classes à un frais de classes ; leurs élèves inscrits sont facturés aussitôt. */
-  addTuitionFeeClasses(establishmentId: string, academicYearId: string, feeId: string, schoolClassIds: string[], deferralApprovalReason = ''): Observable<FeeCreationResponse> {
-    return this.http.post<FeeCreationResponse>(
-      `${this.apiUrl}/establishments/${establishmentId}/school-years/${academicYearId}/tuition-fees/${feeId}/classes`,
-      { schoolClassIds, ...(deferralApprovalReason ? { deferralApprovalReason } : {}) }
+  /** Modifie un frais ; les élèves inscrits des classes ajoutées sont facturés aussitôt. */
+  updateTuitionFee(establishmentId: string, academicYearId: string, feeId: string, request: UpdateTuitionFeeRequest): Observable<FeeCreationResponse> {
+    return this.http.put<FeeCreationResponse>(
+      `${this.apiUrl}/establishments/${establishmentId}/school-years/${academicYearId}/tuition-fees/${feeId}`, request
     );
   }
 

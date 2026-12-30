@@ -8,7 +8,7 @@ Il n’existe pas de page Inscriptions. Le parcours s’ouvre dans une fenêtre 
 
 ## Nouvel élève : rien n’est enregistré sans classe
 
-Pour un nouvel élève, les trois étapes restent dans la fenêtre : aucune écriture sur le serveur ni sur l’appareil. La confirmation envoie `POST .../enrollments` avec `newStudent` ; le serveur crée l’élève et son inscription dans une seule transaction, ou rien. Les tuteurs saisis sont liés aussitôt après. Si l’un est refusé, l’élève reste inscrit et l’étape tuteurs demeure ouverte pour corriger. Fermer avant la confirmation abandonne la saisie, après accord. Il faut `can_student_read`, `can_student_create`, `can_enrollment_create` et `can_school_class_read` (`FEATURE_PERMISSIONS.newStudent`). « Encaisser un frais » renvoie vers ce même parcours pour un élève sans dossier.
+Pour un nouvel élève, les trois étapes restent dans la fenêtre : aucune écriture sur le serveur ni sur l’appareil. La confirmation envoie `POST .../enrollments` avec `newStudent` ; le serveur crée l’élève et son inscription dans une seule transaction, ou rien. Les tuteurs saisis sont liés aussitôt après. Si l’un est refusé, l’élève reste inscrit et l’étape tuteurs demeure ouverte pour corriger. Fermer avant la confirmation abandonne la saisie, après accord. Il faut `can_student_read`, `can_student_create`, `can_enrollment_create` et `can_school_class_read` (`FEATURE_PERMISSIONS.newStudent`). « Encaisser un frais », affiché seulement aux comptes sans accès à la liste des soldes, renvoie vers ce même parcours pour un élève sans dossier.
 
 La suite de ce document (brouillon, reprise, modification au fil des étapes) ne concerne que les **dossiers existants**.
 

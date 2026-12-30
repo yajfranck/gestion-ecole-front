@@ -6,6 +6,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { TuitionWorkspaceComponent } from './tuition-workspace.component';
+import { TuitionFeeWizardComponent } from '../tuition-fee-wizard/tuition-fee-wizard.component';
 import { pageOf } from '../../../testing/page-fixture';
 import { EnrollmentJourneyComponent } from '../../enrollment/enrollment-journey/enrollment-journey.component';
 import { OutstandingChargesComponent } from '../outstanding-charges/outstanding-charges.component';
@@ -82,22 +83,21 @@ describe('TuitionWorkspaceComponent', () => {
     expect(managed.map(item => item.textContent?.trim())).toEqual(['Paiement en ligne', 'Frais', 'Modèles de paiement', 'Configuration']);
     // Le formulaire d'encaissement ne s'ouvre qu'à la demande.
     expect(fixture.nativeElement.querySelector('app-fee-collection')).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('Encaisser un frais');
     expect(fixture.nativeElement.textContent).toContain('Créances et soldes à régler');
-    // Sans le droit d'encaisser, le bouton disparaît et la liste des soldes reste.
-    const access = TestBed.inject(WorkspaceAccessService);
-    (access.authorities as unknown as { set(value: string[]): void }).set(access.authorities().filter(code => code !== 'can_payment_record'));
-    fixture.detectChanges();
+    // Chaque ligne a son bouton « Encaisser » : le bouton général reste réservé aux comptes sans la liste des soldes.
     expect(fixture.nativeElement.textContent).not.toContain('Encaisser un frais');
-    expect(fixture.nativeElement.textContent).toContain('Créances et soldes à régler');
+    const access = TestBed.inject(WorkspaceAccessService);
+    (access.authorities as unknown as { set(value: string[]): void }).set(access.authorities().filter(code => code !== 'can_tuition_outstanding_read'));
+    fixture.detectChanges();
+    expect([...fixture.nativeElement.querySelectorAll('header button')].some((button: HTMLButtonElement) => button.textContent?.trim() === 'Encaisser un frais')).toBeTrue();
     http.verify();
   });
 
-  it('encaisse un élève sans créance et relit les soldes à la fermeture', () => {
+  it('encaisse dans la fenêtre générale et relit les soldes à la fermeture', () => {
     const { fixture, http } = create([], '');
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    [...root.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Encaisser un frais')!.click();
+    fixture.componentInstance['collectionOpen'].set(true);
     fixture.detectChanges();
     expect(root.querySelector('dialog app-fee-collection select[name="collectionFeeType"]')).not.toBeNull();
     fixture.componentInstance['collection']()!.collected.emit();
@@ -300,68 +300,23 @@ describe('TuitionWorkspaceComponent', () => {
     expect(component['collectionStudent']()).toBeNull();
   });
 
-  it('demande un motif lorsque l’application d’un frais exige l’approbation du report', () => {
+  it('ouvre la modification d’un frais depuis sa ligne, puis relit la liste', () => {
     const { fixture, http } = create();
-    const access = TestBed.inject(WorkspaceAccessService);
-    (access.authorities as unknown as { set(value: string[]): void }).set([...access.authorities(), 'can_payment_schedule_override']);
-    const url = (request: { url: string }) => request.url.endsWith('/tuition-fees/fee-1/apply');
-    const fee = { id: 'fee-1', name: 'Scolarité', establishmentId: 'school-1', academicYearId: 'year-1' } as TuitionFee;
-    fixture.componentInstance['applyFee'](fee);
-    http.expectOne(url).flush({ detail: 'This deferral requires approval by an authorized user and a reason' }, { status: 400, statusText: 'Bad Request' });
-    fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Approuver le report de paiement');
-    fixture.componentInstance['applyFee'](fee, 'Accord de la direction');
-    const approved = http.expectOne(url);
-    expect(approved.request.body).toEqual({ deferralApprovalReason: 'Accord de la direction' });
-    approved.flush({ chargesCreated: 2 });
-    expect(fixture.componentInstance['deferralFee']()).toBeNull();
-  });
-
-  it('sélectionne puis désélectionne toutes les classes à ajouter', () => {
-    const classes = ['Cinquième', 'Sixième', 'Seconde'].map((name, index) => ({ id: `class-${index}`, name, enabled: true, establishmentId: 'school-1', enrolledStudentCount: 10 }));
-    const { fixture } = create(classes);
     const component = fixture.componentInstance;
-    component['openClassExtension']({ id: 'fee-1', name: 'Inscription', amount: 100000, currency: 'XAF', scope: 'SCHOOL_CLASS', schoolClassIds: ['class-0'] } as TuitionFee);
+    const fee = { id: 'fee-1', establishmentId: 'school-1', academicYearId: 'year-1', name: 'Inscription', feeTypeName: 'Inscription', amount: 100000, currency: 'XAF', dueDate: '2026-12-12', scope: 'ACADEMIC_YEAR', schoolClassIds: [], billed: true } as unknown as TuitionFee;
+    component['fees'].set([fee]);
     fixture.detectChanges();
-    const button = (label: string) => [...fixture.nativeElement.querySelectorAll('app-dialog button')].find((item: HTMLButtonElement) => item.textContent?.includes(label)) as HTMLButtonElement;
-    button('Tout sélectionner').click(); fixture.detectChanges();
-    expect(component['addedClassIds']()).toEqual(['class-1', 'class-2']);
-    expect(component['addedStudentCount']()).toBe(20);
-    expect(button('Ajouter 2 classes').disabled).toBeFalse();
-    button('Tout désélectionner').click(); fixture.detectChanges();
-    expect(component['addedClassIds']()).toEqual([]);
-  });
-
-  it('ajoute des classes à un frais existant sans en créer un second', () => {
-    const classes = ['Cinquième', 'Sixième'].map((name, index) => ({ id: `class-${index}`, name, enabled: true, establishmentId: 'school-1', enrolledStudentCount: 26 }));
-    const { fixture, http } = create(classes);
-    const component = fixture.componentInstance;
-    const fee = { id: 'fee-1', name: 'Inscription', amount: 100000, currency: 'XAF', dueDate: '2026-12-12', scope: 'SCHOOL_CLASS', schoolClassIds: ['class-0'] } as TuitionFee;
-    expect(component['missingClasses']({ ...fee, scope: 'ACADEMIC_YEAR', schoolClassIds: [] })).toEqual([]);
-    expect(component['missingClasses'](fee).map(item => item.id)).toEqual(['class-1']);
-
-    component['openClassExtension'](fee);
+    const buttons = [...fixture.nativeElement.querySelectorAll('tbody button')] as HTMLButtonElement[];
+    expect(buttons.map(button => button.textContent?.trim())).toEqual(['Modifier']);
+    buttons[0].click();
     fixture.detectChanges();
-    const url = (request: { url: string }) => request.url.endsWith('/tuition-fees/fee-1/classes');
-    component['addClasses'](fee);
-    http.expectNone(url);
-    (fixture.nativeElement.querySelector('app-dialog input[type="checkbox"]') as HTMLInputElement).click();
+    http.expectOne(request => request.url.endsWith('/payment-plans')).flush([]);
     fixture.detectChanges();
-    const dialog = fixture.nativeElement.querySelector('app-dialog') as HTMLElement;
-    expect(dialog.textContent).toContain('Déjà appliqué à : Cinquième');
-    expect(dialog.textContent).toContain('26 élèves déjà inscrits');
-    expect(dialog.textContent).toContain('Ajouter la classe');
-    component['addClasses'](fee);
-    const refused = http.expectOne(url);
-    expect(refused.request.body).toEqual({ schoolClassIds: ['class-1'] });
-    refused.flush({ detail: 'This deferral requires approval by an authorized user and a reason' }, { status: 400, statusText: 'Bad Request' });
-    expect(component['extensionDeferral']()).toBeTrue();
-    component['extensionReason'].set('Accord');
-    component['addClasses'](fee);
-    const accepted = http.expectOne(url);
-    expect(accepted.request.body).toEqual({ schoolClassIds: ['class-1'], deferralApprovalReason: 'Accord' });
-    accepted.flush({ fee, chargesCreated: 26 });
-    expect(component['extensionFee']()).toBeNull();
+    const wizard = fixture.debugElement.query(By.directive(TuitionFeeWizardComponent)).componentInstance as TuitionFeeWizardComponent;
+    expect(wizard.fee()).toBe(fee);
+    wizard.updated.emit({ fee, chargesCreated: 0 });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-tuition-fee-wizard')).toBeNull();
     http.expectOne(request => request.url.endsWith('/year-1/tuition-fees')).flush([]);
   });
 });

@@ -1,13 +1,16 @@
-<app-dialog title="Créer un frais scolaire" size="wide" [busy]="isSaving()" (dismiss)="requestClose()">
+<app-dialog [title]="fee() ? 'Modifier le frais' : 'Créer un frais scolaire'" size="wide" [busy]="isSaving()" (dismiss)="requestClose()">
   <div class="min-w-0">
     <header class="border-b border-line bg-subtle px-5 py-5 sm:px-6">
-      <app-stepper [steps]="steps()" [current]="step()" label="Progression de la création du frais" (selected)="goTo($event)" />
+      <app-stepper [steps]="steps()" [current]="step()" [label]="fee() ? 'Progression de la modification du frais' : 'Progression de la création du frais'" (selected)="goTo($event)" />
     </header>
 
     <div class="form-grid" [attr.aria-busy]="isSaving()">
       @switch (step()) {
         @case (1) {
           <p class="form-title md:col-span-2">Étape 1 · Tarif et élèves concernés</p>
+          @if (locked()) {
+            <p class="rounded-lg border border-line bg-subtle px-4 py-3 text-sm leading-6 text-ink-3 md:col-span-2" role="note">Des élèves doivent déjà ce frais : seuls son nom, sa description et l’ajout de classes restent modifiables. Le nouveau nom ne s’applique pas aux créances et reçus existants.</p>
+          }
           <label class="form-field form-field-wide">
             <span class="form-label is-required">Nom du frais</span>
             <input class="form-control" name="feeName" required maxlength="120" placeholder="Ex. Scolarité – Trimestre 1" [ngModel]="name()" (ngModelChange)="name.set($event)">
@@ -16,17 +19,17 @@
           <div class="form-field form-field-wide">
             <label class="form-label is-required" for="feeTypeId">Type de frais</label>
             <div class="flex flex-wrap items-center gap-3">
-              <select id="feeTypeId" class="form-control md:max-w-md" name="feeTypeId" required [ngModel]="feeTypeId()" (ngModelChange)="selectType($event)">
+              <select id="feeTypeId" class="form-control md:max-w-md" name="feeTypeId" required [disabled]="locked()" [ngModel]="feeTypeId()" (ngModelChange)="selectType($event)">
                 <option value="" disabled>Choisir un type</option>
-                @for (type of feeTypes(); track type.id) { <option [value]="type.id">{{ type.name }} · {{ type.code }}</option> }
+                @for (type of typeOptions(); track type.id) { <option [value]="type.id">{{ type.name }} · {{ type.code }}</option> }
               </select>
-              @if (canCreateType()) {
+              @if (canCreateType() && !locked()) {
                 <button class="btn btn-quiet icon-plus" type="button" [disabled]="creatingType() || isSaving()" (click)="openTypeForm()">Nouveau type de frais</button>
               }
             </div>
-            @if (!feeTypes().length && !canCreateType()) {
+            @if (!typeOptions().length && !canCreateType()) {
               <span class="form-hint">Aucun type de frais actif. Demandez à un administrateur d’en créer un.</span>
-            } @else if (!feeTypes().length) {
+            } @else if (!typeOptions().length) {
               <span class="form-hint">Aucun type de frais actif. Créez-en un avec « Nouveau type de frais ».</span>
             }
           </div>
@@ -59,32 +62,32 @@
           <div class="form-row">
             <label class="form-field">
               <span class="form-label is-required">Tarif par élève</span>
-              <input class="form-control" name="feeAmount" required type="number" min="0.01" step="0.01" [ngModel]="amount()" (ngModelChange)="amount.set($event)">
+              <input class="form-control" name="feeAmount" required type="number" min="0.01" step="0.01" [disabled]="locked()" [ngModel]="amount()" (ngModelChange)="amount.set($event)">
               <span class="form-hint">Montant positif, deux décimales au plus.</span>
             </label>
             <label class="form-field">
               <span class="form-label is-required">Devise</span>
-              <select class="form-control" name="feeCurrency" required [ngModel]="currency()" (ngModelChange)="currency.set($event)">
-                @for (option of currencyOptions; track option.code) { <option [value]="option.code">{{ option.label }}</option> }
+              <select class="form-control" name="feeCurrency" required [disabled]="locked()" [ngModel]="currency()" (ngModelChange)="currency.set($event)">
+                @for (option of currencyOptions(); track option.code) { <option [value]="option.code">{{ option.label }}</option> }
               </select>
             </label>
           </div>
           <p class="form-title md:col-span-2">Élèves concernés</p>
           <div class="grid gap-3 md:col-span-2 sm:grid-cols-3" role="radiogroup" aria-label="Portée du frais">
-            <app-option-card title="Toute l’année" description="Tous les élèves inscrits à l’année scolaire." [selected]="scope() === 'ACADEMIC_YEAR'" [disabled]="isSaving()" (chosen)="selectScope('ACADEMIC_YEAR')"><svg lucideSchool [size]="18" aria-hidden="true"></svg></app-option-card>
-            <app-option-card title="Une ou plusieurs classes" description="Le même montant pour chaque élève des classes choisies." [selected]="scope() === 'SCHOOL_CLASS'" [disabled]="isSaving()" (chosen)="selectScope('SCHOOL_CLASS')"><svg lucideUsers [size]="18" aria-hidden="true"></svg></app-option-card>
-            <app-option-card title="Un élève" description="Un frais individuel pour un élève inscrit." [selected]="scope() === 'STUDENT'" [disabled]="isSaving()" (chosen)="selectScope('STUDENT')"><svg lucideUser [size]="18" aria-hidden="true"></svg></app-option-card>
+            <app-option-card title="Toute l’année" description="Tous les élèves inscrits à l’année scolaire." [selected]="scope() === 'ACADEMIC_YEAR'" [disabled]="isSaving() || locked()" (chosen)="selectScope('ACADEMIC_YEAR')"><svg lucideSchool [size]="18" aria-hidden="true"></svg></app-option-card>
+            <app-option-card title="Une ou plusieurs classes" description="Le même montant pour chaque élève des classes choisies." [selected]="scope() === 'SCHOOL_CLASS'" [disabled]="isSaving() || locked()" (chosen)="selectScope('SCHOOL_CLASS')"><svg lucideUsers [size]="18" aria-hidden="true"></svg></app-option-card>
+            <app-option-card title="Un élève" description="Un frais individuel pour un élève inscrit." [selected]="scope() === 'STUDENT'" [disabled]="isSaving() || locked()" (chosen)="selectScope('STUDENT')"><svg lucideUser [size]="18" aria-hidden="true"></svg></app-option-card>
           </div>
           @if (scope() === 'SCHOOL_CLASS') {
             <fieldset class="form-field min-w-0 border-0 p-0 md:col-span-2">
               <div class="mb-2 flex items-center justify-between gap-3">
                 <legend class="form-label is-required">Classes concernées</legend>
-                @if (classes().length) { <button class="text-sm font-semibold text-brand-500 underline" type="button" (click)="toggleAllClasses()">{{ selectedClassIds().length === classes().length ? 'Tout désélectionner' : 'Tout sélectionner' }}</button> }
+                @if (classes().length) { <button class="text-sm font-semibold text-brand-500 underline" type="button" (click)="toggleAllClasses()">{{ allClassesSelected() ? 'Tout désélectionner' : 'Tout sélectionner' }}</button> }
               </div>
               <div class="grid max-h-60 gap-2 overflow-y-auto rounded-lg border border-line bg-white p-3 sm:grid-cols-2">
                 @for (schoolClass of classes(); track schoolClass.id) {
                   <label class="flex items-center gap-2 text-sm text-ink-2">
-                    <input #classCheckbox type="checkbox" class="size-4 accent-brand-500" [name]="'feeClass' + schoolClass.id" [checked]="selectedClassIds().includes(schoolClass.id)" (change)="toggleClass(schoolClass.id, classCheckbox.checked)">
+                    <input #classCheckbox type="checkbox" class="size-4 accent-brand-500" [name]="'feeClass' + schoolClass.id" [checked]="selectedClassIds().includes(schoolClass.id)" [disabled]="lockedClass(schoolClass.id)" (change)="toggleClass(schoolClass.id, classCheckbox.checked)">
                     <span>{{ schoolClass.name }} · {{ schoolClass.enrolledStudentCount }} élève{{ schoolClass.enrolledStudentCount > 1 ? 's' : '' }}</span>
                   </label>
                 } @empty { <p class="form-hint">Aucune classe active disponible pour cette année.</p> }
@@ -94,8 +97,9 @@
           @if (scope() === 'STUDENT') {
             <label class="form-field form-field-wide">
               <span class="form-label is-required">Élève</span>
-              <select class="form-control md:max-w-md" name="feeStudent" required [value]="studentId()" (change)="studentId.set($any($event.target).value)">
+              <select class="form-control md:max-w-md" name="feeStudent" required [disabled]="locked()" [value]="studentId()" (change)="studentId.set($any($event.target).value)">
                 <option value="" disabled>Choisir un élève</option>
+                @if (studentId() && !selectedStudent()) { <option [value]="studentId()">Élève déjà choisi</option> }
                 @for (student of students(); track student.id) { <option [value]="student.id">{{ student.firstName }} {{ student.lastName }} · {{ student.studentNumber }}</option> }
               </select>
               <span class="form-hint">L’élève doit être inscrit à cette année scolaire.</span>
@@ -108,20 +112,26 @@
         }
         @case (2) {
           <p class="form-title">Étape 2 · Règlement</p>
-          @if (typePlans().length) {
+          @if (locked()) {
+            <p class="rounded-lg border border-line bg-subtle px-4 py-3 text-sm leading-6 text-ink-3 md:col-span-2" role="note">Le règlement d’un frais déjà dû ne change plus ici. Pour les prochaines inscriptions, créez une nouvelle version dans Gérer › Modèles de paiement.</p>
+          } @else if (typePlans().length || keepOffered()) {
             <fieldset class="m-0 min-w-0 border-0 p-0 md:col-span-2">
               <legend class="form-label is-required">Règles de règlement</legend>
               <div class="mt-2 space-y-2 text-sm text-ink-2">
-                <label class="flex items-start gap-2"><input class="mt-1" type="radio" name="feeRules" [checked]="usesModel()" (change)="setOwnRules(false)"><span>Suivre le modèle de paiement du type de frais
-                  @for (plan of typePlans(); track plan.id) { <span class="block text-xs text-ink-4">{{ plan.name }} · {{ planSummary(plan.terms) }}</span> }</span></label>
-                @if (canConfigurePayments()) { <label class="flex items-start gap-2"><input class="mt-1" type="radio" name="feeRules" [checked]="!usesModel()" (change)="setOwnRules(true)"><span>Définir un règlement propre à ce frais<span class="block text-xs text-ink-4">Il remplacera le modèle pour ce frais, sauf modèle visant nommément un élève.</span></span></label> }
+                @if (keepOffered()) { <label class="flex items-start gap-2"><input class="mt-1" type="radio" name="feeRules" [checked]="keepsRules()" (change)="keepRules()"><span>Garder le règlement actuel<span class="block text-xs text-ink-4">Il se consulte dans Gérer › Modèles de paiement.</span></span></label> }
+                @if (typePlans().length && canFollowModel()) { <label class="flex items-start gap-2"><input class="mt-1" type="radio" name="feeRules" [checked]="usesModel()" (change)="setOwnRules(false)"><span>Suivre le modèle de paiement du type de frais
+                  @for (plan of typePlans(); track plan.id) { <span class="block text-xs text-ink-4">{{ plan.name }} · {{ planSummary(plan.terms) }}</span> }</span></label> }
+                @if (canConfigurePayments()) { <label class="flex items-start gap-2"><input class="mt-1" type="radio" name="feeRules" [checked]="!usesModel() && !keepsRules()" (change)="setOwnRules(true)"><span>Définir un règlement propre à ce frais<span class="block text-xs text-ink-4">Il remplacera le modèle pour ce frais, sauf modèle visant nommément un élève.</span></span></label> }
               </div>
             </fieldset>
           }
-          @if (usesModel()) {
-            <label class="form-field"><span class="form-label is-required">Date limite du frais</span><input class="form-control" type="date" name="modelFeeDueDate" required [min]="academicYearStartsOn()" [max]="academicYearEndsOn()" [ngModel]="paymentDraft().dueDate" (ngModelChange)="setDueDate($event)"><span class="form-hint">Elle s’applique lorsque le modèle ne fixe pas ses propres délais.</span></label>
+          @if (usesModel() || keepsRules()) {
+            <label class="form-field"><span class="form-label is-required">Date limite du frais</span><input class="form-control" type="date" name="modelFeeDueDate" required [disabled]="locked()" [min]="academicYearStartsOn()" [max]="academicYearEndsOn()" [ngModel]="paymentDraft().dueDate" (ngModelChange)="setDueDate($event)"><span class="form-hint">Elle s’applique lorsque le modèle ne fixe pas ses propres délais.</span></label>
           } @else {
-          <app-fee-payment-editor [(draft)]="paymentDraft" [amount]="amount()" [startsOn]="academicYearStartsOn()" [endsOn]="academicYearEndsOn()" [canConfigure]="canConfigurePayments()" />
+          <fieldset class="m-0 min-w-0 border-0 p-0 md:col-span-2" [disabled]="locked()">
+            <legend class="sr-only">Règlement du frais</legend>
+            <app-fee-payment-editor [(draft)]="paymentDraft" [amount]="amount()" [startsOn]="academicYearStartsOn()" [endsOn]="academicYearEndsOn()" [canConfigure]="canConfigurePayments()" />
+          </fieldset>
           }
         }
         @case (3) {
@@ -131,14 +141,14 @@
             <dt class="text-ink-4">Type</dt><dd class="text-ink-2">{{ selectedFeeType()?.name }} <span class="font-mono text-xs text-ink-4">{{ selectedFeeType()?.code }}</span></dd>
             @if (description().trim()) { <dt class="text-ink-4">Description</dt><dd class="text-ink-2">{{ description().trim() }}</dd> }
             <dt class="text-ink-4">Montant par élève</dt><dd class="text-ink-2">{{ formatAmount(+amount()!) }}</dd>
-            <dt class="text-ink-4">Total facturé par élève</dt><dd class="font-semibold text-ink">{{ formatAmount(paymentPreview().total) }}</dd>
+            <dt class="text-ink-4">Total facturé par élève</dt><dd class="font-semibold text-ink">{{ formatAmount(paymentPreview().total || +amount()!) }}</dd>
             @if (ownTerms()) {
               <dt class="text-ink-4">Minimum à l’inscription</dt><dd class="text-ink-2">{{ formatAmount(paymentPreview().minimum) }}</dd>
             } @else {
-              <dt class="text-ink-4">Date de référence</dt><dd class="text-ink-2">{{ paymentPreview().dueDate | date:'dd/MM/yyyy' }}</dd>
+              <dt class="text-ink-4">Date de référence</dt><dd class="text-ink-2">{{ (paymentPreview().dueDate || fee()?.dueDate) | date:'dd/MM/yyyy' }}</dd>
             }
             <dt class="text-ink-4">Portée</dt><dd class="text-ink-2">{{ scopeSummary() }}</dd>
-            <dt class="text-ink-4">Créances estimées</dt><dd class="text-ink-2">{{ impactStudents() }} · total {{ formatAmount(impactTotal()) }}</dd>
+            @if (!fee()) { <dt class="text-ink-4">Créances estimées</dt><dd class="text-ink-2">{{ impactStudents() }} · total {{ formatAmount(impactTotal()) }}</dd> }
           </dl>
           @if (ownTerms()) {
           <div class="table-wrap md:col-span-2">
@@ -158,12 +168,15 @@
           @if (paymentDraft().mode === 'PERIODIC' && paymentDraft().recurring) {
             <p class="form-hint md:col-span-2">Ce calendrier présente la période complète. Le montant individuel est calculé à l’inscription selon les périodes restantes.</p>
           }
+          @if (!fee() || newlyConcerned()) {
           <p class="flex items-start gap-2 rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning md:col-span-2" role="note">
             <svg lucideTriangleAlert [size]="18" class="mt-0.5 shrink-0" aria-hidden="true"></svg>
-            <span>La création génère immédiatement les créances des élèves concernés. Un frais ne peut plus être modifié ensuite.</span>
+            @if (fee()) { <span>{{ newlyConcerned() }} élève{{ newlyConcerned() > 1 ? 's' : '' }} déjà inscrit{{ newlyConcerned() > 1 ? 's' : '' }} : ce frais sera dû dès l’enregistrement.</span> }
+            @else { <span>La création génère immédiatement les créances des élèves concernés. Dès qu’un élève doit le frais, seuls son nom, sa description et l’ajout de classes restent modifiables.</span> }
           </p>
+          }
           @if (!canCreateFee()) {
-            <p class="form-hint md:col-span-2">Votre compte ne dispose pas de la permission nécessaire pour créer un frais.</p>
+            <p class="form-hint md:col-span-2">Votre compte ne dispose pas de la permission nécessaire pour enregistrer un frais.</p>
           }
           @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
           @if (deferralAsked()) { <app-deferral-approval class="md:col-span-2" [allowed]="canApproveDeferral()" [disabled]="isSaving()" [(reason)]="deferralReason" /> }
@@ -177,7 +190,7 @@
       @if (step() < 3) {
         <button class="btn btn-primary icon-next" type="button" [disabled]="isSaving() || !isValid(step())" (click)="next()">Continuer</button>
       } @else {
-        <button class="btn btn-primary icon-plus" type="button" [disabled]="isSaving() || !canCreateFee() || !isValid(1) || !isValid(2) || (deferralAsked() && !deferralReason().trim())" (click)="submit()">{{ isSaving() ? 'Création…' : 'Créer le frais et ses créances' }}</button>
+        <button class="btn btn-primary" [class.icon-plus]="!fee()" [class.icon-check]="!!fee()" type="button" [disabled]="isSaving() || !canCreateFee() || !isValid(1) || !isValid(2) || (deferralAsked() && !deferralReason().trim())" (click)="submit()">{{ fee() ? (isSaving() ? 'Enregistrement…' : 'Enregistrer') : isSaving() ? 'Création…' : 'Créer le frais et ses créances' }}</button>
       }
     </footer>
   </div>

@@ -14,6 +14,8 @@ Le calcul de l’aperçu utilise des centimes entiers, compense les arrondis dan
 
 Les champs requis portent l’astérisque rouge commun au projet. La progression et l’envoi sont bloqués si le tarif, la portée ou le calendrier sont invalides. Le nouveau composant `FeePaymentEditorComponent` gère les champs de règlement ; les règles de validation et l’aperçu sont partagés avec le récapitulatif.
 
+**Modifier**, sur la ligne d’un frais, rouvre le même formulaire prérempli (`PUT .../tuition-fees/{feeId}`, droits `can_tuition_create` et `can_tuition_fee_type_read`). Dès qu’un élève doit le frais, seuls son nom, sa description et l’ajout de classes restent modifiables. Un règlement que ce formulaire ne peut pas représenter est conservé tel quel, sauf choix contraire.
+
 Le formulaire effectue un seul `POST .../tuition-fees` avec `paymentTerms`. L’API crée dans une même transaction le frais, ses règles par défaut et les échéanciers des élèves déjà inscrits. Une erreur annule tout. L’ajout de règles exige `can_payment_plan_create` en plus des droits de création d’un frais. Sans ce droit, l’interface conserve la création historique et omet `paymentTerms`. Les anciennes versions et les échéanciers existants sont conservés ; aucun modèle partagé n’est supprimé du serveur.
 
 ## Inscrire un élève

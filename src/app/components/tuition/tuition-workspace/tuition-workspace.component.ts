@@ -11,8 +11,6 @@ import { TableActionDirective, TableActionIcon } from '../../../shared/table-act
 import { TableActionsComponent } from '../../../shared/table-actions/table-actions.component';
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { DialogComponent } from '../../../shared/dialog/dialog.component';
-import { DeferralApprovalComponent } from '../../../shared/deferral-approval/deferral-approval.component';
-import { deferralApprovalNeeded } from '../../../shared/payment-rule-error';
 import { FormModalComponent } from '../../../shared/form-modal/form-modal.component';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
 import { COLLECT_FEE_PERMISSION, FEATURE_PERMISSIONS, FINANCE_VIEW_PERMISSIONS } from '../../../core/feature-permissions';
@@ -69,7 +67,7 @@ const MANAGED_VIEWS: readonly { view: FinanceView; label: string; hint: string; 
 @Component({
   selector: 'app-tuition-workspace',
   standalone: true,
-  imports: [EnrollmentDialogComponent, CashClosingComponent, OnlinePaymentsComponent, PaginationComponent, DialogComponent, DeferralApprovalComponent, OutstandingChargesComponent, PaymentPlanManagerComponent, PaymentChangeReviewComponent, PaymentOrderSettingsComponent, FeeCollectionComponent, PaymentHistoryComponent, StudentPaymentHistoryComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucideArrowLeft, LucidePlus, TuitionFeeWizardComponent, PaymentScheduleWorkspaceComponent],
+  imports: [EnrollmentDialogComponent, CashClosingComponent, OnlinePaymentsComponent, PaginationComponent, DialogComponent, OutstandingChargesComponent, PaymentPlanManagerComponent, PaymentChangeReviewComponent, PaymentOrderSettingsComponent, FeeCollectionComponent, PaymentHistoryComponent, StudentPaymentHistoryComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucideArrowLeft, LucidePlus, TuitionFeeWizardComponent, PaymentScheduleWorkspaceComponent],
   templateUrl: './tuition-workspace.component.html',
   styleUrl: './tuition-workspace.component.css'
 })
@@ -127,20 +125,8 @@ export class TuitionWorkspaceComponent implements OnInit {
   protected readonly isLoadingFees = signal(true);
   protected readonly feeWizardOpen = signal(false);
   protected readonly paymentPlans = signal<PaymentPlan[]>([]);
-  protected readonly applyingFeeId = signal<string | null>(null);
-  /** Frais dont l'application attend l'approbation d'un report. */
-  protected readonly deferralFee = signal<TuitionFee | null>(null);
-  protected readonly deferralReason = signal('');
-  /** Frais auquel des classes sont en cours d'ajout. */
-  protected readonly extensionFee = signal<TuitionFee | null>(null);
-  protected readonly addedClassIds = signal<readonly string[]>([]);
-  protected readonly extending = signal(false);
-  /** Élèves déjà inscrits dans les classes cochées, facturés dès l'ajout. */
-  protected readonly addedStudentCount = computed(() => this.availableClasses()
-    .filter(item => this.addedClassIds().includes(item.id)).reduce((total, item) => total + (item.enrolledStudentCount ?? 0), 0));
-  protected readonly extensionError = signal<string | null>(null);
-  protected readonly extensionDeferral = signal(false);
-  protected readonly extensionReason = signal('');
+  /** Frais à modifier dans l'assistant ; null pour une création. */
+  protected readonly editedFee = signal<TuitionFee | null>(null);
   protected readonly feesError = signal<string | null>(null);
 
   /** Frais lus avec succès ; null sans droit de lecture, pendant le chargement ou après une erreur. */
@@ -542,7 +528,8 @@ export class TuitionWorkspaceComponent implements OnInit {
     });
   }
 
-  protected openFeeWizard(): void {
+  protected openFeeWizard(fee: TuitionFee | null = null): void {
+    this.editedFee.set(fee);
     if (!this.access.hasPermission('can_payment_plan_read', this.establishmentId())) { this.feeWizardOpen.set(true); return; }
     // Sans cette liste, l'assistant ignorerait le modèle du type et imposerait un règlement propre au frais.
     this.paymentSchedules.plans(this.establishmentId()).subscribe({
@@ -562,68 +549,10 @@ export class TuitionWorkspaceComponent implements OnInit {
     this.successMessage.set(`Type de frais « ${feeType.name} » créé.`);
   }
 
-  protected closeDeferral(): void { if (!this.applyingFeeId()) this.deferralFee.set(null); }
-
-  protected applyFee(fee: TuitionFee, deferralReason = ''): void {
-    if (!this.access.hasPermission('can_tuition_apply', this.establishmentId())) return;
-    if (this.applyingFeeId()) return;
-    this.applyingFeeId.set(fee.id);
-    this.successMessage.set(null);
-    this.tuitionService.applyTuitionFee(this.establishmentId(), this.academicYearId(), fee.id, deferralReason).subscribe({
-      next: ({ chargesCreated }) => {
-        this.deferralFee.set(null);
-        this.applyingFeeId.set(null);
-        this.successMessage.set(`${chargesCreated} nouvelle(s) créance(s) créée(s) pour « ${fee.name} ».`);
-      },
-      error: (error: unknown) => {
-        this.applyingFeeId.set(null);
-        if (deferralApprovalNeeded(error)) { this.deferralReason.set(deferralReason); this.deferralFee.set(fee); return; }
-        this.deferralFee.set(null);
-        this.toast.error(this.errorFor(error, 'Impossible d’appliquer ce frais.'));
-      }
-    });
-  }
-
-  /** Seul un frais de classes s'étend : un frais annuel vaut déjà pour toutes, un frais individuel pour un élève. */
-  protected missingClasses(fee: TuitionFee): SchoolClass[] {
-    if (fee.scope !== 'SCHOOL_CLASS') return [];
-    const current = fee.schoolClassIds ?? (fee.schoolClassId ? [fee.schoolClassId] : []);
-    return this.availableClasses().filter(item => !current.includes(item.id));
-  }
-
-  protected openClassExtension(fee: TuitionFee): void {
-    this.addedClassIds.set([]); this.extensionError.set(null); this.extensionDeferral.set(false); this.extensionReason.set('');
-    this.extensionFee.set(fee);
-  }
-
-  protected closeClassExtension(): void { if (!this.extending()) this.extensionFee.set(null); }
-
-  protected toggleAddedClass(id: string): void {
-    this.addedClassIds.update(ids => ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id]);
-  }
-
-  protected allClassesAdded(fee: TuitionFee): boolean { return this.missingClasses(fee).every(item => this.addedClassIds().includes(item.id)); }
-
-  protected toggleAllAddedClasses(fee: TuitionFee): void {
-    this.addedClassIds.set(this.allClassesAdded(fee) ? [] : this.missingClasses(fee).map(item => item.id));
-  }
-
-  protected addClasses(fee: TuitionFee): void {
-    if (this.extending() || !this.addedClassIds().length || !this.access.hasPermission('can_tuition_create', this.establishmentId())) return;
-    this.extending.set(true); this.extensionError.set(null); this.successMessage.set(null);
-    this.tuitionService.addTuitionFeeClasses(this.establishmentId(), this.academicYearId(), fee.id, [...this.addedClassIds()], this.extensionReason().trim()).subscribe({
-      next: ({ chargesCreated }) => {
-        this.extending.set(false);
-        this.extensionFee.set(null);
-        this.successMessage.set(`Classes ajoutées au frais « ${fee.name} » ; ${chargesCreated} créance(s) générée(s).`);
-        this.loadFees();
-      },
-      error: (error: unknown) => {
-        this.extending.set(false);
-        if (deferralApprovalNeeded(error)) { this.extensionDeferral.set(true); return; }
-        this.extensionError.set(this.errorFor(error, 'Impossible d’ajouter ces classes au frais.'));
-      }
-    });
+  protected onFeeUpdated({ fee, chargesCreated }: FeeCreationResponse): void {
+    this.feeWizardOpen.set(false);
+    this.successMessage.set(chargesCreated ? `Frais « ${fee.name} » modifié ; ${chargesCreated} créance(s) générée(s).` : `Frais « ${fee.name} » modifié.`);
+    this.loadFees();
   }
 
   protected onPaymentOrderSaved(): void { this.loadFees(); }

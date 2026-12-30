@@ -61,6 +61,26 @@ export interface TuitionFee {
   studentId: string | null;
   createdAt: string;
   description?: string | null;
+  /** Au moins un élève doit ce frais ; fourni par la liste des frais. */
+  billed?: boolean;
+}
+
+export interface UpdateTuitionFeeRequest {
+  name: string;
+  feeTypeId: string;
+  description: string | null;
+  amount: number;
+  currency: string;
+  dueDate: string;
+  /** Liste complète voulue ; vide pour un frais annuel ou individuel. */
+  schoolClassIds: string[];
+  studentId: string | null;
+  /** Remplace le règlement propre au frais ; absent, il est conservé. */
+  paymentTerms?: PaymentPlanTerms;
+  /** Retire le règlement propre au frais, qui suit alors le modèle de son type. */
+  removePaymentTerms?: boolean;
+  /** Approuve un report de paiement ; exige `can_payment_schedule_override`. */
+  deferralApprovalReason?: string;
 }
 
 export interface CreateTuitionFeeRequest {
@@ -80,10 +100,6 @@ export interface CreateTuitionFeeRequest {
 
 export interface FeeCreationResponse {
   fee: TuitionFee;
-  chargesCreated: number;
-}
-
-export interface ApplyTuitionFeeResponse {
   chargesCreated: number;
 }
 
