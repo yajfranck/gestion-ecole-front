@@ -20,4 +20,8 @@ export class FeeCollectionService {
   collect(school: string, year: string, request: CollectFeeRequest, key: string): Observable<FeeCollectionResult> {
     return this.http.post<FeeCollectionResult>(this.url(school, year), request, { headers: { 'Idempotency-Key': key } });
   }
+  /** Rend dus les frais configurés pour l'élève avant son inscription, sans encaisser ni doubler ceux déjà ouverts. */
+  openCharges(school: string, year: string, studentId: string, schoolClassId?: string): Observable<{ chargesCreated: number }> {
+    return this.http.post<{ chargesCreated: number }>(`${this.url(school, year)}/charges`, { studentId, ...(schoolClassId ? { schoolClassId } : {}) });
+  }
 }

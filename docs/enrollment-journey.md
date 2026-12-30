@@ -1,10 +1,16 @@
 # Parcours d’inscription et consultation des élèves
 
-Le menu **Inscriptions** est le point d’entrée de création des dossiers. Le parcours en modale comprend trois grandes étapes :
+Il n’existe pas de page Inscriptions. Le parcours s’ouvre dans une fenêtre (`enrollment-dialog`) depuis **Finances › Encaissement › Nouvel élève**, **Élèves**, une classe, le rattachement à une salle ou une admission. Il comprend trois grandes étapes :
 
-1. **Identité de l’élève** : création du dossier (prénom et nom, numéro généré par le serveur) ou choix d’un dossier existant, notamment pour les réinscriptions.
-2. **Parent ou tuteur** : consultation des liens existants, création ou réutilisation du compte à partir de son adresse e-mail. Au moins un tuteur enregistré est nécessaire pour continuer.
-3. **Classe et encaissement** : choix de la classe et de sa salle, lecture des frais et soldes actuels, préparation des versements, contrôle récapitulatif et confirmation finale.
+1. **Identité de l’élève** : saisie d’un nouvel élève ou choix d’un dossier existant, notamment pour les réinscriptions.
+2. **Parent ou tuteur** : au moins un tuteur est nécessaire pour continuer, sauf si le compte n’a pas le droit d’en ajouter ou si le parent d’une admission sera invité après paiement.
+3. **Classe et frais** : choix de la classe et de sa salle, frais dus, récapitulatif et confirmation. Aucun paiement n’est encaissé ici.
+
+## Nouvel élève : rien n’est enregistré sans classe
+
+Pour un nouvel élève, les trois étapes restent dans la fenêtre : aucune écriture sur le serveur ni sur l’appareil. La confirmation envoie `POST .../enrollments` avec `newStudent` ; le serveur crée l’élève et son inscription dans une seule transaction, ou rien. Les tuteurs saisis sont liés aussitôt après. Si l’un est refusé, l’élève reste inscrit et l’étape tuteurs demeure ouverte pour corriger. Fermer avant la confirmation abandonne la saisie, après accord. Il faut `can_student_read`, `can_student_create`, `can_enrollment_create` et `can_school_class_read` (`FEATURE_PERMISSIONS.newStudent`). « Encaisser un frais » renvoie vers ce même parcours pour un élève sans dossier.
+
+La suite de ce document (brouillon, reprise, modification au fil des étapes) ne concerne que les **dossiers existants**.
 
 La modale utilise la largeur `extra-wide`. Chaque étape présente les trois mêmes actions sur une ligne : **Étape précédente**, **Enregistrer et quitter**, **Enregistrer et continuer**. La première action reste visible mais désactivée au début. À l’étape classe et encaissement, elle parcourt aussi les sous-étapes affectation, règlement et récapitulatif. Au récapitulatif final, seules les actions **Étape précédente** et **Terminer** restent affichées, alignées sur deux colonnes. **Terminer** confirme l’inscription et ses paiements. Revenir au règlement rétablit les trois actions habituelles.
 
@@ -20,7 +26,7 @@ Le bouton **Étape précédente** et les étapes du bandeau permettent de reveni
 
 Les modifications d’identité non encore validées restent dans le brouillon à l’étape 1, y compris après fermeture et reprise. Elles doivent être validées avant de passer aux étapes suivantes. Les informations du tuteur en cours, l’affectation et les versements préparés sont conservés lors des retours. Aucun paiement n’est envoyé automatiquement.
 
-`EnrollmentContextService` est fourni par la modale du parcours. Il conserve en mémoire le dossier élève déjà connu, les tuteurs, les salles de chaque classe, les définitions de frais, les soldes de l’élève et les moyens de paiement. Les retours et allers-retours réutilisent ces données sans nouveaux appels GET, même si les formulaires sont recréés. Les requêtes en cours sont partagées ; les lectures en erreur peuvent être retentées. Les classes proviennent déjà du contexte de la page Inscriptions.
+`EnrollmentContextService` est fourni par la modale du parcours. Il conserve en mémoire le dossier élève déjà connu, les tuteurs, les salles de chaque classe, les définitions de frais, les soldes de l’élève et les moyens de paiement. Les retours et allers-retours réutilisent ces données sans nouveaux appels GET, même si les formulaires sont recréés. Les requêtes en cours sont partagées ; les lectures en erreur peuvent être retentées. Les classes sont lues à l’ouverture de la fenêtre.
 
 Après un PATCH de l’identité ou un ajout/retrait de tuteur, la réponse est répercutée dans ce contexte sans relecture systématique. Une autre classe utilise ses propres salles et recalcule les frais applicables à partir du catalogue chargé. Le contexte est propre au parcours, à l’établissement, à l’année et à l’élève ; il ne constitue pas un cache global et disparaît à la fermeture. La reprise d’un brouillon ouvre un nouveau contexte et relit les données nécessaires. Un refus d’enregistrement invalide les données financières et l’action **Actualiser les frais applicables** force leur relecture. La validation des capacités, soldes et paiements reste assurée par la transaction serveur.
 
@@ -28,13 +34,13 @@ Après un PATCH de l’identité ou un ajout/retrait de tuteur, la réponse est 
 
 ## Sauvegarde et reprise
 
-`EnrollmentDraftService` conserve les saisies en cours dans `localStorage`, avec une clé séparée par compte (`sub` du JWT), établissement et année. Le brouillon comprend l’identité non encore validée, l’identifiant du dossier créé, les informations de tuteur en cours, les choix d’affectation et les versements préparés. Le mot de passe, les jetons et les informations d’accès ne sont jamais inclus dans le brouillon.
+`EnrollmentDraftService` conserve les saisies en cours dans `localStorage`, avec une clé séparée par compte (`sub` du JWT), établissement et année. Le brouillon comprend les corrections d’identité non encore validées, l’identifiant du dossier, les informations de tuteur en cours, les choix d’affectation et les versements préparés. Le mot de passe, les jetons et les informations d’accès ne sont jamais inclus dans le brouillon.
 
 Les informations de santé (`healthNotes`) restent en mémoire et ne sont jamais écrites sur l’appareil : seul l’indicateur `healthNotesOmitted` est conservé, pour demander de les ressaisir à la reprise. Un brouillon expire sept jours après sa dernière modification. Au démarrage de l’application, `cleanEnrollmentDrafts` retire, pour tous les comptes de l’appareil, les brouillons expirés ou illisibles et les notes de santé écrites par les anciennes versions.
 
 Les champs sont sauvegardés pendant la saisie ; **Enregistrer et quitter** ou la fermeture de la modale conserve le parcours. Une écriture métier en cours empêche sa fermeture. Si le stockage local échoue, un message visible l’indique, la fermeture ne prétend pas avoir sauvegardé et la protection contre la perte de saisie reste active.
 
-Le tableau **Inscriptions** regroupe les parcours commencés et les inscriptions finalisées pour l’année et l’établissement courants. La colonne **Statut** indique **En cours** pour un brouillon local du compte et **Terminé** pour une inscription enregistrée par l’API, même lorsqu’une avance laisse un solde à régler. Les lignes sont triées par date de création ou de dernière modification, de la plus récente à la plus ancienne. Un brouillon dont l’élève est déjà inscrit n’est plus affiché, pour éviter les doublons. **Reprendre** et la suppression du brouillon sont proposés sur les parcours en cours ; les inscriptions terminées conservent la consultation et le changement de salle selon les droits. À la reprise :
+Un parcours en pause se reprend depuis Élèves, avec **Inscrire** sur la ligne de l’élève : son brouillon est retrouvé s’il existe sur cet appareil. Le certificat et l’indicateur de redoublement se trouvent dans la fiche de l’élève, le changement de salle dans Élèves et Classes. À la reprise :
 
 - Le dossier élève est retrouvé dans les données actuelles du serveur ; son ancien identifiant évite de recréer la fiche.
 - Les tuteurs sont relus avant de revenir à la dernière grande étape. Un indicateur de progression local ne suffit pas à valider cette étape.
@@ -48,10 +54,11 @@ Supprimer un brouillon demande confirmation et ne supprime ni le dossier élève
 
 ## Menu Élèves
 
-Le catalogue permet uniquement la recherche par nom, prénom ou numéro et la consultation d’une fiche en modale. La fiche présente l’identité et, selon les droits, les tuteurs. Aucune création, modification, suppression, liaison ou suppression de tuteur n’est disponible depuis ce menu. Les anciens liens de fiche continuent d’ouvrir la consultation.
+La liste permet la recherche, la consultation et la modification d’une fiche, et l’inscription d’un élève (nouveau ou existant) selon les droits.
 
 ## Composants
 
+- `enrollment-dialog` charge les données et ouvre le parcours.
 - `enrollment-journey` orchestre les étapes et leur sauvegarde.
 - `student-form` et `student-guardians` sont réutilisés pour l’identité et le tuteur.
 - `student/guardian-form` isole la grille de saisie et sa validation, sans appel HTTP.

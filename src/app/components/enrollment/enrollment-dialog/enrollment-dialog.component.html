@@ -1,0 +1,9 @@
+<app-dialog [title]="title()" size="extra-wide" [busy]="journey()?.saving() ?? false" [returnFocusTo]="returnFocusTo()" (dismiss)="close()">
+  @if (loading()) {
+    <p class="state-loading" aria-live="polite">Chargement de l’inscription…</p>
+  } @else if (error()) {
+    <div class="state-error" role="alert"><p>{{ error() }}</p><button class="state-retry" type="button" (click)="load()">Réessayer</button></div>
+  } @else {
+    <app-enrollment-journey [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [students]="students()" [classes]="classes()" [enrollments]="enrollments()" [draft]="resumed()" [initialStudentId]="studentId()" [initialClassId]="classId()" (studentSaved)="studentSaved.emit($event)" (chargesOpened)="chargesOpened.emit()" (created)="onCreated($event)" (closed)="closed.emit()" />
+  }
+</app-dialog>

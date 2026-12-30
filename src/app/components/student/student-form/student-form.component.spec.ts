@@ -90,18 +90,19 @@ describe('StudentFormComponent', () => {
     expect(component['error']()).toContain('matricule national est déjà porté');
   });
 
-  it('propose le sexe dans le parcours d’inscription, sans les autres champs d’état civil', () => {
+  it('propose la date de naissance et le sexe dans le parcours d’inscription, sans les autres champs d’état civil', () => {
     const fixture = TestBed.createComponent(StudentFormComponent);
     fixture.componentRef.setInput('establishmentId', 'school');
-    fixture.componentRef.setInput('initialIdentity', { firstName: 'Awa', lastName: 'Ngo', gender: 'FEMALE' });
-    fixture.componentRef.setInput('showDateOfBirth', false);
+    fixture.componentRef.setInput('initialIdentity', { firstName: 'Awa', lastName: 'Ngo', dateOfBirth: '2014-03-08', gender: 'FEMALE' });
+    fixture.componentRef.setInput('showCivilDetails', false);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[name="studentGender"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[name="studentDateOfBirth"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('[name="studentPlaceOfBirth"]')).toBeNull();
-    expect(fixture.componentInstance.snapshot()).toEqual({ firstName: 'Awa', lastName: 'Ngo', gender: 'FEMALE' });
+    expect(fixture.componentInstance.snapshot()).toEqual({ firstName: 'Awa', lastName: 'Ngo', dateOfBirth: '2014-03-08', gender: 'FEMALE' });
     api.createStudent.and.returnValue(of(student));
     fixture.componentInstance.submit();
-    expect(api.createStudent).toHaveBeenCalledOnceWith('school', { firstName: 'Awa', lastName: 'Ngo', gender: 'FEMALE' });
+    expect(api.createStudent).toHaveBeenCalledOnceWith('school', { firstName: 'Awa', lastName: 'Ngo', dateOfBirth: '2014-03-08', gender: 'FEMALE' });
   });
 
   it('efface le matricule enregistré et ne transmet que ce changement', () => {

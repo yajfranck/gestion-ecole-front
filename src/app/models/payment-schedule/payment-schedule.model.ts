@@ -63,7 +63,7 @@ export interface FeeFinancePreview {
   readonly fee: TuitionFee; readonly allowedPlans: readonly PaymentPlan[]; readonly selectedPlanId: string | null;
   readonly calculation: ScheduleCalculation | null; readonly approvalRequired: boolean; readonly selectionRequired: boolean; readonly locked?: boolean;
 }
-export interface EnrollmentFinancePreview { readonly studentId: string; readonly academicYearId: string; readonly fees: readonly FeeFinancePreview[] }
+export interface EnrollmentFinancePreview { readonly studentId: string | null; readonly academicYearId: string; readonly fees: readonly FeeFinancePreview[] }
 export interface StudentPaymentInstallment {
   readonly id: string; readonly chargeId: string; readonly establishmentId: string; readonly studentId: string;
   readonly currency: string; readonly feeName: string; readonly studentName: string; readonly order: number; readonly label: string; readonly originalAmount: number; readonly amount: number;

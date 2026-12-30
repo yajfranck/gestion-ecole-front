@@ -37,7 +37,7 @@
 <div><dt>Salle de classe</dt><dd>@if (!active.classroomId) { <span class="text-ink-4">Aucune salle attribuée</span> } @else if (rooms.loading()) { Chargement… } @else if (room(); as assigned) { <span translate="no">{{ assigned.name }}</span> } @else { <span class="text-ink-4">Salle indisponible</span> }</dd></div>
 @if (room()?.campusName; as campus) { <div><dt>Campus</dt><dd translate="no">{{ campus }}</dd></div> }
 <div><dt>Inscrit le</dt><dd>{{ active.createdAt | date:'d MMMM y' }}</dd></div>
-<div><dt>Redoublant</dt><dd>@if (active.repeating == null) { <span class="text-ink-4">Non renseigné</span> } @else { {{ active.repeating ? 'Oui' : 'Non' }} }</dd></div>
+<div><dt>Redoublant</dt><dd>@if (active.repeating == null) { <span class="text-ink-4">Non renseigné</span> } @else { {{ active.repeating ? 'Oui' : 'Non' }} }@if (allowed('can_enrollment_update')) { <button class="ml-3 text-sm font-semibold text-brand-500 underline underline-offset-4" type="button" [disabled]="repeatingBusy()" (click)="changeRepeating(active)">{{ active.repeating ? 'Indiquer non redoublant' : 'Indiquer redoublant' }}</button> }</dd></div>
   </dl>
   @if (rooms.error()) { <p class="record-note text-danger" role="alert">{{ rooms.error() }} <button class="state-retry" type="button" (click)="loadRooms()">Réessayer</button></p> }
   } @else if (enrollment() === null) { <p class="record-note">Cet élève n’est pas inscrit pour cette année.</p> }

@@ -52,7 +52,7 @@ describe('StudentListComponent', () => {
     // Le formulaire n'est instancié qu'à l'ouverture de la fenêtre.
     expect(root.querySelector('app-student-form, app-form-modal')).toBeNull();
     expect(root.textContent).not.toContain('Ajouter un élève');
-    expect(root.querySelector('a[href*="enrollments"]')).toBeNull();
+    expect(root.textContent).not.toContain('Inscrire');
   });
 
   it('affiche la classe de l’année en cours', () => {
@@ -311,7 +311,7 @@ describe('StudentListComponent', () => {
     const fixture = create([]);
     expect(fixture.nativeElement.textContent).toContain('Aucun élève enregistré');
     expect(fixture.nativeElement.textContent).toContain('Ouvrez une année scolaire');
-    expect(fixture.nativeElement.querySelector('a[href*="enrollments"]')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Inscrire un élève');
   });
 
   it('oriente les nouveaux dossiers vers le parcours d’inscription de l’année ouverte', () => {
@@ -320,9 +320,11 @@ describe('StudentListComponent', () => {
     const fixture = create([]);
     TestBed.inject(HttpTestingController).match((request) => request.url.includes('/classes')).forEach((request) => request.flush([]));
     fixture.detectChanges();
-    const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a[href*="enrollments"]')];
-    expect(links.map((link) => link.textContent?.trim())).toEqual(['Inscrire un élève', 'Commencer une inscription']);
-    expect(links.every((link) => link.getAttribute('href') === '/establishments/school-1/school-years/year-1/enrollments')).toBeTrue();
+    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].filter(item => ['Inscrire un élève', 'Commencer une inscription'].includes(item.textContent?.trim() ?? ''));
+    expect(buttons.length).toBe(2);
+    buttons[0].click(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-enrollment-dialog')).not.toBeNull();
+    TestBed.inject(HttpTestingController).match(() => true).filter(request => !request.cancelled).forEach(request => request.flush(request.request.url.endsWith('/students') ? pageOf([]) : []));
   });
 
   it('ne propose pas l’inscription sans la permission de créer une inscription', () => {
@@ -331,7 +333,7 @@ describe('StudentListComponent', () => {
     const fixture = create([]);
     TestBed.inject(HttpTestingController).match((request) => request.url.includes('/classes')).forEach((request) => request.flush([]));
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('a[href*="enrollments"]')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Inscrire un élève');
   });
 
   it('archive un dossier après confirmation et explique une inscription active', () => {

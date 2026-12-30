@@ -31,7 +31,7 @@
             <legend class="form-label is-required">L’élève a-t-il déjà un dossier dans l’établissement ?</legend>
             <div class="mt-2 flex flex-wrap gap-4 text-sm text-ink-2">
               <label class="flex items-center gap-2"><input type="radio" name="studentExists" [checked]="studentExists() === true" (change)="answer(true)">Oui, le rechercher</label>
-              <label class="flex items-center gap-2"><input type="radio" name="studentExists" [checked]="studentExists() === false" [disabled]="!canCreateStudent()" (change)="answer(false)">Non, créer son dossier</label>
+              <label class="flex items-center gap-2"><input type="radio" name="studentExists" [checked]="studentExists() === false" [disabled]="!canCreateStudent()" (change)="answer(false)">Non, l’inscrire comme nouvel élève</label>
             </div>
             @if (!canCreateStudent()) { <p class="form-hint mt-2">Votre compte ne permet pas de créer un élève.</p> }
           </fieldset>
@@ -42,20 +42,12 @@
       }
     </div>
 
-    @if (form()?.studentCreationAllowed && !student() && studentExists() === false) {
-      <app-student-form [establishmentId]="establishmentId()" submitLabel="Créer l’élève et continuer" (created)="selectStudent($event)" (canceled)="studentExists.set(null)" />
-    }
-
     @if (loading()) { <p class="state-loading" aria-live="polite">Chargement du formulaire…</p> }
     @if (loadError()) { <div class="state-error" role="alert"><p>{{ loadError() }}</p><button class="state-retry" type="button" (click)="reload()">Réessayer</button></div> }
 
-    @if (enrollment(); as created) {
+    @if (enrollment()) {
       <div class="mx-5 mb-4 rounded-lg border border-success-line bg-success-soft px-4 py-3 text-sm text-success sm:mx-6" role="status">
         <p class="font-semibold">Inscription enregistrée.</p>
-        @for (payment of created.payments; track payment.id) {
-          <div class="mt-2 flex flex-wrap items-center justify-between gap-3"><span>{{ payment.feeName ? payment.feeName + ' · ' : '' }}Reçu {{ payment.receiptNumber }} · {{ money(payment.amount, payment.currency) }}</span>
-            <app-payment-receipt-download [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [paymentId]="payment.id" [receiptNumber]="payment.receiptNumber" /></div>
-        }
       </div>
     }
     @if (result(); as done) {
@@ -82,8 +74,8 @@
         <div class="border-t border-line-soft px-5 py-5 text-sm sm:px-6" role="status">
           <div class="rounded-lg border border-warning-line bg-warning-soft px-4 py-3">
             <p class="font-semibold text-warning">Inscription requise</p>
-            <p class="mt-1 text-ink-2">{{ student()?.firstName }} {{ student()?.lastName }} n’a pas encore d’inscription pour cette année. Seule la préinscription peut s’encaisser avant l’inscription : « {{ currentForm.feeTypeName }} » ne peut pas être réglé maintenant.</p>
-            <p class="mt-1 text-ink-3">L’inscription vérifie ses tuteurs, l’affecte à une classe et encaisse les frais requis.</p>
+            <p class="mt-1 text-ink-2">{{ student()?.firstName }} {{ student()?.lastName }} n’a pas encore d’inscription pour cette année. Ce frais sera dû une fois l’inscription enregistrée : « {{ currentForm.feeTypeName }} » ne peut pas être réglé maintenant.</p>
+            <p class="mt-1 text-ink-3">L’inscription vérifie ses tuteurs, l’affecte à une classe et ouvre ses frais, à régler ensuite ici.</p>
           </div>
           @if (canEnroll()) { <button class="btn btn-primary mt-4 icon-user-plus" type="button" aria-haspopup="dialog" [disabled]="loading()" (click)="startEnrollment()">Inscrire cet élève</button> }
           @else { <p class="form-hint mt-2">Votre compte ne permet pas d’inscrire un élève.</p> }

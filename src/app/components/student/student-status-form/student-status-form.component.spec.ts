@@ -52,7 +52,7 @@ describe('StudentStatusFormComponent', () => {
     component['status'].set('LEFT'); component['reason'] = 'Départ';
     const conflict = (code: string) => throwError(() => new HttpErrorResponse({ status: 409, error: { code } }));
     api.updateStatus.and.returnValue(conflict('STUDENT_ACTIVE_ENROLLMENT'));
-    component['save'](); expect(component['error']()).toContain('Annulez-la d’abord dans Inscriptions');
+    component['save'](); expect(component['error']()).toContain('Annulez-la d’abord depuis Finances › Historique');
     api.updateStatus.and.returnValue(conflict('STUDENT_STATUS_UNCHANGED'));
     component['save'](); expect(component['error']()).toContain('modifié entre-temps');
     expect(component['reason']).toBe('Départ');

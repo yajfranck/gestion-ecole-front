@@ -40,7 +40,9 @@ describe('AdmissionReviewComponent', () => {
     expect(root.querySelector('a')).toBeNull();
     fixture.componentInstance['detail'].set(admissionDetailFixture({ status: 'JOINED', studentId: 'st' }));
     await fixture.whenStable();
-    expect(root.querySelector('a')?.getAttribute('href')).toBe('/establishments/school/school-years/year/enrollments?studentId=st&classId=ce1');
+    const enroll = [...root.querySelectorAll('button')].find(item => item.textContent?.includes('Inscrire en'))!;
+    enroll.click();
+    expect(fixture.componentInstance['enrolling']()).toBe('year');
   });
 
   it('indique le frais attendu et mène à son encaissement ou à l’inscription', async () => {
@@ -53,7 +55,9 @@ describe('AdmissionReviewComponent', () => {
     expect(await show()).toContain('/establishments/school/school-years/year/finance?studentId=st&feeTypeId=pre&classId=ce1');
     expect(root.textContent?.replace(/\s/g, ' ')).toContain('Reste 10 000 FCFA');
     expect(button('Envoyer l’invitation')).toBeUndefined();
-    expect(await show(requiredFeeFixture({ enrollmentRequired: true }))).toContain('/establishments/school/school-years/year/enrollments?studentId=st&classId=ce1');
+    await show(requiredFeeFixture({ enrollmentRequired: true }));
+    button('Inscrire l’élève')!.click();
+    expect(fixture.componentInstance['enrolling']()).toBe('year');
   });
 
   it('envoie l’invitation restée en attente alors que le frais est réglé', async () => {

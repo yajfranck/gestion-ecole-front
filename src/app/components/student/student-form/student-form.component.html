@@ -33,7 +33,6 @@
       <option value="FEMALE">Féminin</option>
       <option value="MALE">Masculin</option>
     </select></label>
-  @if (showDateOfBirth()) {
   <label class="form-field"
     ><span class="form-label">{{ student()?.dateOfBirth ? 'Date de naissance' : 'Date de naissance (facultative)' }}</span
     ><input
@@ -44,6 +43,7 @@
       [max]="today()"
       [disabled]="saving()"
   />@if (student()?.dateOfBirth) { <span class="form-hint">Corrigible, mais pas effaçable.</span> }</label>
+  @if (showCivilDetails()) {
   <label class="form-field"
     ><span class="form-label">Lieu de naissance (facultatif)</span
     ><input class="form-control" name="studentPlaceOfBirth" [(ngModel)]="placeOfBirth" maxlength="150" [disabled]="saving()"

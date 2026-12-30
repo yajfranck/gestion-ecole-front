@@ -1,10 +1,10 @@
 <section class="section-body" aria-label="Nouvelle inscription">
-  <ol class="mb-5 grid gap-2 sm:grid-cols-3" [attr.aria-label]="embedded() ? 'Étapes de la classe et de l’encaissement' : 'Étapes de l’inscription'">
+  <ol class="mb-5 grid gap-2 sm:grid-cols-3" [attr.aria-label]="embedded() ? 'Étapes de la classe et des frais' : 'Étapes de l’inscription'">
     @for (label of stepLabels; track label; let index = $index) {
       <li class="border-t-2 pt-2 text-sm" [class]="step() === index + 1 ? 'border-brand-500 font-semibold text-brand-700' : step() > index + 1 ? 'border-brand-200 text-ink-3' : 'border-line text-ink-4'" [attr.aria-current]="step() === index + 1 ? 'step' : null">{{ index + 1 }}/3 · {{ label }}</li>
     }
   </ol>
-  @if (error()) { <div class="form-error mb-4" role="alert"><p>{{ error() }}</p>@if (unpaidFeeIds().length) { <button class="state-retry" type="button" (click)="prepare(true, true)" [disabled]="loading()">Actualiser les frais applicables</button> }</div> }
+  @if (error()) { <p class="form-error mb-4" role="alert">{{ error() }}</p> }
   @if (step() === 1) {
     <form *appPermission="'can_enrollment_create'" class="grid gap-4 sm:grid-cols-2" (ngSubmit)="prepare()">
       @if (embedded()) {
@@ -17,46 +17,36 @@
       @if (loadingRooms()) { <output class="state-loading">Chargement des salles…</output> }
       @if (roomError()) { <div class="state-error" role="alert"><p>{{ roomError() }}</p><button type="button" class="state-retry" (click)="loadRooms()">Réessayer</button></div> }
       @if (schoolClassId && !loadingRooms() && !roomError() && !rooms().length) { <p class="form-error">Cette classe ne possède aucune salle active. Créez une salle dans la gestion des classes.</p> }
-      @if (!embedded()) { <div class="form-actions sm:col-span-2"><button class="btn btn-primary icon-next" [disabled]="loading() || loadingRooms() || !studentId || !schoolClassId || !classroomId">{{ loading() ? 'Chargement des frais…' : 'Continuer vers le règlement' }}</button></div> }
+      @if (!embedded()) { <div class="form-actions sm:col-span-2"><button class="btn btn-primary icon-next" [disabled]="loading() || loadingRooms() || !studentId || !schoolClassId || !classroomId">{{ loading() ? 'Chargement des frais…' : 'Continuer vers les frais' }}</button></div> }
     </form>
   }
   @if (step() === 2) {
     <h3 class="section-title">Frais applicables · {{ studentName() }} · {{ className() }} · {{ roomName() }}</h3>
-    @if (!embedded()) { <p class="form-hint my-3">Vérifiez le règlement du frais et le montant requis immédiatement. Les paiements déjà enregistrés sont déduits des soldes.</p> }
+    <p class="form-hint my-3">L’inscription enregistre ces frais comme dus, sans paiement. Le versement se fait dans Finances › Encaissement , dès maintenant pour les frais qui y figurent déjà.</p>
+    <ul class="mb-4 divide-y divide-line-soft rounded-lg border border-line text-sm" aria-label="Frais dus à l’inscription">
+      @for (line of lines(); track line.fee.id) {
+        <li class="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3">
+          <span class="font-semibold text-ink">{{ line.fee.name }} <span class="block text-xs font-normal text-ink-4">{{ line.fee.feeTypeName }}</span></span>
+          @if (line.balance > 0) { <span class="tabular-nums">À régler : {{ line.balance | money: line.fee.currency }}</span> } @else { <span class="text-success">Déjà soldé</span> }
+        </li>
+      } @empty { <li class="state-empty">Aucun frais applicable. L’inscription ne nécessite aucun paiement.</li> }
+    </ul>
     @if (canChoosePlans() && lines().length) {
-      <app-enrollment-payment-options [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [studentId]="studentId" [schoolClassId]="schoolClassId"
+      <app-enrollment-payment-options [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [studentId]="studentId" [newStudent]="!!newStudent()" [schoolClassId]="schoolClassId"
         [selections]="financialSelections()" (selectionsChange)="financialSelections.set($event)" (stateChanged)="financeChanged($event)" />
     }
-    <form *appPermission="'can_enrollment_create'" class="grid gap-4" (ngSubmit)="review()">
-      @for (line of lines(); track line.fee.id) {
-        <fieldset class="grid min-w-0 gap-3 rounded-lg border border-line p-4 sm:grid-cols-3"><legend class="px-1 text-sm font-semibold">{{ line.fee.name }}</legend><p class="text-sm sm:col-span-3">À régler : {{ line.balance | money: line.fee.currency }}</p>
-          @if (unpaidFeeIds().includes(line.fee.id)) { <p class="form-error sm:col-span-3">Ce frais fait partie des règlements à corriger.</p> }
-          @if (line.balance > 0) {
-            <label class="form-field">Versement ({{ line.fee.currency | currencyLabel }})<input class="form-control" [name]="'amount-' + line.fee.id" type="number" min="0" [max]="line.balance" step="0.01" [(ngModel)]="line.amount" [disabled]="!canPay()"></label>
-            <label class="form-field">Moyen de paiement<select class="form-control" [name]="'method-' + line.fee.id" [(ngModel)]="line.method" [disabled]="!canPay()"><option value="" disabled>Choisir un moyen</option>@for (method of methods(); track method.code) { <option [value]="method.code">{{ method.name }}</option> }</select></label>
-            <app-other-payment-description [method]="line.method" [(description)]="line.description" [disabled]="!canPay()" />
-            <label class="form-field">Référence (facultative)<input class="form-control" [name]="'reference-' + line.fee.id" [(ngModel)]="line.reference" maxlength="120" [disabled]="!canPay()"></label>
-          } @else { <p class="form-success sm:col-span-3">Frais déjà soldé. Aucun nouvel encaissement.</p> }
-        </fieldset>
-      } @empty { <p class="state-empty">Aucun frais applicable. L’inscription ne nécessite aucun paiement.</p> }
-      @if (hasLegacyFees()) {
-        <label class="flex items-start gap-3 text-sm"><input class="mt-0.5" name="acceptAdvance" type="checkbox" [(ngModel)]="acceptAdvance"><span>J’accepte une avance et le suivi du solde restant.</span></label>
-      }
-      @if (!canPay() && lines().length) { <p class="form-hint">Pour encaisser un règlement, votre compte doit disposer de la permission d’enregistrer les paiements.</p> }
-      @if (!embedded()) { <div class="form-actions"><button class="btn btn-secondary icon-back" type="button" (click)="back()">Retour à l’affectation</button><button class="btn btn-primary icon-check" [disabled]="loading()">Vérifier l’inscription</button></div> }
-    </form>
+    @if (!embedded()) { <div class="form-actions"><button class="btn btn-secondary icon-back" type="button" (click)="back()">Retour à l’affectation</button><button class="btn btn-primary icon-check" type="button" [disabled]="loading()" (click)="review()">Vérifier l’inscription</button></div> }
   }
   @if (step() === 3) {
-    <h3 class="section-title">Vérifier l’inscription et les paiements</h3><dl class="my-4 grid gap-3 text-sm sm:grid-cols-3"><div><dt>Élève</dt><dd>{{ studentName() }}</dd></div><div><dt>Classe</dt><dd>{{ className() }}</dd></div><div><dt>Salle</dt><dd>{{ roomName() }}</dd></div></dl>
+    <h3 class="section-title">Vérifier l’inscription et les frais</h3><dl class="my-4 grid gap-3 text-sm sm:grid-cols-3"><div><dt>Élève</dt><dd>{{ studentName() }}</dd></div><div><dt>Classe</dt><dd>{{ className() }}</dd></div><div><dt>Salle</dt><dd>{{ roomName() }}</dd></div></dl>
     @if (financeDisabled()) {
       <p class="text-sm text-ink-3">Le module Finances est désactivé pour cette école : l’inscription sera enregistrée sans frais.</p>
     } @else if (feesHidden()) {
-      <p class="rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" role="status">Votre compte ne permet pas de consulter les frais. Si cette inscription exige un règlement, elle sera refusée et devra être finalisée par une personne habilitée à encaisser.</p>
+      <p class="rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning" role="status">Votre compte ne permet pas de consulter les frais. Ceux qui s’appliquent à cette classe seront enregistrés comme dus.</p>
     } @else {
-    <p class="text-sm">{{ canChoosePlans() && financeState().preview ? 'Règlement et échéancier vérifiés.' : acceptAdvance ? 'Avance explicitement acceptée.' : 'Règlement intégral des soldes applicables.' }}</p>
-    <ul class="my-4 space-y-2 text-sm">@for (line of lines(); track line.fee.id) { <li>{{ line.fee.name }} : {{ (line.amount || 0) | money: line.fee.currency }} versés · Reste {{ (line.balance - (line.amount || 0)) | money: line.fee.currency }}@if (line.amount && line.amount > 0) { <span class="block">{{ methodName(line.method) }} @if (line.method === 'OTHER') { · {{ line.description }} } · {{ line.reference || 'Sans référence' }}</span> }</li> } @empty { <li>Aucun frais applicable.</li> }</ul>
+    <p class="text-sm">Ces frais seront à régler dans Finances › Encaissement après la confirmation.</p>
+    <ul class="my-4 space-y-2 text-sm">@for (line of lines(); track line.fee.id) { <li>{{ line.fee.name }} : {{ line.balance | money: line.fee.currency }}</li> } @empty { <li>Aucun frais applicable.</li> }</ul>
     }
-    @if (!embedded()) { <p class="form-hint">La confirmation enregistre l’inscription et ses paiements ensemble. Un refus annule l’ensemble de cette tentative.</p> }
-      @if (!embedded()) { <div class="form-actions mt-4"><button class="btn btn-secondary icon-edit" type="button" (click)="back()" [disabled]="saving()">Modifier le règlement</button><button class="btn btn-primary icon-pay" type="button" (click)="confirm()" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Confirmer l’inscription et les paiements' }}</button></div> }
+      @if (!embedded()) { <div class="form-actions mt-4"><button class="btn btn-secondary icon-edit" type="button" (click)="back()" [disabled]="saving()">Revoir les frais</button><button class="btn btn-primary icon-pay" type="button" (click)="confirm()" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Confirmer l’inscription' }}</button></div> }
   }
 </section>

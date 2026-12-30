@@ -6,7 +6,7 @@
       @for (fee of item.requiredFees; track $index) {
         <li class="flex flex-wrap items-center justify-between gap-3 py-2">
           <div class="min-w-0 text-sm"><p class="break-words font-semibold text-ink">{{ fee.name }}</p><p class="text-ink-3">{{ fee.academicYearName }} · {{ fee.settled ? 'Réglé' : 'Reste ' + (fee.balance | money: fee.currency) }}</p></div>
-          @if (item.request.status === 'AWAITING_PAYMENT' && !fee.settled && fee.enrollmentRequired && canEnroll()) { <a class="btn btn-primary icon-user-plus" [routerLink]="feeLink(fee)" [queryParams]="{ studentId: item.request.studentId, classId: item.request.requestedClassId }">Inscrire et encaisser</a> }
+          @if (item.request.status === 'AWAITING_PAYMENT' && !fee.settled && fee.enrollmentRequired && canEnroll()) { <button class="btn btn-primary icon-user-plus" type="button" aria-haspopup="dialog" (click)="enrolling.set(fee.academicYearId)">Inscrire l’élève</button> }
           @else if (item.request.status !== 'SUBMITTED' && !fee.settled && !fee.enrollmentRequired && canCollect()) { <a class="btn btn-primary icon-pay" [routerLink]="feeLink(fee)" [queryParams]="{ studentId: item.request.studentId, feeTypeId: fee.feeTypeId, classId: item.request.requestedClassId }">Encaisser</a> }
         </li>
       }
@@ -37,10 +37,10 @@
       </div>
     }
     @if (item.request.status === 'INVITED') { <p class="text-sm leading-6 text-ink-2">L’inscription en classe sera possible dès que le parent aura accepté l’invitation.</p> }
-    @if (enrollmentLink(); as link) {
+    @if (enrollmentYear(); as year) {
       <div class="rounded-lg border border-line bg-subtle p-4">
         <p class="text-sm leading-6 text-ink-2">Le parent a rejoint l’école. Inscrivez l’élève : la classe demandée est déjà choisie.</p>
-        <a class="btn btn-primary mt-3 icon-user-plus" [routerLink]="link" [queryParams]="{ studentId: item.request.studentId, classId: item.request.requestedClassId }">Inscrire en {{ item.request.requestedLevel }}</a>
+        <button class="btn btn-primary mt-3 icon-user-plus" type="button" aria-haspopup="dialog" (click)="enrolling.set(year)">Inscrire en {{ item.request.requestedLevel }}</button>
       </div>
     }
     @if (item.request.studentId && canReadStudent()) { <a class="inline-flex min-h-11 items-center text-sm font-semibold text-brand-500 underline" [routerLink]="['/establishments', establishmentId(), 'students']" [queryParams]="{ studentId: item.request.studentId }">Voir la fiche élève</a> }
@@ -70,4 +70,9 @@
     }
   </div>
   @if (viewed(); as id) { <app-document-viewer [documents]="item.documents" [startId]="id" [load]="openDocument" (dismiss)="viewed.set(null)" /> }
+}
+@if (enrolling(); as year) {
+  @if (detail()?.request; as request) {
+    <app-enrollment-dialog [establishmentId]="establishmentId()" [academicYearId]="year" [studentId]="request.studentId ?? ''" [classId]="request.requestedClassId ?? ''" (closed)="closeEnrollment()" />
+  }
 }

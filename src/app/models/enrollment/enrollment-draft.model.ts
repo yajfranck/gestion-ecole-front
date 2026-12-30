@@ -7,6 +7,8 @@ export interface EnrollmentIdentity {
   healthNotes?: string | null;
   firstName: string;
   lastName: string;
+  /** Saisie pas encore enregistrée sur la fiche. */
+  dateOfBirth?: string | null;
   /** Choix pas encore enregistré sur la fiche. */
   gender?: StudentGender | null;
 }
@@ -15,9 +17,7 @@ export interface EnrollmentSelectionDraft {
   schoolClassId: string;
   classroomId: string;
   phase: number;
-  acceptAdvance: boolean;
   financialSelections?: readonly EnrollmentFinancialSelection[];
-  payments: { feeId: string; amount: number | null; method: string; reference: string; description?: string }[];
 }
 
 export interface EnrollmentDraft {
@@ -38,5 +38,5 @@ export interface EnrollmentDraft {
 }
 
 export function emptyEnrollmentSelection(): EnrollmentSelectionDraft {
-  return { schoolClassId: '', classroomId: '', phase: 1, acceptAdvance: false, payments: [] };
+  return { schoolClassId: '', classroomId: '', phase: 1 };
 }

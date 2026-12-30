@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogComponent } from './dialog.component';
 
@@ -18,5 +18,11 @@ describe('DialogComponent', () => {
     expect(close.textContent?.trim()).toBe(''); expect(close.querySelector('svg')).not.toBeNull();
     close.click(); expect(dismissed).toBe(1);
     fixture.componentRef.setInput('busy', true); fixture.detectChanges(); expect(close.disabled).toBeTrue();
+  });
+  it('n’affiche pas son titre en infobulle sur toute la fenêtre', () => {
+    @Component({ imports: [DialogComponent], template: '<app-dialog title="Ajouter un élève" />' }) class HostComponent {}
+    const fixture = TestBed.createComponent(HostComponent); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-dialog').hasAttribute('title')).toBeFalse();
+    expect(fixture.nativeElement.querySelector('h2').textContent).toBe('Ajouter un élève');
   });
 });

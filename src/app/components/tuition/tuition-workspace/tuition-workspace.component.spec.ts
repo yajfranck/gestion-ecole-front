@@ -7,9 +7,11 @@ import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { TuitionWorkspaceComponent } from './tuition-workspace.component';
 import { pageOf } from '../../../testing/page-fixture';
+import { EnrollmentJourneyComponent } from '../../enrollment/enrollment-journey/enrollment-journey.component';
 import { OutstandingChargesComponent } from '../outstanding-charges/outstanding-charges.component';
 import { FileDownloadService } from '../../../service/file-download-service/file-download.service';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
+import { Student } from '../../../models/student/student.model';
 import { TuitionFee } from '../../../models/tuition/tuition.model';
 
 const FEE_TYPE = { id: 'fee-type-1', establishmentId: 'school-1', code: 'TUITION', name: 'Frais de scolarité', enabled: true, createdAt: '', updatedAt: '' };
@@ -44,6 +46,33 @@ describe('TuitionWorkspaceComponent', () => {
     (Array.from(fixture.nativeElement.querySelectorAll('nav[aria-label="Rubriques financières"] button, [role="menu"][aria-label="Autres rubriques financières"] button')) as HTMLButtonElement[]).find(tab => tab.textContent?.trim() === label)!.click();
     fixture.detectChanges();
   }
+
+  it('crée un élève depuis l’encaissement, puis relit les soldes à la fermeture', () => {
+    TestBed.overrideProvider(WorkspaceAccessService, providePermissionFixture(['can_student_read', 'can_student_create', 'can_enrollment_read', 'can_enrollment_create', 'can_school_class_read', 'can_tuition_read', 'can_tuition_outstanding_read', 'can_tuition_fee_type_read', 'can_guardian_read']) as { useValue: unknown });
+    const { fixture, http } = create([], '');
+    const root = fixture.nativeElement as HTMLElement;
+    const students = () => http.expectOne(request => request.url.endsWith('/establishments/school-1/students'));
+    [...root.querySelectorAll<HTMLButtonElement>('header button')].find(button => button.textContent?.trim() === 'Nouvel élève')!.click();
+    fixture.detectChanges();
+    students().flush(pageOf([]));
+    http.expectOne(request => request.url.endsWith('/establishments/school-1/classes')).flush([]);
+    http.expectOne(request => request.url.endsWith('/school-years/year-1/enrollments')).flush([]);
+    fixture.detectChanges();
+    expect(root.querySelector('dialog [name="studentDateOfBirth"]')).not.toBeNull();
+    const student = { id: 'st-new', establishmentId: 'school-1', studentNumber: 'STU-9', firstName: 'Awa', lastName: 'Ngo', enabled: true } as Student;
+    const journey = fixture.debugElement.query(By.directive(EnrollmentJourneyComponent)).componentInstance as EnrollmentJourneyComponent;
+    journey.studentSaved.emit(student);
+    journey.created.emit({ id: 'e', studentId: 'st-new' } as never);
+    fixture.detectChanges();
+    expect(root.querySelector('app-enrollment-dialog')).toBeNull();
+    http.expectOne(request => request.url.endsWith('/tuition-fees/outstanding')).flush({ ...pageOf([]), totals: [] });
+    expect(fixture.componentInstance['knownStudents']()).toEqual([student]);
+  });
+
+  it('n’offre pas « Nouvel élève » sans le droit de créer un dossier', () => {
+    const { fixture } = create([], '');
+    expect((fixture.nativeElement as HTMLElement).querySelector('header')!.textContent).not.toContain('Nouvel élève');
+  });
 
   it('ouvre Finances sur l’encaissement, avec les soldes à régler', () => {
     const { fixture, http } = create([], '');
@@ -288,8 +317,23 @@ describe('TuitionWorkspaceComponent', () => {
     expect(fixture.componentInstance['deferralFee']()).toBeNull();
   });
 
+  it('sélectionne puis désélectionne toutes les classes à ajouter', () => {
+    const classes = ['Cinquième', 'Sixième', 'Seconde'].map((name, index) => ({ id: `class-${index}`, name, enabled: true, establishmentId: 'school-1', enrolledStudentCount: 10 }));
+    const { fixture } = create(classes);
+    const component = fixture.componentInstance;
+    component['openClassExtension']({ id: 'fee-1', name: 'Inscription', amount: 100000, currency: 'XAF', scope: 'SCHOOL_CLASS', schoolClassIds: ['class-0'] } as TuitionFee);
+    fixture.detectChanges();
+    const button = (label: string) => [...fixture.nativeElement.querySelectorAll('app-dialog button')].find((item: HTMLButtonElement) => item.textContent?.includes(label)) as HTMLButtonElement;
+    button('Tout sélectionner').click(); fixture.detectChanges();
+    expect(component['addedClassIds']()).toEqual(['class-1', 'class-2']);
+    expect(component['addedStudentCount']()).toBe(20);
+    expect(button('Ajouter 2 classes').disabled).toBeFalse();
+    button('Tout désélectionner').click(); fixture.detectChanges();
+    expect(component['addedClassIds']()).toEqual([]);
+  });
+
   it('ajoute des classes à un frais existant sans en créer un second', () => {
-    const classes = ['Cinquième', 'Sixième'].map((name, index) => ({ id: `class-${index}`, name, enabled: true, establishmentId: 'school-1' }));
+    const classes = ['Cinquième', 'Sixième'].map((name, index) => ({ id: `class-${index}`, name, enabled: true, establishmentId: 'school-1', enrolledStudentCount: 26 }));
     const { fixture, http } = create(classes);
     const component = fixture.componentInstance;
     const fee = { id: 'fee-1', name: 'Inscription', amount: 100000, currency: 'XAF', dueDate: '2026-12-12', scope: 'SCHOOL_CLASS', schoolClassIds: ['class-0'] } as TuitionFee;
@@ -302,6 +346,11 @@ describe('TuitionWorkspaceComponent', () => {
     component['addClasses'](fee);
     http.expectNone(url);
     (fixture.nativeElement.querySelector('app-dialog input[type="checkbox"]') as HTMLInputElement).click();
+    fixture.detectChanges();
+    const dialog = fixture.nativeElement.querySelector('app-dialog') as HTMLElement;
+    expect(dialog.textContent).toContain('Déjà appliqué à : Cinquième');
+    expect(dialog.textContent).toContain('26 élèves déjà inscrits');
+    expect(dialog.textContent).toContain('Ajouter la classe');
     component['addClasses'](fee);
     const refused = http.expectOne(url);
     expect(refused.request.body).toEqual({ schoolClassIds: ['class-1'] });

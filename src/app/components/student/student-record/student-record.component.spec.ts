@@ -6,6 +6,8 @@ import type { Enrollment } from '../../../models/enrollment/enrollment.model';
 import type { Student } from '../../../models/student/student.model';
 import { AttendanceService } from '../../../service/attendance-service/attendance.service';
 import { ClassroomService } from '../../../service/classroom-service/classroom.service';
+import { provideHttpClient } from '@angular/common/http';
+import { EnrollmentService } from '../../../service/enrollment-service/enrollment.service';
 import { GuardianService } from '../../../service/guardian-service/guardian.service';
 import { PaymentScheduleService } from '../../../service/payment-schedule-service/payment-schedule.service';
 import { PictureService } from '../../../service/picture-service/picture.service';
@@ -31,7 +33,7 @@ describe('StudentRecordComponent', () => {
     students.getStudent.and.returnValue(of({ ...student, gender: 'FEMALE', dateOfBirth: '2012-03-04', placeOfBirth: 'Douala', healthNotes: 'Asthme' }));
     students.getStatusHistory.and.returnValue(of([])); guardians.getGuardians.and.returnValue(of([]));
     rooms.list.and.returnValue(of([{ id: 'r', name: 'Salle A' }]));
-    TestBed.configureTestingModule({ imports: [StudentRecordComponent], providers: [provideZonelessChangeDetection(), provideRouter([]), providePermissionFixture(permissions),
+    TestBed.configureTestingModule({ imports: [StudentRecordComponent], providers: [provideHttpClient(), provideZonelessChangeDetection(), provideRouter([]), providePermissionFixture(permissions),
       { provide: StudentService, useValue: students }, { provide: ClassroomService, useValue: rooms }, { provide: PaymentScheduleService, useValue: payments }, { provide: AttendanceService, useValue: attendance },
       { provide: GuardianService, useValue: guardians }, { provide: TuitionService, useValue: {} }, { provide: PictureService, useValue: { getPicture: () => of(null) } }] });
     const fixture = TestBed.createComponent(StudentRecordComponent);
@@ -65,6 +67,17 @@ describe('StudentRecordComponent', () => {
     expect(root.querySelector('[aria-labelledby="record-finance"] [role="alert"]')).not.toBeNull();
     expect(root.textContent).toContain('Douala'); expect(root.textContent).toContain('n’est pas inscrit');
     expect(root.textContent).toContain('Aucun appel enregistré');
+  });
+
+  it('corrige l’indicateur de redoublement, avec le droit de modifier l’inscription', async () => {
+    payments.summary.and.returnValue(of({ totals: [] })); attendance.searchHistory.and.returnValue(of(pageOf([])));
+    const toggle = (root: HTMLElement) => [...root.querySelectorAll('button')].find(item => item.textContent?.trim() === 'Indiquer redoublant');
+    const fixture = await create([...ALL, 'can_enrollment_update']);
+    const change = spyOn(TestBed.inject(EnrollmentService), 'changeRepeating').and.returnValue(of({ ...enrollment, repeating: true }));
+    const changed = jasmine.createSpy('changed'); fixture.componentInstance.enrollmentChanged.subscribe(changed);
+    toggle(fixture.nativeElement)!.click();
+    expect(change).toHaveBeenCalledOnceWith('school', 'year', 'e', true);
+    expect(changed).toHaveBeenCalledOnceWith(jasmine.objectContaining({ repeating: true }));
   });
 
   it('se contente de la ligne de liste pour une fiche archivée', async () => {

@@ -3,9 +3,9 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
-import { COLLECT_FEE_PERMISSION } from '../../../core/feature-permissions';
+import { COLLECT_FEE_PERMISSION, FEATURE_PERMISSIONS } from '../../../core/feature-permissions';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
-import type { Enrollment, EnrollmentCreation } from '../../../models/enrollment/enrollment.model';
+import type { Enrollment } from '../../../models/enrollment/enrollment.model';
 import { paymentChangeMessage } from '../../../models/payment-change/payment-change.model';
 import type { SchoolClass } from '../../../models/school-class/school-class.model';
 import type { Student } from '../../../models/student/student.model';
@@ -24,7 +24,6 @@ import { deferralApprovalNeeded, paymentRuleCode } from '../../../shared/payment
 import { StudentAutocompleteComponent } from '../../../shared/student-autocomplete/student-autocomplete.component';
 import { CURRENCY_OPTIONS, formatMoney, validTuitionAmount } from '../../../shared/tuition';
 import { EnrollmentJourneyComponent } from '../../enrollment/enrollment-journey/enrollment-journey.component';
-import { StudentFormComponent } from '../../student/student-form/student-form.component';
 import { OtherPaymentDescriptionComponent } from '../other-payment-description/other-payment-description.component';
 import { PaymentOrderStatusComponent } from '../payment-order-status/payment-order-status.component';
 import { PaymentReceiptDownloadComponent } from '../payment-receipt-download/payment-receipt-download.component';
@@ -36,7 +35,7 @@ const CUSTOM_FEE = 'custom';
 @Component({
   selector: 'app-fee-collection',
   imports: [DatePipe, FormsModule, DialogComponent, EnrollmentJourneyComponent, OtherPaymentDescriptionComponent, PaymentOrderStatusComponent,
-    PaymentReceiptDownloadComponent, StudentAutocompleteComponent, StudentFormComponent],
+    PaymentReceiptDownloadComponent, StudentAutocompleteComponent],
   templateUrl: './fee-collection.component.html',
   styleUrl: './fee-collection.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -66,6 +65,8 @@ export class FeeCollectionComponent {
   readonly initialClassId = input('');
   /** Un versement ou une inscription a modifié les soldes de l'année. */
   readonly collected = output<void>();
+  /** L'élève n'a pas de dossier : il est créé avec sa classe dans le parcours d'inscription. */
+  readonly newStudentRequested = output<void>();
   /** Type de frais choisi (vide à la réinitialisation) : la liste des créances s'y restreint. */
   readonly feeTypeChange = output<string>();
 
@@ -100,11 +101,11 @@ export class FeeCollectionComponent {
   protected readonly result = signal<FeeCollectionResult | null>(null);
   protected readonly journeyOpen = signal(false);
   protected readonly enrollments = signal<Enrollment[]>([]);
-  protected readonly enrollment = signal<EnrollmentCreation | null>(null);
+  protected readonly enrollment = signal<Enrollment | null>(null);
   private request?: Subscription;
 
   protected readonly canCollect = computed(() => this.access.allows(COLLECT_FEE_PERMISSION, this.establishmentId()));
-  protected readonly canCreateStudent = computed(() => this.access.hasPermission('can_student_create', this.establishmentId()));
+  protected readonly canCreateStudent = computed(() => this.access.allows(FEATURE_PERMISSIONS.newStudent, this.establishmentId()));
   protected readonly canEnroll = computed(() => this.access.hasAllPermissions(['can_enrollment_create', 'can_student_read', 'can_school_class_read'], this.establishmentId()));
   protected readonly canDerogate = computed(() => this.access.hasPermission('can_payment_schedule_override', this.establishmentId()));
   /** Sans habilitation, la dérogation se demande : le versement n'est enregistré qu'après accord. */
@@ -210,7 +211,8 @@ export class FeeCollectionComponent {
   }
 
   protected answer(exists: boolean): void {
-    this.studentExists.set(exists);
+    if (!exists) { if (this.canCreateStudent()) this.newStudentRequested.emit(); return; }
+    this.studentExists.set(true);
   }
 
   protected selectStudent(student: Student): void {
@@ -380,10 +382,10 @@ export class FeeCollectionComponent {
     });
   }
 
-  protected onEnrolled(enrollment: EnrollmentCreation): void {
+  protected onEnrolled(enrollment: Enrollment): void {
     this.journeyOpen.set(false);
     this.enrollment.set(enrollment);
-    this.toast.success('L’inscription et ses règlements ont été enregistrés.');
+    this.toast.success('L’inscription a été enregistrée. Vous pouvez encaisser ses frais.');
     this.collected.emit();
     this.load();
   }

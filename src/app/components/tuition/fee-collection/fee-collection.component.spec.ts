@@ -40,8 +40,9 @@ describe('FeeCollectionComponent', () => {
     return { fixture, http, component, root, load, open, post };
   }
 
-  it('demande si l’élève existe avant une inscription, puis propose la recherche ou la création', () => {
-    const { fixture, component, root, load } = create([...CASHIER, 'can_student_create']);
+  it('demande si l’élève existe avant une inscription, puis propose la recherche ou renvoie au parcours d’inscription', () => {
+    const { fixture, component, root, load } = create([...CASHIER, 'can_student_create', 'can_enrollment_create', 'can_school_class_read']);
+    const requested = jasmine.createSpy('requested'); component.newStudentRequested.subscribe(requested);
     component['selectType']('type');
     load(form({ nextStep: 'IDENTIFY_STUDENT', studentCreationAllowed: true, studentId: null, options: [] }));
     expect(root.textContent).toContain('L’élève a-t-il déjà un dossier');
@@ -49,9 +50,8 @@ describe('FeeCollectionComponent', () => {
     const [yes, no] = Array.from(root.querySelectorAll<HTMLInputElement>('input[name="studentExists"]'));
     yes.click(); fixture.detectChanges();
     expect(root.querySelector('app-student-autocomplete')).not.toBeNull();
-    no.click(); fixture.detectChanges();
-    expect(root.querySelector('app-student-autocomplete')).toBeNull();
-    expect(root.querySelector('app-student-form')).not.toBeNull();
+    no.click();
+    expect(requested).toHaveBeenCalledTimes(1);
   });
 
   it('passe directement à la recherche pour les autres types de frais', () => {

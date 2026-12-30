@@ -52,8 +52,10 @@ describe('SchoolClassDetailComponent', () => {
     http.expectOne(`${classUrl}/classrooms`).flush([]);
     fixture.detectChanges();
 
-    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('a[href*="/school-years/year-1/enrollments"]');
-    expect(link?.textContent).toContain('Inscrire un élève');
+    [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(item => item.textContent?.trim() === 'Inscrire un élève')!.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-enrollment-dialog')).not.toBeNull();
+    http.match(() => true).forEach(request => request.flush([]));
     http.verify();
   });
 

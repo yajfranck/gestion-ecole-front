@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { DEFAULT_PAGE_SIZE, Page } from '../../models/page/page.model';
 import { environment } from '../../../environments/environment';
-import { ClassRosterStudent, ClassStudent, CreateEnrollmentRequest, Enrollment, EnrollmentCreation } from '../../models/enrollment/enrollment.model';
+import { ClassRosterStudent, ClassStudent, CreateEnrollmentRequest, Enrollment } from '../../models/enrollment/enrollment.model';
 
 @Injectable({ providedIn: 'root' })
 export class EnrollmentService {
@@ -35,8 +35,8 @@ export class EnrollmentService {
     establishmentId: string,
     academicYearId: string,
     request: CreateEnrollmentRequest
-  ): Observable<EnrollmentCreation> {
-    return this.http.post<EnrollmentCreation>(
+  ): Observable<Enrollment> {
+    return this.http.post<Enrollment>(
       `${this.apiUrl}/establishments/${establishmentId}/school-years/${academicYearId}/enrollments`,
       request
     );

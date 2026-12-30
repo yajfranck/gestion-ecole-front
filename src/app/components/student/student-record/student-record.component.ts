@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, DestroyRef, inject, input, output, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { EMPTY, expand, Observable, reduce, Subscription } from 'rxjs';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
@@ -11,6 +12,8 @@ import type { StudentFinancialSummary } from '../../../models/payment-schedule/p
 import { Student, STUDENT_GENDER_LABELS } from '../../../models/student/student.model';
 import { AttendanceService } from '../../../service/attendance-service/attendance.service';
 import { EnrollmentContextService } from '../../../service/enrollment-context-service/enrollment-context.service';
+import { EnrollmentService } from '../../../service/enrollment-service/enrollment.service';
+import { ToastService } from '../../../service/toast-service/toast.service';
 import { PaymentScheduleService } from '../../../service/payment-schedule-service/payment-schedule.service';
 import { PictureService } from '../../../service/picture-service/picture.service';
 import { apiError } from '../../../shared/api-error';
@@ -63,10 +66,15 @@ export class StudentRecordComponent {
   readonly className = input('');
   readonly placementError = input<string | null>(null);
   readonly certifiable = input(false);
+  readonly enrollmentChanged = output<Enrollment>();
+  protected readonly repeatingBusy = signal(false);
   protected readonly photoPath = PictureService.studentPhotoPath;
   private readonly access = inject(WorkspaceAccessService);
   private readonly context = inject(EnrollmentContextService);
   private readonly payments = inject(PaymentScheduleService);
+  private readonly enrollmentsApi = inject(EnrollmentService);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly attendanceApi = inject(AttendanceService);
   protected readonly genderLabels = STUDENT_GENDER_LABELS;
   protected readonly profile = new Reading<Student>();
@@ -118,6 +126,20 @@ export class StudentRecordComponent {
     this.attendance.start(read(0).pipe(
       expand(result => result.last ? EMPTY : read(result.page + 1)),
       reduce((entries, result) => [...entries, ...result.content], [] as AttendanceHistoryEntry[])));
+  }
+
+  protected changeRepeating(enrollment: Enrollment): void {
+    if (this.repeatingBusy() || !this.allowed('can_enrollment_update')) return;
+    this.repeatingBusy.set(true);
+    this.enrollmentsApi.changeRepeating(enrollment.establishmentId, enrollment.academicYearId, enrollment.id, !enrollment.repeating).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: updated => {
+        this.repeatingBusy.set(false);
+        const { firstName, lastName } = this.student();
+        this.toast.success(`${firstName} ${lastName} est ${updated.repeating ? 'indiqué comme redoublant' : 'indiqué comme non redoublant'}.`);
+        this.enrollmentChanged.emit(updated);
+      },
+      error: (error: unknown) => { this.repeatingBusy.set(false); this.toast.error(apiError(error)); }
+    });
   }
 
   protected allowed(permission: string): boolean { return this.access.hasPermission(permission, this.student().establishmentId); }

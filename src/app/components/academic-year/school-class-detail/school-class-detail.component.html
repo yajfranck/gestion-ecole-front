@@ -24,7 +24,7 @@
             @for (item of classrooms(); track item.id) { <option [value]="item.id">{{ roomLabel(item) }}</option> }
           </select>
         </label>
-        @if (canEnroll()) { <a class="btn btn-secondary sm:ml-auto icon-user-plus" [routerLink]="enrollmentLink()" [queryParams]="{ classId: schoolClassId() }">Inscrire un élève</a> }
+        @if (canEnroll()) { <button class="btn btn-secondary sm:ml-auto icon-user-plus" type="button" aria-haspopup="dialog" (click)="enrolling.set(true)">Inscrire un élève</button> }
       </div>
       @if (roomsError()) { <div class="state-error" role="alert"><p>{{ roomsError() }}</p><button class="state-retry" type="button" (click)="loadRooms()">Actualiser les salles</button></div> }
       @if (studentError()) {
@@ -51,4 +51,7 @@
       }
     </section>
   }
+}
+@if (enrolling()) {
+  <app-enrollment-dialog [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [classId]="schoolClassId()" (closed)="closeEnrollment()" />
 }

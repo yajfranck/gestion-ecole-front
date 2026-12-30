@@ -12,6 +12,7 @@ import { apiError } from '../../../shared/api-error';
 import { classroomSeatsLabel } from '../../../shared/classroom-seats';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { serverPages } from '../../../shared/pagination/server-pages';
+import { EnrollmentDialogComponent } from '../../enrollment/enrollment-dialog/enrollment-dialog.component';
 import { ClassroomAssignmentComponent } from '../../enrollment/classroom-assignment/classroom-assignment.component';
 
 export type ClassStudentsView = 'list' | 'assign';
@@ -19,7 +20,7 @@ export type ClassStudentsView = 'list' | 'assign';
 /** Élèves inscrits dans une classe et rattachement aux salles, affichés dans une fenêtre. */
 @Component({
   selector: 'app-school-class-detail',
-  imports: [FormsModule, RouterLink, PaginationComponent, ClassroomAssignmentComponent],
+  imports: [FormsModule, EnrollmentDialogComponent, RouterLink, PaginationComponent, ClassroomAssignmentComponent],
   templateUrl: './school-class-detail.component.html',
   styleUrl: './school-class-detail.component.css'
 })
@@ -47,7 +48,7 @@ export class SchoolClassDetailComponent implements OnInit {
   protected readonly canAssign = computed(() => this.access.hasPermission('can_enrollment_read', this.establishmentId()) && this.access.hasPermission('can_enrollment_update', this.establishmentId()));
   protected readonly canEnroll = computed(() => this.access.hasPermission('can_enrollment_create', this.establishmentId()));
   protected readonly canReadStudent = computed(() => this.access.hasPermission('can_student_read', this.establishmentId()));
-  protected readonly enrollmentLink = computed(() => ['/establishments', this.establishmentId(), 'school-years', this.academicYearId(), 'enrollments']);
+  protected readonly enrolling = signal(false);
   protected readonly pages = serverPages({
     scope: () => this.access.hasPermission('can_enrollment_read', this.establishmentId()) ? `${this.establishmentId()}/${this.academicYearId()}/${this.schoolClassId()}` : null,
     filters: () => ({ search: this.search().trim(), room: this.room() }),
@@ -71,6 +72,12 @@ export class SchoolClassDetailComponent implements OnInit {
     this.pages.reload();
     if (this.chosenStudentIds().length) this.view.set('list');
     this.assigned.emit(result);
+  }
+
+  protected closeEnrollment(): void {
+    this.enrolling.set(false);
+    this.loadRooms();
+    this.pages.reload();
   }
 
   protected loadRooms(): void {

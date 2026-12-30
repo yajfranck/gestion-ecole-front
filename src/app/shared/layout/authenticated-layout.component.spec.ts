@@ -207,10 +207,11 @@ describe('AuthenticatedLayoutComponent', () => {
     }
     const year = '/establishments/school-1/school-years/year-1';
 
-    it('propose une seule fois inscriptions, présences et finances à l’école', async () => {
+    it('propose une seule fois présences et finances à l’école, sans menu Inscriptions', async () => {
       const { sidebar, all } = await mount(['can_academic_year_read', 'can_enrollment_read', 'can_enrollment_create', 'can_student_read', 'can_school_class_read',
         'can_attendance_read', 'can_attendance_write', 'can_tuition_read', 'can_permission_read']);
-      for (const path of ['enrollments', 'attendance', 'finance']) expect(all.filter((href) => href === `${year}/${path}`)).withContext(path).toHaveSize(1);
+      for (const path of ['attendance', 'finance']) expect(all.filter((href) => href === `${year}/${path}`)).withContext(path).toHaveSize(1);
+      expect(all).not.toContain(`${year}/enrollments`);
       expect(sidebar.some((href) => href?.startsWith(year))).toBeFalse();
       expect(all).toContain('/establishments/school-1/team/permissions');
       expect(all).not.toContain('/platform/permissions');

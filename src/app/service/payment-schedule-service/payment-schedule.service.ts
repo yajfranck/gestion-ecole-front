@@ -15,8 +15,9 @@ export class PaymentScheduleService {
   plans(school: string): Observable<PaymentPlan[]> { return this.http.get<PaymentPlan[]>(`${this.school(school)}/payment-plans`); }
   createPlan(school: string, request: CreatePaymentPlan): Observable<PaymentPlan> { return this.http.post<PaymentPlan>(`${this.school(school)}/payment-plans`, request); }
   disablePlan(school: string, plan: string): Observable<void> { return this.http.delete<void>(`${this.school(school)}/payment-plans/${encodeURIComponent(plan)}`); }
+  /** `student` vide : élève pas encore enregistré. */
   preview(school: string, year: string, student: string, schoolClass: string, selections: readonly EnrollmentFinancialSelection[]): Observable<EnrollmentFinancePreview> {
-    return this.http.post<EnrollmentFinancePreview>(`${this.year(school, year)}/enrollment-finance/preview`, { studentId: student, schoolClassId: schoolClass, financialSelections: selections });
+    return this.http.post<EnrollmentFinancePreview>(`${this.year(school, year)}/enrollment-finance/preview`, { ...(student ? { studentId: student } : {}), schoolClassId: schoolClass, financialSelections: selections });
   }
   installments(school: string, year: string, filter: InstallmentFilter): Observable<InstallmentView[]> {
     let params = new HttpParams();

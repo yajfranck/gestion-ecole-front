@@ -128,7 +128,8 @@ describe('EstablishmentNavComponent', () => {
     const fixture = create();
     expect(labels(fixture.nativeElement).filter((label) => label === 'Présences et absences').length).toBe(1);
     const all = labels(fixture.nativeElement);
-    expect(all).toContain('Inscriptions');
+    expect(all).not.toContain('Inscriptions');
+    expect(all).toContain('Finances');
     expect(new Set(all).size).toBe(all.length);
   });
 

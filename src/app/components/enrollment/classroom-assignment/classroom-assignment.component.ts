@@ -5,7 +5,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { CampusAccessService } from '../../../core/campus-access.service';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
@@ -16,6 +15,7 @@ import type { Classroom } from '../../../models/classroom/classroom.model';
 import { ClassroomAssignmentService } from '../../../service/classroom-assignment-service/classroom-assignment.service';
 import { ClassroomService } from '../../../service/classroom-service/classroom.service';
 import { ToastService } from '../../../service/toast-service/toast.service';
+import { EnrollmentDialogComponent } from '../enrollment-dialog/enrollment-dialog.component';
 import { apiError } from '../../../shared/api-error';
 import { classroomFull, classroomSeatsLabel } from '../../../shared/classroom-seats';
 
@@ -27,7 +27,7 @@ const MAX_BATCH = 100;
  */
 @Component({
   selector: 'app-classroom-assignment',
-  imports: [PaginationComponent, MoneyPipe, FormsModule, RouterLink],
+  imports: [PaginationComponent, MoneyPipe, FormsModule, EnrollmentDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './classroom-assignment.component.html',
   styleUrl: './classroom-assignment.component.css'
@@ -58,6 +58,9 @@ export class ClassroomAssignmentComponent {
   protected readonly selected = signal<ReadonlyMap<string, ClassroomAssignmentCandidate>>(new Map());
   protected readonly submitting = signal(false);
   protected readonly refusal = signal<{ title: string; lines: string[] } | null>(null);
+  /** Élève non inscrit dont le parcours d'inscription est ouvert. */
+  protected readonly enrolling = signal('');
+  protected readonly canEnroll = computed(() => this.access.hasPermission('can_enrollment_create', this.establishmentId()));
   private readonly toast = inject(ToastService);
 
   protected readonly studentMode = computed(() => this.studentIds().length > 0);
@@ -286,7 +289,14 @@ export class ClassroomAssignmentComponent {
     return school === this.establishmentId() && year === this.academicYearId() && schoolClass === this.schoolClassId();
   }
 
+  protected closeEnrollment(): void {
+    this.enrolling.set('');
+    this.loadRooms();
+    this.loadCandidates();
+  }
+
   private reset(): void {
+    this.enrolling.set('');
     this.roomsRequest?.unsubscribe();
     this.candidatesRequest?.unsubscribe();
     this.assignRequest?.unsubscribe();

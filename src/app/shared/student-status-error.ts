@@ -5,9 +5,9 @@ import { apiError } from './api-error';
 export function studentStatusError(error: unknown, studentName: string): string {
   switch (error instanceof HttpErrorResponse ? error.error?.code : null) {
     case 'STUDENT_ACTIVE_ENROLLMENT':
-      return `${studentName} a une inscription active dans une année scolaire non terminée. Annulez-la d’abord dans Inscriptions, puis recommencez.`;
+      return `${studentName} a une inscription active dans une année scolaire non terminée. Annulez-la d’abord depuis Finances › Historique, dans le dossier de l’élève, puis recommencez.`;
     case 'STUDENT_ACTIVATION_BY_ENROLLMENT_ONLY':
-      return 'Un dossier devient actif par une inscription. Inscrivez l’élève dans une classe depuis Inscriptions.';
+      return 'Un dossier devient actif par une inscription. Inscrivez l’élève dans une classe depuis Élèves › Inscrire un élève.';
     case 'STUDENT_STATUS_UNCHANGED':
       return 'Ce dossier a déjà ce statut : il a été modifié entre-temps. Fermez cette fenêtre et actualisez la liste.';
     case 'STUDENT_REINTEGRATION_REQUIRED':

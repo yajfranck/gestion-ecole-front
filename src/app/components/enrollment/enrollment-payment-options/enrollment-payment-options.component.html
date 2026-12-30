@@ -1,5 +1,5 @@
 <section class="space-y-4 rounded-lg border border-line p-4" aria-label="Règlement des frais">
-  <div><h4 class="text-sm font-semibold text-ink-2">Règlement et échéancier</h4><p class="form-hint">Les échéances et le minimum à payer sont calculés avant la confirmation.</p></div>
+  <div><h4 class="text-sm font-semibold text-ink-2">Règlement et échéancier</h4><p class="form-hint">Les échéances sont calculées avant la confirmation.</p></div>
   @if (loading()) { <p class="state-loading" aria-live="polite">Calcul de l’échéancier…</p> }
   @if (error()) { <p class="form-error" role="alert">{{ error() }}</p><button class="btn btn-secondary icon-refresh" type="button" (click)="retry()">Réessayer</button> }
   @if (error() && preview()) { <p class="form-hint">Les montants ci-dessous proviennent du dernier calcul réussi. Corrigez la saisie pour les recalculer avant de continuer.</p> }
@@ -12,7 +12,7 @@
         </select></label>
       } @else if (option.allowedPlans.length === 1) {
         <p class="form-hint">Règlement défini pour ce frais : {{ modeLabels[option.allowedPlans[0].terms.mode] }}.</p>
-      } @else { <p class="form-hint">Paiement intégral ou avance explicitement acceptée.</p> }
+      } @else { <p class="form-hint">Aucun modèle de paiement : le solde se règle en une ou plusieurs fois.</p> }
       @if (canOverride()) {
         <div class="grid gap-3 sm:grid-cols-2"><label class="form-field"><span class="form-label">Réduction / bourse ({{ option.fee.currency | currencyLabel }})</span><input class="form-control" type="number" min="0" step="0.01" [max]="option.calculation?.gross ?? option.fee.amount" [ngModel]="option.discount" [ngModelOptions]="{standalone:true}" (ngModelChange)="update(option.fee.id,{discountAmount:$event || 0})"></label>
         <label class="form-field"><span class="form-label" [class.is-required]="!!option.discount || option.approve || option.override">Motif de la dérogation</span><input class="form-control" maxlength="1000" [required]="!!option.discount || option.approve || option.override" [ngModel]="option.reason" [ngModelOptions]="{standalone:true}" (ngModelChange)="update(option.fee.id,{reason:$event})"></label></div>

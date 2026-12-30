@@ -15,6 +15,7 @@ import { WorkspaceContextService } from '../../../shared/workspace-context.servi
 import { MoneyPipe } from '../../../shared/money/money.pipe';
 import { invitationNotSent } from '../../../shared/invitation-error';
 import { admissionError } from '../../../shared/admission-error';
+import { EnrollmentDialogComponent } from '../../enrollment/enrollment-dialog/enrollment-dialog.component';
 import { DocumentViewerComponent } from '../../../shared/document-viewer/document-viewer.component';
 
 type Decision = 'accept' | 'invite' | 'changes' | 'reject';
@@ -22,7 +23,7 @@ type Decision = 'accept' | 'invite' | 'changes' | 'reject';
 /** Lecture d'un dossier par l'école et décision. */
 @Component({
   selector: 'app-admission-review',
-  imports: [DatePipe, DocumentViewerComponent, FormsModule, MoneyPipe, NgTemplateOutlet, RouterLink],
+  imports: [DatePipe, EnrollmentDialogComponent, DocumentViewerComponent, FormsModule, MoneyPipe, NgTemplateOutlet, RouterLink],
   templateUrl: './admission-review.component.html',
   styleUrl: './admission-review.component.css'
 })
@@ -60,11 +61,13 @@ export class AdmissionReviewComponent implements OnInit {
     return !fees.length || fees.some(fee => fees.filter(item => item.academicYearId === fee.academicYearId).every(item => item.settled));
   });
   /** Une fois le parent rattaché, l'inscription reprend la classe demandée. */
-  protected readonly enrollmentLink = computed(() => {
+  protected readonly enrollmentYear = computed(() => {
     const [request, context, school] = [this.detail()?.request, this.workspace.current(), this.establishmentId()];
     return request?.status === 'JOINED' && request.studentId && context?.establishmentId === school && context.academicYearId
-      && this.canEnroll() ? ['/establishments', school, 'school-years', context.academicYearId, 'enrollments'] : null;
+      && this.canEnroll() ? context.academicYearId : null;
   });
+  /** Année du parcours d'inscription ouvert. */
+  protected readonly enrolling = signal<string | null>(null);
   protected readonly missing = computed(() => {
     const detail = this.detail();
     return detail?.file.documentTypes.filter(type => type.required && !detail.documents.some(item => item.documentTypeId === type.id)).map(type => type.label) ?? [];
@@ -119,7 +122,13 @@ export class AdmissionReviewComponent implements OnInit {
   }
 
   protected feeLink(fee: AdmissionRequiredFee): string[] {
-    return ['/establishments', this.establishmentId(), 'school-years', fee.academicYearId, fee.enrollmentRequired ? 'enrollments' : 'finance'];
+    return ['/establishments', this.establishmentId(), 'school-years', fee.academicYearId, 'finance'];
+  }
+
+  protected closeEnrollment(): void {
+    this.enrolling.set(null);
+    this.load();
+    this.changed.emit();
   }
 
   private run(call: Observable<AdmissionDetail>, success: (detail: AdmissionDetail) => string): void {

@@ -2,6 +2,7 @@ import { paginate } from '../../../shared/pagination/paginate';
 import { PaginationComponent } from '../../../shared/pagination/pagination.component';
 import { PaymentOrderSettingsComponent } from '../payment-order-settings/payment-order-settings.component';
 import { paymentOrderError } from '../../../shared/payment-order-error';
+import { EnrollmentDialogComponent } from '../../enrollment/enrollment-dialog/enrollment-dialog.component';
 import { FeeCollectionComponent } from '../fee-collection/fee-collection.component';
 import { PaymentHistoryComponent } from '../payment-history/payment-history.component';
 import { StudentPaymentHistoryComponent } from '../student-payment-history/student-payment-history.component';
@@ -14,7 +15,7 @@ import { DeferralApprovalComponent } from '../../../shared/deferral-approval/def
 import { deferralApprovalNeeded } from '../../../shared/payment-rule-error';
 import { FormModalComponent } from '../../../shared/form-modal/form-modal.component';
 import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/confirmation-dialog.service';
-import { COLLECT_FEE_PERMISSION, FINANCE_VIEW_PERMISSIONS } from '../../../core/feature-permissions';
+import { COLLECT_FEE_PERMISSION, FEATURE_PERMISSIONS, FINANCE_VIEW_PERMISSIONS } from '../../../core/feature-permissions';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
 import { PermissionDirective } from '../../../shared/permission/permission.directive';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -68,7 +69,7 @@ const MANAGED_VIEWS: readonly { view: FinanceView; label: string; hint: string; 
 @Component({
   selector: 'app-tuition-workspace',
   standalone: true,
-  imports: [CashClosingComponent, OnlinePaymentsComponent, PaginationComponent, DialogComponent, DeferralApprovalComponent, OutstandingChargesComponent, PaymentPlanManagerComponent, PaymentChangeReviewComponent, PaymentOrderSettingsComponent, FeeCollectionComponent, PaymentHistoryComponent, StudentPaymentHistoryComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucideArrowLeft, LucidePlus, TuitionFeeWizardComponent, PaymentScheduleWorkspaceComponent],
+  imports: [EnrollmentDialogComponent, CashClosingComponent, OnlinePaymentsComponent, PaginationComponent, DialogComponent, DeferralApprovalComponent, OutstandingChargesComponent, PaymentPlanManagerComponent, PaymentChangeReviewComponent, PaymentOrderSettingsComponent, FeeCollectionComponent, PaymentHistoryComponent, StudentPaymentHistoryComponent, TableActionDirective, TableActionsComponent, FormModalComponent, PermissionDirective, FormsModule, DatePipe, LucideArrowLeft, LucidePlus, TuitionFeeWizardComponent, PaymentScheduleWorkspaceComponent],
   templateUrl: './tuition-workspace.component.html',
   styleUrl: './tuition-workspace.component.css'
 })
@@ -134,6 +135,9 @@ export class TuitionWorkspaceComponent implements OnInit {
   protected readonly extensionFee = signal<TuitionFee | null>(null);
   protected readonly addedClassIds = signal<readonly string[]>([]);
   protected readonly extending = signal(false);
+  /** Élèves déjà inscrits dans les classes cochées, facturés dès l'ajout. */
+  protected readonly addedStudentCount = computed(() => this.availableClasses()
+    .filter(item => this.addedClassIds().includes(item.id)).reduce((total, item) => total + (item.enrolledStudentCount ?? 0), 0));
   protected readonly extensionError = signal<string | null>(null);
   protected readonly extensionDeferral = signal(false);
   protected readonly extensionReason = signal('');
@@ -157,6 +161,16 @@ export class TuitionWorkspaceComponent implements OnInit {
   protected readonly collectionPrefill = computed(() => this.collectionStudent() ? this.initialCollection() : null);
   protected collectionTrigger: HTMLElement | null = null;
   protected collectedInDialog = false;
+  /** Création d'un élève depuis l'encaissement : le parcours d'inscription s'ouvre dans une fenêtre. */
+  protected readonly canCreateStudent = computed(() => this.access.allows(FEATURE_PERMISSIONS.newStudent, this.establishmentId()));
+  protected readonly journeyOpen = signal(false);
+  protected journeyTrigger: HTMLElement | null = null;
+  private readonly savedStudents = signal<Student[]>([]);
+  /** Élèves reçus de la page, complétés par ceux créés ici depuis son chargement. */
+  protected readonly knownStudents = computed(() => {
+    const saved = this.savedStudents().filter(student => student.establishmentId === this.establishmentId());
+    return saved.length ? [...this.students().filter(student => !saved.some(item => item.id === student.id)), ...saved] : this.students();
+  });
   private readonly outstanding = viewChild(OutstandingChargesComponent);
   protected readonly collection = viewChild(FeeCollectionComponent);
 
@@ -223,6 +237,30 @@ export class TuitionWorkspaceComponent implements OnInit {
     this.collectedInDialog = false;
     this.collectionOpen.set(true);
   }
+
+  protected startNewStudent(event: Event): void {
+    if (!this.canCreateStudent()) return;
+    this.journeyTrigger = event.currentTarget as HTMLElement;
+    this.journeyOpen.set(true);
+  }
+
+  /** « Encaisser un frais » pour un élève sans dossier : le parcours d'inscription prend le relais. */
+  protected onNewStudentRequested(): void {
+    this.journeyTrigger = this.collectionTrigger;
+    this.closeCollection();
+    this.journeyOpen.set(true);
+  }
+
+  protected closeJourney(): void {
+    this.journeyOpen.set(false);
+    this.reloadCharges();
+  }
+
+  protected onStudentSaved(student: Student): void {
+    this.savedStudents.update(students => [...students.filter(item => item.id !== student.id), student]);
+  }
+
+  protected reloadCharges(): void { this.outstanding()?.reload(); }
 
   /** Le reçu reste affiché dans la fenêtre : les listes sont relues à sa fermeture. */
   protected closeCollection(): void {
@@ -564,6 +602,12 @@ export class TuitionWorkspaceComponent implements OnInit {
     this.addedClassIds.update(ids => ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id]);
   }
 
+  protected allClassesAdded(fee: TuitionFee): boolean { return this.missingClasses(fee).every(item => this.addedClassIds().includes(item.id)); }
+
+  protected toggleAllAddedClasses(fee: TuitionFee): void {
+    this.addedClassIds.set(this.allClassesAdded(fee) ? [] : this.missingClasses(fee).map(item => item.id));
+  }
+
   protected addClasses(fee: TuitionFee): void {
     if (this.extending() || !this.addedClassIds().length || !this.access.hasPermission('can_tuition_create', this.establishmentId())) return;
     this.extending.set(true); this.extensionError.set(null); this.successMessage.set(null);
@@ -584,14 +628,18 @@ export class TuitionWorkspaceComponent implements OnInit {
 
   protected onPaymentOrderSaved(): void { this.loadFees(); }
 
+  protected feeClassNames(fee: TuitionFee): string {
+    const ids = fee.schoolClassIds ?? (fee.schoolClassId ? [fee.schoolClassId] : []);
+    return ids.map((id) => this.classes().find((item) => item.id === id)?.name ?? 'Classe indisponible').join(', ') || 'indisponible';
+  }
+
   protected scopeLabel(fee: TuitionFee): string {
     if (fee.scope === 'SCHOOL_CLASS') {
       const ids = fee.schoolClassIds ?? (fee.schoolClassId ? [fee.schoolClassId] : []);
-      const names = ids.map((id) => this.classes().find((item) => item.id === id)?.name ?? 'Classe indisponible');
-      return `${ids.length > 1 ? 'Classes' : 'Classe'} : ${names.join(', ') || 'indisponible'}`;
+      return `${ids.length > 1 ? 'Classes' : 'Classe'} : ${this.feeClassNames(fee)}`;
     }
     if (fee.scope === 'STUDENT') {
-      const student = this.students().find((item) => item.id === fee.studentId);
+      const student = this.knownStudents().find((item) => item.id === fee.studentId);
       return student ? `Élève : ${student.firstName} ${student.lastName}` : 'Élève spécifique';
     }
     return 'Toute l’année';

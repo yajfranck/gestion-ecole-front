@@ -9,7 +9,7 @@ import { ConfirmationDialogService } from '../../../shared/confirmation-dialog/c
 import { ToastService } from '../../../service/toast-service/toast.service';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { combineLatest, forkJoin, of, Subscription } from 'rxjs';
 import { FEATURE_PERMISSIONS } from '../../../core/feature-permissions';
 import { WorkspaceAccessService } from '../../../core/workspace-access.service';
@@ -27,12 +27,13 @@ import { WorkspaceContextService } from '../../../shared/workspace-context.servi
 import { StudentFormComponent } from '../student-form/student-form.component';
 import { StudentStatusBadgeComponent } from '../student-status-badge/student-status-badge.component';
 import { StudentStatusFormComponent } from '../student-status-form/student-status-form.component';
+import { EnrollmentDialogComponent } from '../../enrollment/enrollment-dialog/enrollment-dialog.component';
 import { ClassroomAssignmentComponent } from '../../enrollment/classroom-assignment/classroom-assignment.component';
 
 
 @Component({
   selector: 'app-student-list',
-  imports: [StudentRecordComponent, PaginationComponent, RouterLink, PermissionDirective, TableActionDirective, TableActionsComponent, FormsModule, DialogComponent, StudentFormComponent, StudentStatusBadgeComponent, StudentStatusFormComponent, ClassroomAssignmentComponent],
+  imports: [StudentRecordComponent, PaginationComponent, EnrollmentDialogComponent, PermissionDirective, TableActionDirective, TableActionsComponent, FormsModule, DialogComponent, StudentFormComponent, StudentStatusBadgeComponent, StudentStatusFormComponent, ClassroomAssignmentComponent],
   templateUrl: './student-list.component.html',
   styleUrl: './student-list.component.css'
 })
@@ -116,7 +117,10 @@ export class StudentListComponent {
   protected statusTrigger: HTMLElement | null = null;
   protected readonly hasFilters = computed(() => !!this.searchTerm().trim() || !!this.classFilter() || !!this.statusFilter());
   protected readonly resultCount = computed(() => this.pageInfo().totalElements);
-  protected readonly canEnroll = computed(() => !!this.academicYear() && this.access.allows(FEATURE_PERMISSIONS.enroll, this.establishmentId()));
+  protected readonly canEnroll = computed(() => !!this.academicYear() && this.access.allows(FEATURE_PERMISSIONS.enrollmentJourney, this.establishmentId()));
+  /** Parcours d'inscription ouvert ; identifiant vide pour un nouveau dossier. */
+  protected readonly enrolling = signal<{ studentId: string } | null>(null);
+  protected enrollTrigger: HTMLElement | null = null;
   private lastYear: string | null = null;
 
 
@@ -126,6 +130,7 @@ export class StudentListComponent {
       const year = this.academicYear();
       untracked(() => {
         this.resetAssignment();
+        this.enrolling.set(null);
         const changed = this.lastYear !== null && this.lastYear !== year;
         this.lastYear = year;
         if (!changed) return;
@@ -347,6 +352,31 @@ export class StudentListComponent {
   protected openProfile(student: Student, event: Event): void {
     this.profileTrigger = event.currentTarget as HTMLElement;
     this.selectedStudent.set(student);
+  }
+
+  /** Un dossier actif sans inscription connue pour l'année peut être inscrit. */
+  protected canEnrollStudent(student: Student): boolean {
+    return this.canEnroll() && student.enabled && this.enrollmentOf(student.id) === null && student.status !== 'TRANSFERRED' && student.status !== 'LEFT';
+  }
+
+  protected startEnrollment(event: Event, studentId = ''): void {
+    if (!this.canEnroll()) return;
+    this.enrollTrigger = event.currentTarget as HTMLElement;
+    this.enrolling.set({ studentId });
+  }
+
+  protected refresh(): void {
+    this.load(this.pageInfo().page);
+    this.loadPlacements();
+  }
+
+  protected closeEnrollment(): void {
+    this.enrolling.set(null);
+    this.refresh();
+  }
+
+  protected onEnrollmentChanged(enrollment: Enrollment): void {
+    this.enrollments.update(items => items.map(item => item.id === enrollment.id ? enrollment : item));
   }
 
   protected toggleSelection(studentId: string, checked: boolean): void {

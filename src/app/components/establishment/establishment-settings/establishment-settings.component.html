@@ -84,7 +84,6 @@
                     <button *appPermission="'can_academic_year_read'" type="button" (click)="select(year)" appTableAction="check">Sélectionner</button>
                   }
                   <a *appPermission="'can_school_class_read'" [routerLink]="['/establishments', establishmentId(), 'school-years', year.id, 'classes']" [attr.aria-label]="'Ouvrir les classes de ' + year.name" appTableAction="book">Classes</a>
-                  <a *appPermission="'can_enrollment_read'" [routerLink]="['/establishments', establishmentId(), 'school-years', year.id, 'enrollments']" [attr.aria-label]="'Ouvrir les inscriptions de ' + year.name" appTableAction="resume">Inscriptions</a>
                 </app-table-actions>
 </td>
               </tr>

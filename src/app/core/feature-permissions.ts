@@ -14,10 +14,13 @@ export const FEATURE_PERMISSIONS = {
   permissions: 'can_permission_read',
   subjects: ['can_subject_read', 'can_subject_create'],
   classes: ['can_school_class_read', 'can_school_class_create'],
-  enrollments: { any: ['can_enrollment_read', 'can_tuition_outstanding_read', { all: ['can_enrollment_create', 'can_student_read', 'can_school_class_read'] }, { all: ['can_student_create', 'can_student_read'] }, { all: ['can_guardian_link', 'can_guardian_read', 'can_student_read'] }] },
   enroll: { all: ['can_enrollment_create', 'can_student_read', 'can_school_class_read'] },
+  /** Un nouvel élève n'est enregistré qu'avec sa classe : sa création exige aussi le droit d'inscrire. */
+  newStudent: { all: ['can_student_read', 'can_student_create', 'can_enrollment_create', 'can_school_class_read'] },
+  /** Préparer un dossier existant : lier un tuteur ou finaliser l'inscription. */
+  enrollmentJourney: { any: [{ all: ['can_student_read', 'can_enrollment_create'] }, { all: ['can_student_read', 'can_guardian_link'] }] },
   calendar: ['can_academic_period_read', 'can_academic_period_create', 'can_academic_year_update', 'can_academic_year_delete', 'can_school_year_rollover'],
-  // Les inscriptions ont leur propre rubrique : sans droit financier, celle-ci n'afficherait aucun onglet.
+  // Les seuls droits d'inscription n'ouvrent pas Finances, qui n'afficherait alors aucun onglet.
   finance: { any: ['can_payment_closing_create', 'can_payment_closing_read', 'can_payment_change_read', 'can_payment_plan_read', 'can_tuition_outstanding_read',
     'can_payment_schedule_read', 'can_tuition_read', 'can_tuition_fee_type_read', 'can_tuition_fee_type_create',
     { all: ['can_tuition_create', 'can_tuition_fee_type_read'] }] },
@@ -75,7 +78,6 @@ export const ESTABLISHMENT_NAVIGATION = [
 ] satisfies { label: string; items: PermissionNavItem[] }[];
 
 export const YEAR_NAVIGATION: PermissionNavItem[] = [
-  { label: 'Inscriptions', permission: FEATURE_PERMISSIONS.enrollments, path: ['enrollments'] },
   { label: 'Classes', permission: FEATURE_PERMISSIONS.classes, path: ['classes'] },
   { label: 'Emploi du temps', permission: FEATURE_PERMISSIONS.timetable, path: ['timetable'] },
   { label: 'Présences et absences', permission: FEATURE_PERMISSIONS.attendance, path: ['attendance'] },

@@ -34,11 +34,11 @@ describe('EnrollmentService', () => {
     expect(received).toEqual([jasmine.objectContaining({ id: 'student-1' })]);
   });
 
-  it('enregistre salle, décision et versements dans la même requête', () => {
-    const body = { studentId: 'student-1', schoolClassId: 'class-1', classroomId: 'room', acceptAdvance: true, payments: [{ feeId: 'fee', amount: 25, paymentMethodCode: 'CASH', reference: 'REF' }] };
-    service.createEnrollment('school-1', 'year-1', body).subscribe((response) => expect(response.payments[0].receiptNumber).toBe('REC-1'));
+  it('enregistre la salle et les modalités dans la même requête', () => {
+    const body = { studentId: 'student-1', schoolClassId: 'class-1', classroomId: 'room', financialSelections: [{ feeId: 'fee', paymentPlanId: 'plan' }] };
+    service.createEnrollment('school-1', 'year-1', body).subscribe((response) => expect(response.id).toBe('enrollment'));
     const request = http.expectOne(url); expect(request.request.method).toBe('POST'); expect(request.request.body).toEqual(body);
-    request.flush({ payments: [{ receiptNumber: 'REC-1' }] });
+    request.flush({ id: 'enrollment' });
   });
 
   it('change uniquement la salle et filtre les élèves par salle', () => {

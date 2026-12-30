@@ -46,14 +46,9 @@ export class EnrollmentContextService {
     return this.read(this.key('charges', establishmentId, academicYearId, studentId), () => this.tuition.getStudentCharges(establishmentId, academicYearId, studentId), refresh);
   }
 
-  getPaymentMethods(establishmentId: string, refresh = false) {
-    return this.read(this.key('methods', establishmentId), () => this.tuition.getPaymentMethods(establishmentId), refresh);
-  }
-
   invalidatePayments(establishmentId: string, academicYearId: string, studentId: string): void {
     this.reads.delete(this.key('fees', establishmentId, academicYearId));
     this.reads.delete(this.key('charges', establishmentId, academicYearId, studentId));
-    this.reads.delete(this.key('methods', establishmentId));
   }
 
   clear(): void { this.reads.clear(); }

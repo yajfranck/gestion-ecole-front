@@ -7,17 +7,18 @@
   @if (step() === 1) {
     @if (student(); as current) {
       @if (access.hasPermission('can_student_update', establishmentId())) {
-        <app-student-form [establishmentId]="establishmentId()" [student]="current" [initialIdentity]="identityInitial()" [showDateOfBirth]="false" [embedded]="true" (updated)="onStudentUpdated($event)" (busyChange)="onBusy($event)" />
+        <app-student-form [establishmentId]="establishmentId()" [student]="current" [initialIdentity]="identityInitial()" [showCivilDetails]="false" [embedded]="true" (updated)="onStudentUpdated($event)" (busyChange)="onBusy($event)" />
       } @else {
         <div class="section-body"><p class="form-success">{{ current.firstName }} {{ current.lastName }} · {{ current.studentNumber }}</p><p class="form-hint mt-3">Votre compte ne permet pas de modifier l’identité de cet élève.</p></div>
       }
     } @else {
       <div class="flex flex-wrap gap-2 px-5 pt-5 sm:px-6" role="group" aria-label="Type de dossier">
-        @if (access.hasPermission('can_student_create', establishmentId()) && !unavailable()) { <button type="button" class="btn btn-secondary" [attr.aria-pressed]="mode() === 'new'" (click)="switchMode('new')">Nouvel élève</button> }
+        @if (canCreate() && !unavailable()) { <button type="button" class="btn btn-secondary" [attr.aria-pressed]="mode() === 'new'" (click)="switchMode('new')">Nouvel élève</button> }
         <button type="button" class="btn btn-secondary" [attr.aria-pressed]="mode() === 'existing'" (click)="switchMode('existing')">Dossier existant</button>
       </div>
       @if (mode() === 'new') {
-        <app-student-form [establishmentId]="establishmentId()" [initialIdentity]="identityInitial()" [showDateOfBirth]="false" [embedded]="true" (created)="acceptStudent($event)" (busyChange)="onBusy($event)" />
+        <app-student-form [establishmentId]="establishmentId()" [initialIdentity]="identityInitial()" [showCivilDetails]="false" [embedded]="true" [deferred]="true" (prepared)="onIdentityPrepared($event)" />
+        <p class="form-hint px-5 pb-5 sm:px-6">L’élève sera enregistré à la confirmation, une fois affecté à une classe.</p>
       } @else {
         <form class="form-grid" (ngSubmit)="chooseExisting()">
           @if (unavailable()) { <p class="form-error" role="alert">Ce dossier est indisponible ou déjà inscrit pour cette année. Recherchez un dossier actif avant de poursuivre. Un élève transféré ou sorti doit d’abord être réintégré dans Élèves.</p> }
@@ -27,20 +28,28 @@
       }
     }
   }
+  @if (step() === 2 && !student()) {
+    <div class="section-body">
+      @if (canLinkGuardian()) {
+        <app-guardian-form [initialValues]="guardiansInitial()" [canLink]="true" [embedded]="true" (submitted)="onGuardiansPrepared($event)" (draftsChanged)="trackChanges()" />
+      } @else { <p class="state-empty">Votre compte ne permet pas d’ajouter un tuteur. Continuez : un membre autorisé le fera depuis la fiche de l’élève.</p> }
+    </div>
+  }
   @if (step() === 2 && student(); as current) {
     <div class="section-body">
+      @if (enrolledNew()) { <p class="mb-4 rounded-lg border border-success-line bg-success-soft px-4 py-3 text-sm text-success" role="status">{{ current.firstName }} {{ current.lastName }} est inscrit. Il reste à enregistrer ses tuteurs.</p> }
       @if (awaitedParent(); as name) { <p class="mb-4 rounded-lg border border-line bg-subtle p-4 text-sm leading-6 text-ink-2" role="status">{{ name }} recevra son invitation après le paiement du premier frais. Continuez sans saisir de tuteur.</p> }
       <app-student-guardians [establishmentId]="establishmentId()" [studentId]="current.id" [embedded]="true" [initialGuardians]="guardiansInitial()" (guardiansLoaded)="onGuardians($event)" (guardianLinked)="onGuardianLinked()" (continued)="onGuardiansContinued()" (draftsChanged)="onProgress()" (busyChange)="onBusy($event)" />
     </div>
   }
-  @if (step() === 3 && student(); as current) {
+  @if (step() === 3) {
     @if (access.hasPermission('can_enrollment_create', establishmentId()) && access.hasPermission('can_school_class_read', establishmentId())) {
-      <app-enrollment-form [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [students]="journeyStudents()" [classes]="classes()" [enrollments]="enrollments()" [initialStudentId]="current.id" [initialSelection]="selectionInitial()" [embedded]="true" (progressChanged)="onProgress()" (busyChange)="onBusy($event)" (created)="finish($event)" />
-    } @else { <p class="state-empty">Votre compte permet de préparer le dossier. Un membre autorisé pourra finaliser l’affectation et l’encaissement.</p> }
+      <app-enrollment-form [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [students]="journeyStudents()" [classes]="classes()" [enrollments]="enrollments()" [initialStudentId]="student()?.id ?? ''" [newStudent]="student() ? null : newStudent()" [initialSelection]="selectionInitial()" [embedded]="true" (progressChanged)="onProgress()" (busyChange)="onBusy($event)" (classChosen)="openCharges($event)" (created)="onEnrolled($event)" />
+    } @else { <p class="state-empty">Votre compte permet de préparer le dossier. Un membre autorisé pourra finaliser l’affectation.</p> }
   }
-  <footer class="sticky bottom-0 z-10 grid grid-cols-2 gap-2 border-t border-line-soft bg-subtle px-4 py-4 sm:gap-3 sm:px-6" [class.sm:grid-cols-3]="!isFinalStep()">
-    <button class="btn btn-secondary min-w-0 px-3 py-2 icon-back" type="button" [disabled]="saving() || step() === 1" (click)="previous()">Étape précédente</button>
-    @if (!isFinalStep()) { <button class="btn btn-secondary min-w-0 px-3 py-2 icon-save" type="button" [disabled]="saving()" (click)="saveAndClose()">Enregistrer et quitter</button> }
-    <button class="btn btn-primary order-first col-span-2 min-w-0 px-3 py-2 sm:order-none sm:col-span-1 icon-next" type="button" [disabled]="!canContinue()" (click)="saveAndContinue()">{{ saving() ? 'Enregistrement…' : isFinalStep() ? 'Confirmer l’inscription' : 'Enregistrer et continuer' }}</button>
+  <footer class="sticky bottom-0 z-10 grid grid-cols-2 gap-2 border-t border-line-soft bg-subtle px-4 py-4 sm:gap-3 sm:px-6" [class.sm:grid-cols-3]="canPause()">
+    <button class="btn btn-secondary min-w-0 px-3 py-2 icon-back" type="button" [disabled]="saving() || step() === 1 || !!enrolledNew()" (click)="previous()">Étape précédente</button>
+    @if (canPause()) { <button class="btn btn-secondary min-w-0 px-3 py-2 icon-save" type="button" [disabled]="saving()" (click)="saveAndClose()">Enregistrer et quitter</button> }
+    <button class="btn btn-primary order-first col-span-2 min-w-0 px-3 py-2 sm:order-none sm:col-span-1 icon-next" type="button" [disabled]="!canContinue()" (click)="saveAndContinue()">{{ saving() ? 'Enregistrement…' : isFinalStep() ? 'Confirmer l’inscription' : enrolledNew() ? 'Enregistrer les tuteurs' : student() ? 'Enregistrer et continuer' : 'Continuer' }}</button>
   </footer>
 </div>

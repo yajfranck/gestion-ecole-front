@@ -23,12 +23,12 @@ describe('EnrollmentDraftService', () => {
     const draft = service.create('school', 'year');
     draft.identity.firstName = 'Ada';
     draft.guardian.email = 'parent@example.org';
-    draft.selection.payments = [{ feeId: 'fee', amount: 50, method: 'CASH', reference: 'Acompte' }];
+    draft.selection.schoolClassId = 'class';
     expect(service.save(draft)).toBeTrue();
     const saved = service.list('school', 'year')[0];
     expect(saved.identity.firstName).toBe('Ada');
     expect(saved.guardian.email).toBe('parent@example.org');
-    expect(saved.selection.payments[0].amount).toBe(50);
+    expect(saved.selection.schoolClassId).toBe('class');
     expect(storage.length).toBe(1);
   });
 
@@ -50,14 +50,21 @@ describe('EnrollmentDraftService', () => {
     expect(storage.length).toBe(0);
   });
 
-  it('ignore les données corrompues et les versements invalides', () => {
+  it('ignore les données corrompues et les choix financiers invalides', () => {
     const draft = service.create('school', 'year');
     service.save(draft);
     const key = storage.key(0)!;
     storage.setItem(key, '{corrompu');
     expect(service.list('school', 'year')).toEqual([]);
-    storage.setItem(key, JSON.stringify([{ ...draft, step: 99 }, { ...draft, selection: { ...draft.selection, payments: [{ feeId: 'f', amount: -1, method: 'CASH', reference: '' }] } }]));
+    storage.setItem(key, JSON.stringify([{ ...draft, step: 99 }, { ...draft, selection: { ...draft.selection, financialSelections: [{ feeId: 'f', discountAmount: -1 }] } }]));
     expect(service.list('school', 'year')).toEqual([]);
+  });
+
+  it('reprend un brouillon enregistré quand l’inscription encaissait encore', () => {
+    const draft = service.create('school', 'year');
+    service.save(draft);
+    storage.setItem(storage.key(0)!, JSON.stringify([{ ...draft, studentId: 'student', step: 3, selection: { schoolClassId: 'class', classroomId: 'room', phase: 2, acceptAdvance: false, payments: [{ feeId: 'fee', amount: 50, method: 'CASH', reference: '' }] } }]));
+    expect(service.list('school', 'year')[0].selection.schoolClassId).toBe('class');
   });
 
   it('signale un stockage indisponible sans annoncer une sauvegarde réussie', () => {

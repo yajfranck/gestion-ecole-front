@@ -60,7 +60,7 @@
                     <span class="rounded-full border border-danger-line bg-danger-soft px-2 py-0.5 font-semibold text-danger">Non rattachable</span>
                     <span class="text-ink-2"><span class="font-semibold">Motif&nbsp;:&nbsp;</span>@if (candidate.ineligibilityCode === 'BLOCKING_FEE_UNPAID') { <span aria-hidden="true">🔒 </span> }{{ reason }}</span>
                     @if (candidate.ineligibilityCode === 'NOT_ENROLLED_IN_CLASS') {
-                      <a class="font-semibold text-brand-500" [routerLink]="['/establishments', establishmentId(), 'school-years', academicYearId(), 'enrollments']" [queryParams]="{ studentId: candidate.studentId, classId: schoolClassId() }">Inscrire l’élève</a>
+                      @if (canEnroll()) { <button class="font-semibold text-brand-500" type="button" aria-haspopup="dialog" (click)="enrolling.set(candidate.studentId)">Inscrire l’élève</button> }
                     }
                   </p>
                   @if (candidate.ineligibilityCode === 'BLOCKING_FEE_UNPAID') {
@@ -108,3 +108,6 @@
     }
   }
 </div>
+@if (enrolling(); as id) {
+  <app-enrollment-dialog [establishmentId]="establishmentId()" [academicYearId]="academicYearId()" [studentId]="id" [classId]="schoolClassId()" (closed)="closeEnrollment()" />
+}

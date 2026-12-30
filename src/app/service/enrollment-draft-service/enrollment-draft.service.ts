@@ -77,6 +77,7 @@ export class EnrollmentDraftService {
       && typeof item.updatedAt === 'string' && Number.isFinite(Date.parse(item.updatedAt)) && Number.isInteger(item.step) && item.step! >= 1 && item.step! <= 3
       && (item.studentId === null || typeof item.studentId === 'string')
       && !!item.identity && typeof item.identity.firstName === 'string' && item.identity.firstName.length <= 100 && typeof item.identity.lastName === 'string' && item.identity.lastName.length <= 100
+      && (item.identity.dateOfBirth == null || typeof item.identity.dateOfBirth === 'string' && item.identity.dateOfBirth.length <= 20)
       && (item.identity.gender == null || ['MALE', 'FEMALE'].includes(item.identity.gender))
       && (item.identity.healthNotes == null || typeof item.identity.healthNotes === 'string' && item.identity.healthNotes.length <= 4000)
       && !!item.guardian && this.validContact(item.guardian) && typeof item.guardian.firstName === 'string' && item.guardian.firstName.length <= 100 && typeof item.guardian.lastName === 'string' && item.guardian.lastName.length <= 100 && typeof item.guardian.email === 'string' && item.guardian.email.length <= 254
@@ -84,8 +85,6 @@ export class EnrollmentDraftService {
       && !!item.selection && typeof item.selection.schoolClassId === 'string' && typeof item.selection.classroomId === 'string' && [1, 2, 3].includes(item.selection.phase)
       && (item.selection.financialSelections === undefined || (Array.isArray(item.selection.financialSelections) && item.selection.financialSelections.length <= 100 && item.selection.financialSelections.every(selection => !!selection && typeof selection.feeId === 'string'
         && (selection.paymentPlanId == null || typeof selection.paymentPlanId === 'string') && (selection.discountAmount === undefined || typeof selection.discountAmount === 'number' && Number.isFinite(selection.discountAmount) && selection.discountAmount >= 0)
-        && (selection.reason === undefined || typeof selection.reason === 'string' && selection.reason.length <= 1000))))
-      && typeof item.selection.acceptAdvance === 'boolean' && Array.isArray(item.selection.payments) && item.selection.payments.length <= 100
-      && item.selection.payments.every(payment => !!payment && typeof payment.feeId === 'string' && (payment.amount === null || (typeof payment.amount === 'number' && Number.isFinite(payment.amount) && payment.amount >= 0)) && typeof payment.method === 'string' && typeof payment.reference === 'string' && payment.reference.length <= 120 && (payment.description === undefined || typeof payment.description === 'string' && payment.description.length <= 500));
+        && (selection.reason === undefined || typeof selection.reason === 'string' && selection.reason.length <= 1000))));
   }
 }

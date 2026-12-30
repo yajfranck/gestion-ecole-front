@@ -29,7 +29,10 @@ export interface EnrollmentFinanceState {
 export class EnrollmentPaymentOptionsComponent {
   readonly establishmentId = input.required<string>();
   readonly academicYearId = input.required<string>();
+  /** Vide avec `newStudent`. */
   readonly studentId = input.required<string>();
+  /** Élève pas encore enregistré : l'aperçu se calcule sans dossier. */
+  readonly newStudent = input(false);
   readonly schoolClassId = input.required<string>();
   readonly selections = model<readonly EnrollmentFinancialSelection[]>([]);
   readonly stateChanged = output<EnrollmentFinanceState>();
@@ -78,7 +81,7 @@ export class EnrollmentPaymentOptionsComponent {
         this.contextKey = contextKey;
         this.preview.set(null);
       }
-      if (!school || !year || !student || !schoolClass) {
+      if (!school || !year || !(student || this.newStudent()) || !schoolClass) {
         this.requests.next(null);
         return;
       }

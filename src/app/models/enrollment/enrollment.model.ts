@@ -1,4 +1,5 @@
 import type { EnrollmentFinancialSelection } from '../payment-schedule/payment-schedule.model';
+import type { StudentProfile } from '../student/student.model';
 
 /** Null sans droit de lire les frais, sans licence ou pour une inscription annulée. */
 export type EnrollmentPaymentStatus = 'NO_FEES' | 'PAID' | 'PARTIALLY_PAID' | 'UNPAID';
@@ -27,41 +28,12 @@ export function isActiveEnrollment(enrollment: Enrollment): boolean {
   return enrollment.status !== 'CANCELLED';
 }
 
-export interface EnrollmentPaymentRequest {
-  description?: string;
-  feeId: string;
-  amount: number;
-  paymentMethodCode: string;
-  reference?: string;
-}
-
-export interface CreateEnrollmentRequest {
-  studentId: string;
+/** `newStudent` : le serveur crée l'élève et son inscription ensemble, ou rien. */
+export type CreateEnrollmentRequest = ({ studentId: string } | { newStudent: StudentProfile }) & {
   schoolClassId: string;
   classroomId?: string;
-  acceptAdvance?: boolean;
-  payments?: EnrollmentPaymentRequest[];
   financialSelections?: readonly EnrollmentFinancialSelection[];
-}
-
-export interface EnrollmentPayment extends Omit<EnrollmentPaymentRequest, 'reference'> {
-  reference: string | null;
-  id: string;
-  chargeId: string;
-  /** Ajouté par le formulaire d'inscription ; absent de la réponse du serveur. */
-  feeName?: string;
-  receiptNumber: string;
-  currency: string;
-  paymentMethodName: string;
-  receivedAt: string;
-  recordedBy: string;
-  totalPaid: number;
-  balance: number;
-}
-
-export interface EnrollmentCreation extends Enrollment {
-  payments: EnrollmentPayment[];
-}
+};
 
 /** Élève d'une classe avec sa salle ; `null` tant qu'il n'y est pas rattaché. */
 export interface ClassRosterStudent extends ClassStudent {

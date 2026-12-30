@@ -6,7 +6,9 @@ let nextDialogId = 0;
 @Component({
   selector: 'app-dialog',
   templateUrl: './dialog.component.html',
-  styleUrl: './dialog.component.css'
+  styleUrl: './dialog.component.css',
+  // L'attribut title resterait sur l'élément et afficherait une infobulle sur toute la fenêtre.
+  host: { '[attr.title]': 'null' }
 })
 export class DialogComponent implements OnDestroy {
   protected readonly headingId = `dialog-heading-${nextDialogId++}`;

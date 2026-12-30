@@ -23,8 +23,12 @@ export class StudentFormComponent {
   readonly initialIdentity = input<EnrollmentIdentity | null>(null);
   /** `student` vient de la fiche détaillée : ses informations de santé sont fiables, contrairement à une ligne de liste. */
   readonly detailed = input(false);
-  readonly showDateOfBirth = input(true);
+  /** Lieu de naissance et matricule national : laissés à la fiche de l'élève pendant une inscription. */
+  readonly showCivilDetails = input(true);
   readonly embedded = input(false);
+  /** Valide la création sans l'envoyer : la saisie est transmise par `prepared`. */
+  readonly deferred = input(false);
+  readonly prepared = output<StudentProfile>();
   readonly submitLabel = input('');
   readonly cancelLabel = input('Annuler');
   readonly busyChange = output<boolean>();
@@ -57,7 +61,7 @@ export class StudentFormComponent {
       const healthAllowed = this.healthAllowed();
       untracked(() => {
         if (initial) {
-          this.firstName = initial.firstName; this.lastName = initial.lastName; this.dateOfBirth = student?.dateOfBirth ?? '';
+          this.firstName = initial.firstName; this.lastName = initial.lastName; this.dateOfBirth = this.initialIdentity()?.dateOfBirth ?? student?.dateOfBirth ?? '';
           this.gender = this.initialIdentity()?.gender ?? student?.gender ?? ''; this.placeOfBirth = student?.placeOfBirth ?? ''; this.nationalStudentNumber = student?.nationalStudentNumber ?? '';
         }
         this.healthRequest?.unsubscribe();
@@ -101,7 +105,7 @@ export class StudentFormComponent {
   private civilChanges(): Partial<StudentProfile> {
     const student = this.student();
     const gender = this.gender && this.gender !== student?.gender ? { gender: this.gender } : {};
-    if (!this.showDateOfBirth()) return gender;
+    if (!this.showCivilDetails()) return gender;
     const placeOfBirth = this.placeOfBirth.trim();
     const nationalStudentNumber = this.nationalStudentNumber.replace(/\s+/g, '').toUpperCase();
     return {
@@ -111,11 +115,11 @@ export class StudentFormComponent {
     };
   }
 
-  /** Saisie en cours ; santé et sexe n'y figurent que s'ils diffèrent de la fiche enregistrée. */
+  /** Saisie en cours ; date de naissance, santé et sexe n'y figurent que s'ils diffèrent de la fiche enregistrée. */
   snapshot(): EnrollmentIdentity {
     const health = this.healthChange();
     const { gender } = this.civilChanges();
-    return { firstName: this.firstName, lastName: this.lastName, ...(gender ? { gender } : {}), ...(health === undefined ? {} : { healthNotes: health }) };
+    return { firstName: this.firstName, lastName: this.lastName, ...(this.dateOfBirth !== (this.student()?.dateOfBirth ?? '') ? { dateOfBirth: this.dateOfBirth } : {}), ...(gender ? { gender } : {}), ...(health === undefined ? {} : { healthNotes: health }) };
   }
   submit(): void { this.save(); }
 
@@ -137,9 +141,9 @@ export class StudentFormComponent {
     if (!firstName || !lastName || firstName.length > 100 || lastName.length > 100) {
       this.error.set('Le prénom et le nom sont obligatoires, avec 100 caractères maximum chacun.'); return;
     }
-    if (this.showDateOfBirth() && !isPastOrPresentDate(this.dateOfBirth)) { this.error.set('La date de naissance doit être une date valide, aujourd’hui ou dans le passé.'); return; }
+    if (!isPastOrPresentDate(this.dateOfBirth)) { this.error.set('La date de naissance doit être une date valide, aujourd’hui ou dans le passé.'); return; }
     // Le contrat autorise la correction de la date de naissance, jamais son effacement.
-    if (existing && this.showDateOfBirth() && existing.dateOfBirth && !this.dateOfBirth) { this.error.set('La date de naissance peut être corrigée, mais pas effacée.'); return; }
+    if (existing && existing.dateOfBirth && !this.dateOfBirth) { this.error.set('La date de naissance peut être corrigée, mais pas effacée.'); return; }
     if (this.healthNotes.length > 4000) { this.error.set('Le champ Santé est limité à 4 000 caractères.'); return; }
     const civil = this.civilChanges();
     if (civil.nationalStudentNumber && !/^[A-Z0-9][A-Z0-9/-]{0,29}$/.test(civil.nationalStudentNumber)) { this.error.set('Le matricule national accepte 30 lettres, chiffres, tirets ou barres obliques.'); return; }
@@ -152,13 +156,15 @@ export class StudentFormComponent {
         if (this.savedHealth() === null) { this.error.set('Les informations de santé ne sont pas encore chargées. Patientez ou réessayez le chargement.'); return; }
         changes.healthNotes = health;
       }
-      if (this.showDateOfBirth() && this.dateOfBirth && this.dateOfBirth !== (existing.dateOfBirth ?? '')) changes.dateOfBirth = this.dateOfBirth;
+      if (this.dateOfBirth && this.dateOfBirth !== (existing.dateOfBirth ?? '')) changes.dateOfBirth = this.dateOfBirth;
       if (!Object.keys(changes).length) { this.error.set(null); this.updated.emit(existing); return; }
     }
+    const profile: StudentProfile = { firstName, lastName, ...(this.healthNotes.trim() ? {healthNotes:this.healthNotes.trim()} : {}), ...(this.dateOfBirth ? { dateOfBirth: this.dateOfBirth } : {}), ...civil };
+    if (!existing && this.deferred()) { this.error.set(null); this.prepared.emit(profile); return; }
     this.saving.set(true); this.busyChange.emit(true); this.error.set(null);
     const request = existing
       ? this.api.updateStudent(this.establishmentId(), existing.id, changes)
-      : this.api.createStudent(this.establishmentId(), { firstName, lastName, ...(this.healthNotes.trim() ? {healthNotes:this.healthNotes.trim()} : {}), ...(this.showDateOfBirth() && this.dateOfBirth ? { dateOfBirth: this.dateOfBirth } : {}), ...civil });
+      : this.api.createStudent(this.establishmentId(), profile);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (student) => {
         this.saving.set(false); this.busyChange.emit(false);

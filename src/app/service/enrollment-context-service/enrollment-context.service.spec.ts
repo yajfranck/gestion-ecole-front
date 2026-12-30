@@ -80,11 +80,10 @@ describe('EnrollmentContextService', () => {
     function read(refresh = false) {
       context.getTuitionFees('school', 'year', refresh).subscribe();
       context.getStudentCharges('school', 'year', 'student', refresh).subscribe();
-      context.getPaymentMethods('school', refresh).subscribe();
     }
     function flush() {
       const requests = http.match(request => request.method === 'GET');
-      expect(requests.length).toBe(3); requests.forEach(request => request.flush([]));
+      expect(requests.length).toBe(2); requests.forEach(request => request.flush([]));
     }
     read(); flush(); read(); http.expectNone(request => request.method === 'GET');
     read(true); flush();
